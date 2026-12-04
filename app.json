@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "نفسي",
+    "slug": "nafsi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#06140E"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#06140E"
+      },
+      "package": "com.nafsi.app"
+    },
+    "plugins": [
+      "expo-status-bar"
+    ]
+  }
+}
