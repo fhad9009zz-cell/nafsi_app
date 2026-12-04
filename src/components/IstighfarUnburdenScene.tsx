@@ -15,7 +15,6 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -94,7 +93,7 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
   const postureY = useSharedValue(6);
   const particleLiftY = useSharedValue(0);
   const particleOpacity = useSharedValue(0);
-  const glowScale = useSharedValue(0.9);
+  const glowScale = useSharedValue(0.92);
   const prevCountRef = useRef<number>(0);
 
   const getStageTone = (): {
@@ -175,37 +174,30 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
 
   useEffect(() => {
     postureY.value = withSpring((1 - progress) * 6, { damping: 14 });
-    glowScale.value = withSpring(0.9 + progress * 0.25, { damping: 13 });
-
-    const jitter = isComplete ? 0 : (1 - progress) * 3.4;
-    cancelAnimation(tremorX);
-    if (jitter > 0.25) {
-      tremorX.value = withRepeat(
-        withSequence(
-          withTiming(jitter, { duration: 105, easing: Easing.inOut(Easing.ease) }),
-          withTiming(-jitter, { duration: 105, easing: Easing.inOut(Easing.ease) })
-        ),
-        -1,
-        true
-      );
-    } else {
-      tremorX.value = withTiming(0, { duration: 240 });
-    }
-
-    return () => {
-      cancelAnimation(tremorX);
-    };
-  }, [progress, isComplete, postureY, glowScale, tremorX]);
+    glowScale.value = withSpring(0.92 + progress * 0.22, { damping: 13 });
+  }, [progress, postureY, glowScale]);
 
   useEffect(() => {
     if (count > prevCountRef.current) {
+      const jitter = isComplete ? 0 : Math.max(1.2, (1 - progress) * 3.8);
+      if (jitter > 0) {
+        tremorX.value = withSequence(
+          withTiming(jitter, { duration: 75, easing: Easing.inOut(Easing.ease) }),
+          withTiming(-jitter, { duration: 75, easing: Easing.inOut(Easing.ease) }),
+          withTiming(jitter * 0.45, { duration: 70, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0, { duration: 90, easing: Easing.out(Easing.ease) })
+        );
+      } else {
+        tremorX.value = withTiming(0, { duration: 150 });
+      }
+
       particleLiftY.value = 0;
       particleOpacity.value = 0.95;
-      particleLiftY.value = withTiming(-36, { duration: 750, easing: Easing.out(Easing.ease) });
-      particleOpacity.value = withTiming(0, { duration: 780, easing: Easing.out(Easing.ease) });
+      particleLiftY.value = withTiming(-34, { duration: 680, easing: Easing.out(Easing.ease) });
+      particleOpacity.value = withTiming(0, { duration: 720, easing: Easing.out(Easing.ease) });
     }
     prevCountRef.current = count;
-  }, [count, particleLiftY, particleOpacity]);
+  }, [count, isComplete, progress, tremorX, particleLiftY, particleOpacity]);
 
   useEffect(() => {
     return () => {
@@ -269,7 +261,7 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
   };
 
   const groundPath = buildSeismicGroundPath(isComplete ? 0 : (1 - progress) * 6.5);
-  const frameHeight = moderateScale(240);
+  const frameHeight = moderateScale(235);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: tone.primaryTone }]}>
       <View style={styles.header}>
@@ -287,16 +279,8 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
               <Stop offset="100%" stopColor={tone.skyBottom} />
             </LinearGradient>
             <RadialGradient id="istighfarCoreGlow" cx="50%" cy="54%" r="48%">
-              <Stop
-                offset="0%"
-                stopColor={tone.primaryTone}
-                stopOpacity={String(0.16 + progress * 0.56)}
-              />
-              <Stop
-                offset="65%"
-                stopColor={tone.secondaryTone}
-                stopOpacity={String(0.06 + progress * 0.2)}
-              />
+              <Stop offset="0%" stopColor={tone.primaryTone} stopOpacity={String(0.16 + progress * 0.56)} />
+              <Stop offset="65%" stopColor={tone.secondaryTone} stopOpacity={String(0.06 + progress * 0.2)} />
               <Stop offset="100%" stopColor={tone.skyBottom} stopOpacity="0" />
             </RadialGradient>
           </Defs>
@@ -361,8 +345,7 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
             />
 
             {SYMBOLIC_STONES.slice(0, totalSteps).map((stone, index) => {
-              const isRemoved = index < count;
-              if (isRemoved) {
+              if (index < count) {
                 return null;
               }
               return (
@@ -379,14 +362,10 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
           </Svg>
         </Animated.View>
       </View>
+
       <Text style={[styles.statusNote, { color: tone.primaryTone }]}>{statusNote}</Text>
 
-      <View
-        style={[
-          styles.counterBox,
-          { backgroundColor: colors.surfaceCard, borderColor: tone.primaryTone },
-        ]}
-      >
+      <View style={[styles.counterBox, { backgroundColor: colors.surfaceCard, borderColor: tone.primaryTone }]}>
         <Text style={[styles.counterText, { color: colors.textPrimary }]}>
           {`✦ الاستغفار: ${count} / ${totalSteps}  •  الأثقال المتبقية: ${remaining} ✦`}
         </Text>
@@ -408,9 +387,7 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
           onPress={handleReset}
           activeOpacity={0.75}
         >
-          <Text style={[styles.resetButtonText, { color: colors.textSecondary }]}>
-            ◈ تصفير العداد
-          </Text>
+          <Text style={[styles.resetButtonText, { color: colors.textSecondary }]}>◈ تصفير العداد</Text>
         </TouchableOpacity>
       )}
 
@@ -427,70 +404,20 @@ export const IstighfarUnburdenScene: React.FC<IstighfarUnburdenSceneProps> = ({
 };
 
 const styles = StyleSheet.create({
-  card: {
-    width: '100%',
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 16,
-    alignItems: 'center',
-    marginBottom: 16,
-  },
+  card: { width: '100%', borderRadius: 22, borderWidth: 1.5, padding: 16, alignItems: 'center', marginBottom: 16 },
   header: { alignItems: 'center', marginBottom: 12 },
   title: { fontWeight: '700', textAlign: 'center', marginBottom: 4 },
   stageLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  sceneFrame: {
-    width: '100%',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  svgOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  },
-  statusNote: {
-    fontSize: 13,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  counterBox: {
-    width: '100%',
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 12,
-  },
+  sceneFrame: { width: '100%', borderRadius: 18, borderWidth: 1.5, overflow: 'hidden', position: 'relative' },
+  svgOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  statusNote: { fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 12, marginBottom: 8 },
+  counterBox: { width: '100%', paddingVertical: 9, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, marginBottom: 12 },
   counterText: { fontSize: 13, fontWeight: '700', textAlign: 'center' },
-  actionButton: {
-    width: '100%',
-    paddingVertical: 15,
-    borderRadius: 16,
-    alignItems: 'center',
-    elevation: 3,
-  },
+  actionButton: { width: '100%', paddingVertical: 15, borderRadius: 16, alignItems: 'center', elevation: 3 },
   actionButtonText: { fontSize: 16, fontWeight: '700' },
-  resetButton: {
-    marginTop: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
+  resetButton: { marginTop: 10, paddingVertical: 8, paddingHorizontal: 18, borderRadius: 12, borderWidth: 1 },
   resetButtonText: { fontSize: 12, fontWeight: '600' },
-  sourceBox: {
-    width: '100%',
-    borderRadius: 12,
-    borderRightWidth: 3,
-    padding: 12,
-    marginTop: 14,
-  },
+  sourceBox: { width: '100%', borderRadius: 12, borderRightWidth: 3, padding: 12, marginTop: 14 },
   sourceTitle: { fontSize: 12, fontWeight: '700', textAlign: 'right', marginBottom: 4 },
   sourceBody: { fontSize: 12, textAlign: 'right', lineHeight: 20 },
 });

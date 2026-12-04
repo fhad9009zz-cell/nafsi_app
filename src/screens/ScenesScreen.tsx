@@ -6,6 +6,7 @@ import { InteractiveSceneId, InteractiveSceneInfo, SCENES_DATA } from '../data/s
 import { DualKnowledgeCard } from '../components/DualKnowledgeCard';
 import { StageVisualizer } from '../components/StageVisualizer';
 import { TawakkulGoldenThreadScene } from '../components/TawakkulGoldenThreadScene';
+import { IstighfarUnburdenScene } from '../components/IstighfarUnburdenScene';
 import {
   DailySerenityRecord,
   clampSerenityIndex,
@@ -31,7 +32,7 @@ export const ScenesScreen: React.FC = () => {
   const { moderateScale, verticalScale } = useResponsive();
 
   const [selectedSceneId, setSelectedSceneId] = useState<InteractiveSceneId>('unburden');
-  const [sceneMode, setSceneMode] = useState<'stages' | 'tawakkul'>('stages');
+  const [sceneMode, setSceneMode] = useState<'stages' | 'tawakkul' | 'istighfar'>('stages');
   const [stageCounts, setStageCounts] = useState<Record<InteractiveSceneId, number>>(INITIAL_STAGE_COUNTS);
   const [dailyRecord, setDailyRecord] = useState<DailySerenityRecord>(() => createDefaultSerenityRecord());
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -155,6 +156,24 @@ export const ScenesScreen: React.FC = () => {
     void persistProgress(nextSerenity, stageCounts.unburden, nextRounds, nextTotal);
   };
 
+  const handleIstighfarProgress = (nextCount: number, completedNow: boolean): void => {
+    if (nextCount === 0) {
+      return;
+    }
+    const gain = 4 + (completedNow ? 10 : 0);
+    const nextSerenity = clampSerenityIndex(dailyRecord.serenityIndex + gain);
+    const nextRounds = dailyRecord.completedRoundsToday + (completedNow ? 1 : 0);
+    const nextTotal = dailyRecord.totalClearedToday + 1;
+    setDailyRecord((prev) => ({
+      ...prev,
+      serenityIndex: nextSerenity,
+      completedRoundsToday: nextRounds,
+      totalClearedToday: nextTotal,
+      updatedAt: new Date().toISOString(),
+    }));
+    void persistProgress(nextSerenity, stageCounts.unburden, nextRounds, nextTotal);
+  };
+
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
@@ -172,18 +191,9 @@ export const ScenesScreen: React.FC = () => {
       contentContainerStyle={[styles.content, { padding: moderateScale(18) }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stageSelectorRow}>
         <TouchableOpacity
-          style={[
-            styles.stageChip,
-            {
-              flex: 1,
-              marginLeft: 0,
-              alignItems: 'center',
-              backgroundColor: sceneMode === 'stages' ? colors.primary : colors.surfaceCard,
-              borderColor: sceneMode === 'stages' ? colors.primary : colors.border,
-            },
-          ]}
+          style={[styles.stageChip, { backgroundColor: sceneMode === 'stages' ? colors.primary : colors.surfaceCard, borderColor: sceneMode === 'stages' ? colors.primary : colors.border }]}
           onPress={() => setSceneMode('stages')}
           activeOpacity={0.82}
         >
@@ -192,16 +202,16 @@ export const ScenesScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[
-            styles.stageChip,
-            {
-              flex: 1,
-              marginLeft: 0,
-              alignItems: 'center',
-              backgroundColor: sceneMode === 'tawakkul' ? '#60A5FA' : colors.surfaceCard,
-              borderColor: sceneMode === 'tawakkul' ? '#60A5FA' : colors.border,
-            },
-          ]}
+          style={[styles.stageChip, { backgroundColor: sceneMode === 'istighfar' ? colors.secondary : colors.surfaceCard, borderColor: sceneMode === 'istighfar' ? colors.secondary : colors.border }]}
+          onPress={() => setSceneMode('istighfar')}
+          activeOpacity={0.82}
+        >
+          <Text style={[styles.stageChipText, { color: sceneMode === 'istighfar' ? colors.background : colors.textPrimary }]}>
+            ◈ الاستغفار وتخفيف الأثقال
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.stageChip, { backgroundColor: sceneMode === 'tawakkul' ? '#60A5FA' : colors.surfaceCard, borderColor: sceneMode === 'tawakkul' ? '#60A5FA' : colors.border }]}
           onPress={() => setSceneMode('tawakkul')}
           activeOpacity={0.82}
         >
@@ -209,10 +219,12 @@ export const ScenesScreen: React.FC = () => {
             ✦ التفويض والخيط الذهبي
           </Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
 
       {sceneMode === 'tawakkul' ? (
         <TawakkulGoldenThreadScene onStepRecorded={handleTawakkulStep} />
+      ) : sceneMode === 'istighfar' ? (
+        <IstighfarUnburdenScene onProgressChange={handleIstighfarProgress} />
       ) : (
         <>
       <ScrollView

@@ -16,7 +16,6 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -101,13 +100,9 @@ export const TawakkulGoldenThreadScene: React.FC<TawakkulGoldenThreadSceneProps>
 
   useEffect(() => {
     figureLift.value = withSpring((1 - progress) * 4, { damping: 14 });
-    threadPulse.value = withRepeat(
-      withSequence(
-        withTiming(1.08, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.86, { duration: 1500, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      false
+    threadPulse.value = withSequence(
+      withTiming(1.14, { duration: 220, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: 280, easing: Easing.inOut(Easing.ease) })
     );
 
     return () => {
