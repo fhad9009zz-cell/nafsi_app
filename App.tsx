@@ -16,6 +16,7 @@ import { ProphetsScreen } from './src/screens/ProphetsScreen';
 import { SunanScreen } from './src/screens/SunanScreen';
 import { DailyWirdScreen } from './src/screens/DailyWirdScreen';
 import { FavoritesScreen } from './src/screens/FavoritesScreen';
+import { CommunityScreen } from './src/screens/CommunityScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 
 const SCREEN_TITLES: Record<ScreenName, string> = {
@@ -27,6 +28,7 @@ const SCREEN_TITLES: Record<ScreenName, string> = {
   Sunan: 'السنن المهجورة',
   DailyWird: 'الورد والتسبيح بالأنامل',
   Favorites: 'المفضلة والمحفوظات',
+  Community: 'مجلس الفوائد والدعم',
   Settings: 'الإعدادات والتوثيق',
 };
 
@@ -45,6 +47,7 @@ const MainNavigator: React.FC = () => {
       case 'Sunan': return <SunanScreen />;
       case 'DailyWird': return <DailyWirdScreen />;
       case 'Favorites': return <FavoritesScreen />;
+      case 'Community': return <CommunityScreen />;
       case 'Settings': return <SettingsScreen />;
       default: return <HomeScreen />;
     }

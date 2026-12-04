@@ -1,4 +1,4 @@
-export type ScreenName = 
+export type ScreenName =
   | 'Home'
   | 'NafsiJourney'
   | 'Scenes'
@@ -7,6 +7,7 @@ export type ScreenName =
   | 'Sunan'
   | 'DailyWird'
   | 'Favorites'
+  | 'Community'
   | 'Settings';
 
 export interface NavigationContextType {

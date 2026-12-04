@@ -20,6 +20,7 @@ const MENU_ITEMS: MenuItem[] = [
   { key: 'Sunan', label: 'السنن والسنن المهجورة', icon: '◈' },
   { key: 'DailyWird', label: 'الورد اليومي والتسبيح بالأنامل', icon: '✦' },
   { key: 'Favorites', label: 'المفضلة والمحفوظات', icon: '❖' },
+  { key: 'Community', label: 'مجلس الفوائد وخدمة المطورين', icon: '✦' },
   { key: 'Settings', label: 'الإعدادات والتوثيق', icon: '◈' },
 ];
 
