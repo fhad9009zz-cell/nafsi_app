@@ -115,7 +115,6 @@ export const QuranScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* دليل الألوان وعلامات الوقف */}
         <View style={[styles.guideCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <TouchableOpacity
             style={styles.guideHeader}
@@ -257,15 +256,7 @@ export const QuranScreen: React.FC = () => {
 
             return (
               <View key={entry.id} style={styles.itemWrapper}>
-                <View
-                  style={[
-                    styles.ayahBanner,
-                    {
-                      backgroundColor: itemBg,
-                      borderColor: itemAccent,
-                    },
-                  ]}
-                >
+                <View style={[styles.ayahBanner, { backgroundColor: itemBg, borderColor: itemAccent }]}>
                   <View style={[styles.toneGuidanceBox, { backgroundColor: colors.surface, borderColor: itemAccent }]}>
                     <Text style={[styles.toneGuidanceTitle, { color: itemAccent }]}>
                       {`✦ ${toneMeta.label}`}
@@ -315,10 +306,7 @@ export const QuranScreen: React.FC = () => {
                           return (
                             <TouchableOpacity
                               key={`${entry.id}-${code}`}
-                              style={[
-                                styles.miniMarkPill,
-                                { backgroundColor: colors.surface, borderColor: markColor },
-                              ]}
+                              style={[styles.miniMarkPill, { backgroundColor: colors.surface, borderColor: markColor }]}
                               onPress={() => handleWaqfPress(code)}
                               activeOpacity={0.75}
                             >
@@ -349,7 +337,6 @@ export const QuranScreen: React.FC = () => {
           })
         )}
       </ScrollView>
-
       <Modal
         visible={activeWaqfInfo !== null}
         transparent
@@ -485,19 +472,8 @@ const styles = StyleSheet.create({
   clearButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
   clearButtonText: { fontSize: 13, fontWeight: '700' },
   itemWrapper: { marginBottom: 10 },
-  ayahBanner: {
-    borderRadius: 20,
-    borderWidth: 1.5,
-    padding: 15,
-    marginBottom: 10,
-  },
-  toneGuidanceBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 12,
-  },
+  ayahBanner: { borderRadius: 20, borderWidth: 1.5, padding: 15, marginBottom: 10 },
+  toneGuidanceBox: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 },
   toneGuidanceTitle: { fontSize: 12, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
   toneGuidanceBody: { fontSize: 11, textAlign: 'right', lineHeight: 18 },
   ayahText: { fontWeight: '700', textAlign: 'center', lineHeight: 32, marginBottom: 8 },
@@ -513,29 +489,13 @@ const styles = StyleSheet.create({
   },
   marksPrompt: { fontSize: 11, fontWeight: '600' },
   marksPillGroup: { flexDirection: 'row-reverse', gap: 6 },
-  miniMarkPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1.2,
-  },
+  miniMarkPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1.2 },
   miniMarkText: { fontSize: 12, fontWeight: '700' },
   exampleBox: { borderRadius: 10, borderRightWidth: 3, padding: 10 },
   exampleLabel: { fontSize: 12, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
   exampleText: { fontSize: 13, textAlign: 'right', lineHeight: 20 },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 22,
-  },
-  modalCard: {
-    width: '100%',
-    borderRadius: 22,
-    borderWidth: 1.5,
-    padding: 20,
-    alignItems: 'center',
-  },
+  modalBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22 },
+  modalCard: { width: '100%', borderRadius: 22, borderWidth: 1.5, padding: 20, alignItems: 'center' },
   modalSymbolCircle: {
     width: 56,
     height: 56,
@@ -548,13 +508,7 @@ const styles = StyleSheet.create({
   modalSymbolText: { fontSize: 20, fontWeight: '700' },
   modalTitle: { fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 6 },
   modalSummary: { fontSize: 14, fontWeight: '700', textAlign: 'center', marginBottom: 12, lineHeight: 22 },
-  modalDetailBox: {
-    width: '100%',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 14,
-  },
+  modalDetailBox: { width: '100%', borderRadius: 14, borderWidth: 1, padding: 12, marginBottom: 14 },
   modalDetailHeading: { fontSize: 13, fontWeight: '700', textAlign: 'right', marginBottom: 3 },
   modalDetailText: { fontSize: 13, textAlign: 'right', lineHeight: 21 },
   modalCloseBtn: { width: '100%', paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
