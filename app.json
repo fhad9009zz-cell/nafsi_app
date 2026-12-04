@@ -12,7 +12,8 @@
       "adaptiveIcon": {
         "backgroundColor": "#06140E"
       },
-      "package": "com.nafsi.app"
+      "package": "app.nafsi.serenity",
+      "versionCode": 1
     },
     "plugins": [
       "expo-status-bar"

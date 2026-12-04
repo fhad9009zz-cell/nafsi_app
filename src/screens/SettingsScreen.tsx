@@ -111,7 +111,7 @@ export const SettingsScreen: React.FC = () => {
       <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>❖ الدعم والمقترحات والتطوير</Text>
         <Text style={[styles.supportHint, { color: colors.textSecondary }]}>
-          {`للمقترحات أو الإبلاغ عن أي خطأ، تواصل عبر مجلس الفوائد أو البريد:\n${CLOUD_CONFIG.developerEmail}`}
+          {`للمقترحات أو الإبلاغ عن أي خطأ، استخدم قسم «مجلس الفوائد وخدمة المطورين» داخل التطبيق.`}
         </Text>
 
         <TouchableOpacity

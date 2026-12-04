@@ -3,7 +3,7 @@ export const CLOUD_CONFIG = {
   // ليتحول مجلس الفوائد والتعليقات إلى مشاركة سحابية حية بين جميع المستخدمين
   supabaseUrl: '',
   supabaseAnonKey: '',
-  developerEmail: 'fhad9009zz@gmail.com',
+  developerEmail: '',
 };
 
 export function isCloudConfigured(): boolean {
