@@ -21,12 +21,12 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 const SCREEN_TITLES: Record<ScreenName, string> = {
   Home: 'نَفْسِي ✦',
   NafsiJourney: 'رحلة الأيام والأسابيع ❖',
-  Scenes: 'المشاهد التفاعلية',
-  Quran: 'القرآن الكريم',
-  Prophets: 'الأنبياء والصحابة',
+  Scenes: 'واحة السكينة والطمأنينة',
+  Quran: 'القرآن الكريم والتدبر',
+  Prophets: 'مواقف الأنبياء والصحابة',
   Sunan: 'السنن المهجورة',
-  DailyWird: 'الورد اليومي',
-  Favorites: 'المفضلة',
+  DailyWird: 'الورد والتسبيح بالأنامل',
+  Favorites: 'المفضلة والمحفوظات',
   Settings: 'الإعدادات والتوثيق',
 };
 

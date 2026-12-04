@@ -12,9 +12,9 @@ interface MenuItem {
 }
 
 const MENU_ITEMS: MenuItem[] = [
-  { key: 'Home', label: 'الرئيسية (السكينة)', icon: '✦' },
-  { key: 'NafsiJourney', label: 'نفسي: رحلة الأيام والأسابيع', icon: '❖', highlight: true },
-  { key: 'Scenes', label: 'المشاهد التفاعلية', icon: '◈' },
+  { key: 'Home', label: 'نَفْسِي • الرئيسية وهدي اليوم', icon: '✦', highlight: true },
+  { key: 'NafsiJourney', label: 'رحلة الأيام والأسابيع', icon: '❖' },
+  { key: 'Scenes', label: 'واحة السكينة والطمأنينة', icon: '◈' },
   { key: 'Quran', label: 'القرآن الكريم والتدبر', icon: '✦' },
   { key: 'Prophets', label: 'مواقف الأنبياء والصحابة', icon: '❖' },
   { key: 'Sunan', label: 'السنن والسنن المهجورة', icon: '◈' },
@@ -34,7 +34,7 @@ export const Drawer: React.FC = () => {
           <View style={[styles.drawerHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.brandTitle, { color: colors.primary }]}>نَفْسِي ✦</Text>
             <Text style={[styles.brandSubtitle, { color: colors.textSecondary }]}>
-              موسوعة السكينة على منهج الكتاب والسنة
+              تزكية النفس والسكينة على منهج الكتاب والسنة
             </Text>
           </View>
           <ScrollView style={styles.menuList} showsVerticalScrollIndicator={false}>
