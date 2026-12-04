@@ -5,6 +5,7 @@ import { useResponsive } from '../utils/responsive';
 import { InteractiveSceneId, InteractiveSceneInfo, SCENES_DATA } from '../data/scenesData';
 import { DualKnowledgeCard } from '../components/DualKnowledgeCard';
 import { StageVisualizer } from '../components/StageVisualizer';
+import { TawakkulGoldenThreadScene } from '../components/TawakkulGoldenThreadScene';
 import {
   DailySerenityRecord,
   clampSerenityIndex,
@@ -30,6 +31,7 @@ export const ScenesScreen: React.FC = () => {
   const { moderateScale, verticalScale } = useResponsive();
 
   const [selectedSceneId, setSelectedSceneId] = useState<InteractiveSceneId>('unburden');
+  const [sceneMode, setSceneMode] = useState<'stages' | 'tawakkul'>('stages');
   const [stageCounts, setStageCounts] = useState<Record<InteractiveSceneId, number>>(INITIAL_STAGE_COUNTS);
   const [dailyRecord, setDailyRecord] = useState<DailySerenityRecord>(() => createDefaultSerenityRecord());
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -136,6 +138,23 @@ export const ScenesScreen: React.FC = () => {
     }
   };
 
+  const handleTawakkulStep = (completedNow: boolean): void => {
+    const gain = SERENITY_PER_STEP + (completedNow ? STAGE_COMPLETION_BONUS : 0);
+    const nextSerenity = clampSerenityIndex(dailyRecord.serenityIndex + gain);
+    const nextRounds = dailyRecord.completedRoundsToday + (completedNow ? 1 : 0);
+    const nextTotal = dailyRecord.totalClearedToday + 1;
+
+    setDailyRecord((prev) => ({
+      ...prev,
+      serenityIndex: nextSerenity,
+      completedRoundsToday: nextRounds,
+      totalClearedToday: nextTotal,
+      updatedAt: new Date().toISOString(),
+    }));
+
+    void persistProgress(nextSerenity, stageCounts.unburden, nextRounds, nextTotal);
+  };
+
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
@@ -153,6 +172,49 @@ export const ScenesScreen: React.FC = () => {
       contentContainerStyle={[styles.content, { padding: moderateScale(18) }]}
       showsVerticalScrollIndicator={false}
     >
+      <View style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 12 }}>
+        <TouchableOpacity
+          style={[
+            styles.stageChip,
+            {
+              flex: 1,
+              marginLeft: 0,
+              alignItems: 'center',
+              backgroundColor: sceneMode === 'stages' ? colors.primary : colors.surfaceCard,
+              borderColor: sceneMode === 'stages' ? colors.primary : colors.border,
+            },
+          ]}
+          onPress={() => setSceneMode('stages')}
+          activeOpacity={0.82}
+        >
+          <Text style={[styles.stageChipText, { color: sceneMode === 'stages' ? colors.background : colors.textPrimary }]}>
+            ❖ محطات السكينة الست
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.stageChip,
+            {
+              flex: 1,
+              marginLeft: 0,
+              alignItems: 'center',
+              backgroundColor: sceneMode === 'tawakkul' ? '#60A5FA' : colors.surfaceCard,
+              borderColor: sceneMode === 'tawakkul' ? '#60A5FA' : colors.border,
+            },
+          ]}
+          onPress={() => setSceneMode('tawakkul')}
+          activeOpacity={0.82}
+        >
+          <Text style={[styles.stageChipText, { color: sceneMode === 'tawakkul' ? '#040B18' : colors.textPrimary }]}>
+            ✦ التفويض والخيط الذهبي
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {sceneMode === 'tawakkul' ? (
+        <TawakkulGoldenThreadScene onStepRecorded={handleTawakkulStep} />
+      ) : (
+        <>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -325,6 +387,8 @@ export const ScenesScreen: React.FC = () => {
       </Text>
 
       <DualKnowledgeCard item={activeScene.knowledgeCard} />
+        </>
+      )}
     </ScrollView>
   );
 };
