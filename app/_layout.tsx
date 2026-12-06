@@ -14,6 +14,7 @@ import { bindSupabaseAppStateRefresh } from '../src/lib/supabase';
 import { initLocalDatabase } from '../src/db/localDb';
 import { useAppStore } from '../src/store/useAppStore';
 import { useAuthStore } from '../src/store/useAuthStore';
+import { registerAdhanNotificationListeners } from '../src/services/adhanNotificationService';
 
 function RootGuardNavigator(): React.JSX.Element {
   const { colors, isDark } = useTheme();
@@ -78,6 +79,7 @@ export default function RootLayout(): React.JSX.Element {
     let cleanupAuth: (() => void) | undefined;
     const stopQuery = bindQueryAppState();
     const stopSupabase = bindSupabaseAppStateRefresh();
+    const stopAdhanListeners = registerAdhanNotificationListeners();
 
     void (async () => {
       await initLocalDatabase();
@@ -88,6 +90,7 @@ export default function RootLayout(): React.JSX.Element {
     return () => {
       stopQuery();
       stopSupabase();
+      stopAdhanListeners();
       cleanupAuth?.();
     };
   }, []);

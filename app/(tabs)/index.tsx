@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BackHandler,
   Modal,
   Pressable,
   ScrollView,
@@ -32,6 +33,13 @@ import {
 import { useAppStore } from '../../src/store/useAppStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { playNafsiInteraction } from '../../src/services/soundEngine';
+import {
+  dismissActiveAdhanBanner,
+  evaluateDueAdhanAndAlerts,
+  startVolumeDownAdhanWatcher,
+  stopAdhanAndDismissBanner,
+  syncLocalSystemNotifications,
+} from '../../src/services/adhanNotificationService';
 import { VoidEmergencyModal } from '../../src/components/nafsi/VoidEmergencyModal';
 import { NiyyahMuhasabahModal } from '../../src/components/nafsi/NiyyahMuhasabahModal';
 import { SequentialJourneyCard } from '../../src/components/nafsi/SequentialJourneyCard';
@@ -70,6 +78,30 @@ export default function NafsiHomeTab(): React.JSX.Element {
     }, 1000);
     return () => clearInterval(timer);
   }, [cityId]);
+
+  const scheduleDayKey = snapshot.hijriInfo.formattedAr;
+  useEffect(() => {
+    void syncLocalSystemNotifications(snapshot.prayers, Date.now());
+  }, [cityId, isMuted, scheduleDayKey]);
+
+  const quarterMinuteTick = Math.floor(snapshot.nowTimestamp / 15000);
+  useEffect(() => {
+    void evaluateDueAdhanAndAlerts(snapshot.prayers, snapshot.nowTimestamp);
+  }, [quarterMinuteTick]);
+
+  useEffect(() => {
+    const stopWatcher = startVolumeDownAdhanWatcher(() => {
+      void dismissActiveAdhanBanner();
+    });
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopAdhanAndDismissBanner();
+      return false;
+    });
+    return () => {
+      stopWatcher();
+      backSub.remove();
+    };
+  }, []);
 
   const activeSoulMeta =
     SHARIA_SOUL_STATES.find((s) => s.key === nafsiState) ?? SHARIA_SOUL_STATES[1];

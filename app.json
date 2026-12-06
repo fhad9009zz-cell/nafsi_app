@@ -18,7 +18,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار في أوقاتها."
+        "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها."
       }
     },
     "android": {
@@ -56,7 +56,16 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/adhan_raad_kurdi.mp3",
+            "./assets/sounds/adhan_muhammad_marwan.mp3",
+            "./assets/sounds/nafsi_adhan_chime.wav"
+          ]
+        }
+      ],
       "expo-web-browser",
       "expo-sqlite",
       "expo-secure-store"

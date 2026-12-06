@@ -1,5 +1,6 @@
 import { DeviceEventEmitter, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import type { PrayerKey } from '../utils/nafsiTimeEngine';
@@ -18,6 +19,7 @@ import {
   stopActiveAdhanPlayback,
   triggerNafsiSoundAndHaptic,
 } from '../utils/soundEffects';
+import { useAppStore } from '../store/useAppStore';
 
 export interface PrayerScheduleItem {
   key: PrayerKey;
@@ -37,8 +39,8 @@ const LAST_FIRED_KEY = '@nafsi/adhan_alerts_last_fired_v1';
 const SCHEDULED_IDS_KEY = '@nafsi/scheduled_system_notif_ids_v1';
 const ADHAN_EXTRAS_KEY = '@nafsi/adhan_volume_muezzin_v1';
 
-export const REMINDERS_CHANNEL_ID = 'nafsi-gentle-reminders';
-export const ADHAN_CHANNEL_ID = 'nafsi-adhan-alerts';
+export const REMINDERS_CHANNEL_ID = 'nafsi-gentle-reminders-v2';
+export const ADHAN_CHANNEL_ID = 'nafsi-adhan-raad-v2';
 export const ADHAN_CATEGORY_ID = 'nafsi_adhan_controls';
 export const STOP_ADHAN_ACTION_ID = 'stop_adhan';
 
@@ -49,6 +51,27 @@ const PRAYER_LABELS_AR: Record<PrayerKey, string> = {
   asr: 'العصر',
   maghrib: 'المغرب',
   isha: 'العشاء',
+};
+
+const MUEZZIN_SOUND_CONFIG: Record<
+  MuezzinOptionId,
+  { channelId: string; channelName: string; soundFile: string }
+> = {
+  raad_kurdi: {
+    channelId: 'nafsi-adhan-raad-v2',
+    channelName: 'أذان الشيخ رعد الكردي',
+    soundFile: 'adhan_raad_kurdi.mp3',
+  },
+  muhammad_marwan: {
+    channelId: 'nafsi-adhan-marwan-v2',
+    channelName: 'أذان الشيخ محمد مروان',
+    soundFile: 'adhan_muhammad_marwan.mp3',
+  },
+  tasbih_gentle: {
+    channelId: 'nafsi-adhan-chime-v2',
+    channelName: 'تنبيه الأذان اللطيف',
+    soundFile: 'nafsi_adhan_chime.wav',
+  },
 };
 
 export interface AdhanAudioCustomization {
@@ -65,6 +88,10 @@ export const DEFAULT_ADHAN_CUSTOMIZATION: AdhanAudioCustomization = {
 
 let cachedAdhanCustomization: AdhanAudioCustomization = DEFAULT_ADHAN_CUSTOMIZATION;
 
+function isRunningInExpoGo(): boolean {
+  return Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+}
+
 export async function syncAdhanAndAlertState(
   prefsOverride?: NotificationPreferences
 ): Promise<NotificationPreferences> {
@@ -73,6 +100,7 @@ export async function syncAdhanAndAlertState(
     loadAudioHapticsPrefs(),
   ]);
   const effectivePrefs = notifPrefs ?? DEFAULT_NOTIFICATION_PREFS;
+  const muted = useAppStore.getState().isMuted;
   const anyAlertsActive =
     effectivePrefs.prayersEnabled ||
     effectivePrefs.timeLinkedDhikrEnabled ||
@@ -81,8 +109,10 @@ export async function syncAdhanAndAlertState(
 
   setNafsiAlertPermissionsState({
     notificationsEnabled: anyAlertsActive,
-    adhanEnabled: Boolean(effectivePrefs.prayersEnabled && audioPrefs.soundEnabled),
-    soundEnabled: audioPrefs.soundEnabled,
+    adhanEnabled: Boolean(
+      effectivePrefs.prayersEnabled && audioPrefs.soundEnabled && !muted
+    ),
+    soundEnabled: audioPrefs.soundEnabled && !muted,
     hapticsEnabled: audioPrefs.hapticsEnabled,
   });
   return effectivePrefs;
@@ -105,7 +135,7 @@ export function buildUpcomingAlertSchedule(
         id: `${dateKey}:prayer:${prayer.key}`,
         category: 'prayer',
         titleAr: `حان موعد أذان ${label}`,
-        bodyAr: `جدد النية واستعد لصلاة ${label} بطمأنينة.`,
+        bodyAr: `حيّ على الصلاة • استعد لصلاة ${label} بطمأنينة.`,
         triggerAt: prayer.timestamp,
         prayerKey: prayer.key,
       });
@@ -187,25 +217,33 @@ async function readFiredMap(): Promise<Record<string, number>> {
 }
 
 async function writeFiredMap(map: Record<string, number>): Promise<void> {
-  try { await AsyncStorage.setItem(LAST_FIRED_KEY, JSON.stringify(map)); } catch {}
+  try {
+    await AsyncStorage.setItem(LAST_FIRED_KEY, JSON.stringify(map));
+  } catch {
+    // تجاهل آمن
+  }
 }
 
 let notificationChannelConfigured = false;
 let activeAdhanNotifId: string | null = null;
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async () => {
+    const muted = useAppStore.getState().isMuted;
+    return {
+      shouldShowAlert: true,
+      shouldPlaySound: !muted,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    };
+  },
 });
 
 export async function ensureLocalNotificationChannel(): Promise<void> {
   if (notificationChannelConfigured || Platform.OS === 'web') return;
   try {
+    const expoGo = isRunningInExpoGo();
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(REMINDERS_CHANNEL_ID, {
         name: 'تنبيهات نفسي الهادئة',
@@ -213,19 +251,29 @@ export async function ensureLocalNotificationChannel(): Promise<void> {
         vibrationPattern: [0, 120, 120, 120],
         lightColor: '#2C7A7B',
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-        sound: null,
+        sound: 'default',
       });
-      await Notifications.setNotificationChannelAsync(ADHAN_CHANNEL_ID, {
-        name: 'تنبيهات الأذان وقفل الشاشة',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 240, 140, 240],
-        enableVibrate: true,
-        lightColor: '#F5C451',
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-        showBadge: true,
-        sound: null,
-      });
+
+      const muezzinKeys: MuezzinOptionId[] = [
+        'raad_kurdi',
+        'muhammad_marwan',
+        'tasbih_gentle',
+      ];
+      for (const mKey of muezzinKeys) {
+        const cfg = MUEZZIN_SOUND_CONFIG[mKey];
+        await Notifications.setNotificationChannelAsync(cfg.channelId, {
+          name: cfg.channelName,
+          importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 300, 150, 300],
+          enableVibrate: true,
+          lightColor: '#F5C451',
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+          showBadge: true,
+          sound: expoGo ? 'default' : cfg.soundFile,
+        });
+      }
     }
+
     await Notifications.setNotificationCategoryAsync(ADHAN_CATEGORY_ID, [
       {
         identifier: STOP_ADHAN_ACTION_ID,
@@ -234,7 +282,9 @@ export async function ensureLocalNotificationChannel(): Promise<void> {
       },
     ]);
     notificationChannelConfigured = true;
-  } catch {}
+  } catch {
+    // تجاهل آمن
+  }
 }
 
 export async function requestLocalNotificationPermission(): Promise<boolean> {
@@ -242,9 +292,17 @@ export async function requestLocalNotificationPermission(): Promise<boolean> {
   try {
     await ensureLocalNotificationChannel();
     const current = await Notifications.getPermissionsAsync();
-    if (current.granted || current.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) return true;
+    if (
+      current.granted ||
+      current.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+    ) {
+      return true;
+    }
     const requested = await Notifications.requestPermissionsAsync();
-    return Boolean(requested.granted || requested.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL);
+    return Boolean(
+      requested.granted ||
+        requested.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+    );
   } catch {
     return false;
   }
@@ -257,7 +315,11 @@ export async function dismissActiveAdhanBanner(): Promise<void> {
   }
   const currentId = activeAdhanNotifId;
   activeAdhanNotifId = null;
-  try { await Notifications.dismissNotificationAsync(currentId); } catch {}
+  try {
+    await Notifications.dismissNotificationAsync(currentId);
+  } catch {
+    // تجاهل آمن
+  }
 }
 
 export function stopAdhanAndDismissBanner(): void {
@@ -272,13 +334,19 @@ export async function presentNonIntrusiveAdhanAlert(
   muezzinId: MuezzinOptionId = 'raad_kurdi',
   options?: { forcePreview?: boolean }
 ): Promise<void> {
-  await playGentleAdhanTone(volumeLevel, muezzinId, { forcePreview: options?.forcePreview });
+  if (!options?.forcePreview && useAppStore.getState().isMuted) {
+    return;
+  }
+  await playGentleAdhanTone(volumeLevel, muezzinId, {
+    forcePreview: options?.forcePreview,
+  });
   if (Platform.OS === 'web') return;
   try {
     const granted = await requestLocalNotificationPermission();
     if (!granted) return;
     await ensureLocalNotificationChannel();
     await dismissActiveAdhanBanner();
+    const cfg = MUEZZIN_SOUND_CONFIG[muezzinId] ?? MUEZZIN_SOUND_CONFIG.raad_kurdi;
     const id = await Notifications.scheduleNotificationAsync({
       content: {
         title: titleAr,
@@ -288,32 +356,42 @@ export async function presentNonIntrusiveAdhanAlert(
         autoDismiss: true,
         categoryIdentifier: ADHAN_CATEGORY_ID,
         data: { type: 'adhan' },
-        priority: Notifications.AndroidNotificationPriority.HIGH,
-        ...(Platform.OS === 'android' ? { channelId: ADHAN_CHANNEL_ID } : {}),
+        priority: Notifications.AndroidNotificationPriority.MAX,
+        ...(Platform.OS === 'android' ? { channelId: cfg.channelId } : {}),
       },
       trigger: null,
     });
     activeAdhanNotifId = id;
-  } catch {}
+  } catch {
+    // تجاهل آمن
+  }
 }
 
 export function registerAdhanNotificationListeners(): () => void {
   if (Platform.OS === 'web') return () => undefined;
   void ensureLocalNotificationChannel();
 
-  const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-    const actionId = response.actionIdentifier;
-    const content = response.notification.request.content;
-    const isAdhanNotif =
-      actionId === STOP_ADHAN_ACTION_ID ||
-      content.categoryIdentifier === ADHAN_CATEGORY_ID ||
-      (content.data && (content.data as Record<string, unknown>).type === 'adhan');
-    if (isAdhanNotif) stopAdhanAndDismissBanner();
-  });
+  const responseSub = Notifications.addNotificationResponseReceivedListener(
+    (response) => {
+      const actionId = response.actionIdentifier;
+      const content = response.notification.request.content;
+      const isAdhanNotif =
+        actionId === STOP_ADHAN_ACTION_ID ||
+        content.categoryIdentifier === ADHAN_CATEGORY_ID ||
+        (content.data && (content.data as Record<string, unknown>).type === 'adhan');
+      if (isAdhanNotif) {
+        stopAdhanAndDismissBanner();
+      }
+    }
+  );
 
   const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
     const data = notification.request.content.data as Record<string, unknown> | undefined;
-    if (data?.type === 'scheduled_prayer' && !isAdhanPlayingNow()) {
+    if (
+      data?.type === 'scheduled_prayer' &&
+      !isAdhanPlayingNow() &&
+      !useAppStore.getState().isMuted
+    ) {
       void (async () => {
         const [prefs, audioPrefs, custom] = await Promise.all([
           syncAdhanAndAlertState(),
@@ -343,11 +421,15 @@ export async function evaluateDueAdhanAndAlerts(
     loadAdhanCustomization(),
   ]);
   const schedule = buildUpcomingAlertSchedule(prayers, nowTimestamp, prefs);
-  const due = schedule.find((ev) => nowTimestamp >= ev.triggerAt && nowTimestamp - ev.triggerAt <= 2 * 60 * 1000);
+  const due = schedule.find(
+    (ev) => nowTimestamp >= ev.triggerAt && nowTimestamp - ev.triggerAt <= 2 * 60 * 1000
+  );
   if (!due) return null;
 
   const firedMap = await readFiredMap();
-  if (firedMap[due.id] && nowTimestamp - firedMap[due.id] < 12 * 60 * 60 * 1000) return null;
+  if (firedMap[due.id] && nowTimestamp - firedMap[due.id] < 12 * 60 * 60 * 1000) {
+    return null;
+  }
 
   const pruned: Record<string, number> = {};
   for (const [k, ts] of Object.entries(firedMap)) {
@@ -356,10 +438,21 @@ export async function evaluateDueAdhanAndAlerts(
   pruned[due.id] = nowTimestamp;
   await writeFiredMap(pruned);
 
+  if (useAppStore.getState().isMuted) {
+    return due;
+  }
+
   if (due.category === 'prayer') {
-    await presentNonIntrusiveAdhanAlert(due.titleAr, due.bodyAr, custom.adhanVolume, custom.muezzinId);
+    await presentNonIntrusiveAdhanAlert(
+      due.titleAr,
+      due.bodyAr,
+      custom.adhanVolume,
+      custom.muezzinId
+    );
     if (audioPrefs.hapticsEnabled && Platform.OS !== 'web') {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined
+      );
     }
   } else if (due.category === 'prayer_lead' || due.category === 'last_third') {
     await triggerNafsiSoundAndHaptic('alert', 'night');
@@ -378,14 +471,15 @@ export async function syncLocalSystemNotifications(
 ): Promise<number> {
   if (Platform.OS === 'web') return 0;
   try {
-    const prefs = await syncAdhanAndAlertState(prefsOverride);
+    const [prefs, audioPrefs, custom] = await Promise.all([
+      syncAdhanAndAlertState(prefsOverride),
+      loadAudioHapticsPrefs(),
+      loadAdhanCustomization(),
+    ]);
     const hasPermission = await requestLocalNotificationPermission();
     if (!hasPermission) return 0;
 
     await ensureLocalNotificationChannel();
-    const upcoming = buildUpcomingAlertSchedule(prayers, nowTimestamp, prefs).filter(
-      (ev) => ev.triggerAt > nowTimestamp + 2000
-    );
 
     let previousMap: Record<string, string> = {};
     try {
@@ -394,11 +488,33 @@ export async function syncLocalSystemNotifications(
         const parsed = JSON.parse(raw) as Record<string, string>;
         if (parsed && typeof parsed === 'object') previousMap = parsed;
       }
-    } catch { previousMap = {}; }
+    } catch {
+      previousMap = {};
+    }
 
     for (const oldId of Object.values(previousMap)) {
-      try { await Notifications.cancelScheduledNotificationAsync(oldId); } catch {}
+      try {
+        await Notifications.cancelScheduledNotificationAsync(oldId);
+      } catch {
+        // تجاهل آمن
+      }
     }
+
+    const muted = useAppStore.getState().isMuted || !audioPrefs.soundEnabled;
+    if (muted) {
+      await AsyncStorage.setItem(SCHEDULED_IDS_KEY, JSON.stringify({})).catch(
+        () => undefined
+      );
+      return 0;
+    }
+
+    const upcoming = buildUpcomingAlertSchedule(prayers, nowTimestamp, prefs).filter(
+      (ev) => ev.triggerAt > nowTimestamp + 2000
+    );
+
+    const expoGo = isRunningInExpoGo();
+    const muezzinCfg =
+      MUEZZIN_SOUND_CONFIG[custom.muezzinId] ?? MUEZZIN_SOUND_CONFIG.raad_kurdi;
 
     const nextMap: Record<string, string> = {};
     for (const ev of upcoming.slice(0, 24)) {
@@ -407,20 +523,46 @@ export async function syncLocalSystemNotifications(
         const systemId = await Notifications.scheduleNotificationAsync({
           content: {
             title: ev.titleAr,
-            body: isPrayerAlert ? `${ev.bodyAr} — اضغط «إيقاف الأذان» عند الرغبة` : ev.bodyAr,
-            sound: false,
+            body: isPrayerAlert
+              ? `${ev.bodyAr} — اضغط «إيقاف الأذان» عند الرغبة`
+              : ev.bodyAr,
+            sound: isPrayerAlert
+              ? expoGo
+                ? true
+                : muezzinCfg.soundFile
+              : true,
             categoryIdentifier: isPrayerAlert ? ADHAN_CATEGORY_ID : undefined,
-            data: { type: isPrayerAlert ? 'scheduled_prayer' : ev.category, prayerKey: ev.prayerKey },
-            priority: isPrayerAlert ? Notifications.AndroidNotificationPriority.HIGH : Notifications.AndroidNotificationPriority.DEFAULT,
-            ...(Platform.OS === 'android' ? { channelId: isPrayerAlert ? ADHAN_CHANNEL_ID : REMINDERS_CHANNEL_ID } : {}),
+            data: {
+              type: isPrayerAlert ? 'scheduled_prayer' : ev.category,
+              prayerKey: ev.prayerKey,
+            },
+            priority: isPrayerAlert
+              ? Notifications.AndroidNotificationPriority.MAX
+              : Notifications.AndroidNotificationPriority.DEFAULT,
+            ...(Platform.OS === 'android'
+              ? {
+                  channelId: isPrayerAlert
+                    ? muezzinCfg.channelId
+                    : REMINDERS_CHANNEL_ID,
+                }
+              : {}),
           },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(ev.triggerAt) },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: new Date(ev.triggerAt),
+          },
         });
         nextMap[ev.id] = systemId;
-      } catch {}
+      } catch {
+        // تجاهل آمن
+      }
     }
 
-    try { await AsyncStorage.setItem(SCHEDULED_IDS_KEY, JSON.stringify(nextMap)); } catch {}
+    try {
+      await AsyncStorage.setItem(SCHEDULED_IDS_KEY, JSON.stringify(nextMap));
+    } catch {
+      // تجاهل آمن
+    }
     return Object.keys(nextMap).length;
   } catch {
     return 0;
@@ -435,11 +577,25 @@ export async function loadAdhanCustomization(): Promise<AdhanAudioCustomization>
       return DEFAULT_ADHAN_CUSTOMIZATION;
     }
     const parsed = JSON.parse(raw) as Partial<AdhanAudioCustomization>;
-    const validMuezzins = ['haram_calm', 'fajr_sakin', 'madinah_soft', 'tasbih_gentle'] as const;
+    const validMuezzins = [
+      'raad_kurdi',
+      'muhammad_marwan',
+      'tasbih_gentle',
+    ] as const;
     const loaded: AdhanAudioCustomization = {
-      adhanVolume: typeof parsed.adhanVolume === 'number' ? Math.max(0.1, Math.min(1, parsed.adhanVolume)) : DEFAULT_ADHAN_CUSTOMIZATION.adhanVolume,
-      muezzinId: parsed.muezzinId && (validMuezzins as readonly string[]).includes(parsed.muezzinId) ? parsed.muezzinId : DEFAULT_ADHAN_CUSTOMIZATION.muezzinId,
-      stopOnVolumeDown: typeof parsed.stopOnVolumeDown === 'boolean' ? parsed.stopOnVolumeDown : DEFAULT_ADHAN_CUSTOMIZATION.stopOnVolumeDown,
+      adhanVolume:
+        typeof parsed.adhanVolume === 'number'
+          ? Math.max(0.1, Math.min(1, parsed.adhanVolume))
+          : DEFAULT_ADHAN_CUSTOMIZATION.adhanVolume,
+      muezzinId:
+        parsed.muezzinId &&
+        (validMuezzins as readonly string[]).includes(parsed.muezzinId)
+          ? parsed.muezzinId
+          : DEFAULT_ADHAN_CUSTOMIZATION.muezzinId,
+      stopOnVolumeDown:
+        typeof parsed.stopOnVolumeDown === 'boolean'
+          ? parsed.stopOnVolumeDown
+          : DEFAULT_ADHAN_CUSTOMIZATION.stopOnVolumeDown,
     };
     cachedAdhanCustomization = loaded;
     return loaded;
@@ -449,17 +605,25 @@ export async function loadAdhanCustomization(): Promise<AdhanAudioCustomization>
   }
 }
 
-export async function saveAdhanCustomization(next: AdhanAudioCustomization): Promise<void> {
+export async function saveAdhanCustomization(
+  next: AdhanAudioCustomization
+): Promise<void> {
   const normalized: AdhanAudioCustomization = {
     adhanVolume: Math.max(0.1, Math.min(1, Number(next.adhanVolume.toFixed(2)))),
     muezzinId: next.muezzinId,
     stopOnVolumeDown: next.stopOnVolumeDown,
   };
   cachedAdhanCustomization = normalized;
-  try { await AsyncStorage.setItem(ADHAN_EXTRAS_KEY, JSON.stringify(normalized)); } catch {}
+  try {
+    await AsyncStorage.setItem(ADHAN_EXTRAS_KEY, JSON.stringify(normalized));
+  } catch {
+    // تجاهل آمن
+  }
 }
 
-export function startVolumeDownAdhanWatcher(onStopAdhan: () => void): () => void {
+export function startVolumeDownAdhanWatcher(
+  onStopAdhan: () => void
+): () => void {
   void loadAdhanCustomization();
   const stopBecauseVolumeDown = (): void => {
     if (!isAdhanPlayingNow() || !cachedAdhanCustomization.stopOnVolumeDown) return;
@@ -468,33 +632,54 @@ export function startVolumeDownAdhanWatcher(onStopAdhan: () => void): () => void
   };
 
   let lastObservedNativeVol: number | null = null;
-  const nativeEventNames = ['onVolumeDown', 'VolumeDown', 'hardwareVolumeDown', 'volume_down', 'VolumeChanged'];
+  const nativeEventNames = [
+    'onVolumeDown',
+    'VolumeDown',
+    'hardwareVolumeDown',
+    'volume_down',
+    'VolumeChanged',
+  ];
   const nativeSubs = nativeEventNames.map((eventName) =>
-    DeviceEventEmitter.addListener(eventName, (payload?: { volume?: number; direction?: string }) => {
-      if (!isAdhanPlayingNow() || !cachedAdhanCustomization.stopOnVolumeDown) {
-        lastObservedNativeVol = null;
-        return;
-      }
-      if (eventName === 'VolumeChanged') {
-        if (payload?.direction === 'down') { stopBecauseVolumeDown(); return; }
-        if (typeof payload?.volume === 'number') {
-          if (lastObservedNativeVol !== null && payload.volume < lastObservedNativeVol) {
-            lastObservedNativeVol = payload.volume;
-            stopBecauseVolumeDown();
-          } else {
-            lastObservedNativeVol = payload.volume;
-          }
+    DeviceEventEmitter.addListener(
+      eventName,
+      (payload?: { volume?: number; direction?: string }) => {
+        if (!isAdhanPlayingNow() || !cachedAdhanCustomization.stopOnVolumeDown) {
+          lastObservedNativeVol = null;
+          return;
         }
-        return;
+        if (eventName === 'VolumeChanged') {
+          if (payload?.direction === 'down') {
+            stopBecauseVolumeDown();
+            return;
+          }
+          if (typeof payload?.volume === 'number') {
+            if (
+              lastObservedNativeVol !== null &&
+              payload.volume < lastObservedNativeVol
+            ) {
+              lastObservedNativeVol = payload.volume;
+              stopBecauseVolumeDown();
+            } else {
+              lastObservedNativeVol = payload.volume;
+            }
+          }
+          return;
+        }
+        stopBecauseVolumeDown();
       }
-      stopBecauseVolumeDown();
-    })
+    )
   );
 
   let webKeyListener: ((e: KeyboardEvent) => void) | null = null;
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.addEventListener === 'function'
+  ) {
     webKeyListener = (e: KeyboardEvent) => {
-      if (e.key === 'AudioVolumeDown' || e.key === 'VolumeDown') stopBecauseVolumeDown();
+      if (e.key === 'AudioVolumeDown' || e.key === 'VolumeDown') {
+        stopBecauseVolumeDown();
+      }
     };
     window.addEventListener('keydown', webKeyListener);
   }
@@ -522,7 +707,12 @@ export function startVolumeDownAdhanWatcher(onStopAdhan: () => void): () => void
   return () => {
     clearInterval(globalVolTimer);
     for (const sub of nativeSubs) sub.remove();
-    if (webKeyListener && Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+    if (
+      webKeyListener &&
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      typeof window.removeEventListener === 'function'
+    ) {
       window.removeEventListener('keydown', webKeyListener);
     }
   };
