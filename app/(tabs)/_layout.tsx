@@ -10,6 +10,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useTheme } from '../../src/theme';
+import { playNafsiInteraction } from '../../src/services/soundEngine';
 
 export default function TabsLayout(): React.JSX.Element {
   const { colors } = useTheme();
@@ -18,6 +19,11 @@ export default function TabsLayout(): React.JSX.Element {
 
   return (
     <Tabs
+      screenListeners={{
+        tabPress: () => {
+          void playNafsiInteraction('navigate');
+        },
+      }}
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,

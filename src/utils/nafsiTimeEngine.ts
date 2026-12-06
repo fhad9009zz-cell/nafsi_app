@@ -1,3 +1,10 @@
+import {
+  CalculationMethod,
+  CalculationParameters,
+  Coordinates,
+  PrayerTimes,
+  SunnahTimes,
+} from 'adhan';
 import { TimeSlotKey } from '../data/dailyPropheticRoutine';
 import {
   TimeLinkedDhikrAlert,
@@ -46,6 +53,8 @@ export interface NafsiTimeSnapshot {
   prayers: PrayerEntry[];
   sunriseTimestamp: number;
   sunriseFormatted: string;
+  middleOfNightTimestamp: number;
+  middleOfNightFormatted: string;
   lastThirdStartTimestamp: number;
   lastThirdFormatted: string;
   isLastThirdNow: boolean;
@@ -86,125 +95,28 @@ export const CITY_PRESETS: CityPreset[] = [
 ];
 
 export const DEFAULT_CITY_ID = 'makkah';
-
-const DEG_TO_RAD = Math.PI / 180;
-const RAD_TO_DEG = 180 / Math.PI;
 const MS_PER_HOUR = 3600 * 1000;
 const MS_PER_MINUTE = 60 * 1000;
 
-function sinDeg(deg: number): number {
-  return Math.sin(deg * DEG_TO_RAD);
-}
-
-function cosDeg(deg: number): number {
-  return Math.cos(deg * DEG_TO_RAD);
-}
-
-function tanDeg(deg: number): number {
-  return Math.tan(deg * DEG_TO_RAD);
-}
-
-function asinDeg(val: number): number {
-  return Math.asin(Math.max(-1, Math.min(1, val))) * RAD_TO_DEG;
-}
-
-function acosDeg(val: number): number {
-  return Math.acos(Math.max(-1, Math.min(1, val))) * RAD_TO_DEG;
-}
-
-function atanDeg(val: number): number {
-  return Math.atan(val) * RAD_TO_DEG;
-}
-
-function atan2Deg(y: number, x: number): number {
-  return Math.atan2(y, x) * RAD_TO_DEG;
-}
-
-function normalizeAngle(deg: number): number {
-  const res = deg % 360;
-  return res < 0 ? res + 360 : res;
-}
-
-function normalizeHour(hour: number): number {
-  const res = hour % 24;
-  return res < 0 ? res + 24 : res;
-}
-
-interface DayPrayerTimestamps {
-  fajr: number;
-  sunrise: number;
-  dhuhr: number;
-  asr: number;
-  maghrib: number;
-  isha: number;
-}
-
-function julianDayAtZeroUTC(year: number, month: number, day: number): number {
-  let y = year;
-  let m = month;
-  if (m <= 2) {
-    y -= 1;
-    m += 12;
-  }
-  const a = Math.floor(y / 100);
-  const b = 2 - a + Math.floor(a / 4);
-  return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + b - 1524.5;
-}
-
-function computeSunParameters(jd: number): { decl: number; eqTime: number } {
-  const d = jd - 2451545.0;
-  const g = normalizeAngle(357.529 + 0.98560028 * d);
-  const q = normalizeAngle(280.459 + 0.98564736 * d);
-  const l = normalizeAngle(q + 1.915 * sinDeg(g) + 0.02 * sinDeg(2 * g));
-  const e = 23.439 - 0.00000036 * d;
-
-  const raHours = normalizeHour(atan2Deg(cosDeg(e) * sinDeg(l), cosDeg(l)) / 15);
-  const decl = asinDeg(sinDeg(e) * sinDeg(l));
-  let eqTime = q / 15 - raHours;
-  if (eqTime > 12) {
-    eqTime -= 24;
-  } else if (eqTime < -12) {
-    eqTime += 24;
-  }
-
-  return { decl, eqTime };
-}
-
-function computeHourAngleForAltitude(lat: number, decl: number, altitudeDeg: number): number {
-  const numerator = sinDeg(altitudeDeg) - sinDeg(lat) * sinDeg(decl);
-  const denominator = cosDeg(lat) * cosDeg(decl);
-  if (Math.abs(denominator) < 1e-6) {
-    return 6;
-  }
-  const cosH = Math.max(-1, Math.min(1, numerator / denominator));
-  return acosDeg(cosH) / 15;
-}
-
-function computeDayPrayersUTC(year: number, month: number, day: number, city: CityPreset): DayPrayerTimestamps {
-  const jd0 = julianDayAtZeroUTC(year, month, day);
-  const jdNoonApprox = jd0 + (12 - city.longitude / 15) / 24;
-  const { decl, eqTime } = computeSunParameters(jdNoonApprox);
-
-  const noonUTC = 12 - eqTime - city.longitude / 15;
-  const baseMidnightUTC = Date.UTC(year, month - 1, day, 0, 0, 0);
-
-  const sunHorizonHourAngle = computeHourAngleForAltitude(city.latitude, decl, -0.833);
-  const fajrHourAngle = computeHourAngleForAltitude(city.latitude, decl, -18.5);
-  const asrAlt = atanDeg(1 / (1 + tanDeg(Math.abs(city.latitude - decl))));
-  const asrHourAngle = computeHourAngleForAltitude(city.latitude, decl, asrAlt);
-
-  return {
-    fajr: baseMidnightUTC + Math.round((noonUTC - fajrHourAngle) * MS_PER_HOUR),
-    sunrise: baseMidnightUTC + Math.round((noonUTC - sunHorizonHourAngle) * MS_PER_HOUR),
-    dhuhr: baseMidnightUTC + Math.round((noonUTC + 2 / 60) * MS_PER_HOUR),
-    asr: baseMidnightUTC + Math.round((noonUTC + asrHourAngle) * MS_PER_HOUR),
-    maghrib: baseMidnightUTC + Math.round((noonUTC + sunHorizonHourAngle) * MS_PER_HOUR),
-    isha: baseMidnightUTC + Math.round((noonUTC + sunHorizonHourAngle + 1.5) * MS_PER_HOUR),
-  };
-}
-
 export function getCityById(cityId: string): CityPreset {
   return CITY_PRESETS.find((item) => item.id === cityId) || CITY_PRESETS[0];
+}
+
+function resolveCalculationParams(
+  cityId: string,
+  isRamadan: boolean
+): CalculationParameters {
+  if (cityId === 'cairo') {
+    return CalculationMethod.Egyptian();
+  }
+  if (cityId === 'dubai') {
+    return CalculationMethod.Dubai();
+  }
+  const params = CalculationMethod.UmmAlQura();
+  if (isRamadan) {
+    params.ishaInterval = 120;
+  }
+  return params;
 }
 
 export function formatClockTime(timestamp: number): string {
@@ -235,9 +147,7 @@ export function formatCountdown(remainingMs: number): string {
 }
 
 function clampUnit(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
+  if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
 }
 
@@ -247,26 +157,44 @@ export function buildNafsiTimeSnapshot(
   routine?: RoutineTimeConfig
 ): NafsiTimeSnapshot {
   const city = getCityById(cityId);
+  const hijriInfo = getHijriDateInfo(now);
+  const ramadanCountdown = computeRamadanCountdown(now);
+  const coords = new Coordinates(city.latitude, city.longitude);
+  const params = resolveCalculationParams(city.id, hijriInfo.month === 9);
+
   const nowTs = now.getTime();
   const yesterdayDate = new Date(nowTs - 24 * MS_PER_HOUR);
   const tomorrowDate = new Date(nowTs + 24 * MS_PER_HOUR);
 
-  const yesterday = computeDayPrayersUTC(yesterdayDate.getFullYear(), yesterdayDate.getMonth() + 1, yesterdayDate.getDate(), city);
-  const today = computeDayPrayersUTC(now.getFullYear(), now.getMonth() + 1, now.getDate(), city);
-  const tomorrow = computeDayPrayersUTC(tomorrowDate.getFullYear(), tomorrowDate.getMonth() + 1, tomorrowDate.getDate(), city);
+  const yesterdayPt = new PrayerTimes(coords, yesterdayDate, params);
+  const todayPt = new PrayerTimes(coords, now, params);
+  const tomorrowPt = new PrayerTimes(coords, tomorrowDate, params);
+
+  const yesterdaySunnah = new SunnahTimes(yesterdayPt);
+  const todaySunnah = new SunnahTimes(todayPt);
+
+  const fajrTs = todayPt.fajr.getTime();
+  const sunriseTs = todayPt.sunrise.getTime();
+  const dhuhrTs = todayPt.dhuhr.getTime();
+  const asrTs = todayPt.asr.getTime();
+  const maghribTs = todayPt.maghrib.getTime();
+  const ishaTs = todayPt.isha.getTime();
+  const tomorrowFajrTs = tomorrowPt.fajr.getTime();
 
   const prayers: PrayerEntry[] = [
-    { key: 'fajr', label: 'الفجر', timestamp: today.fajr, timeFormatted: formatClockTime(today.fajr) },
-    { key: 'dhuhr', label: 'الظهر', timestamp: today.dhuhr, timeFormatted: formatClockTime(today.dhuhr) },
-    { key: 'asr', label: 'العصر', timestamp: today.asr, timeFormatted: formatClockTime(today.asr) },
-    { key: 'maghrib', label: 'المغرب', timestamp: today.maghrib, timeFormatted: formatClockTime(today.maghrib) },
-    { key: 'isha', label: 'العشاء', timestamp: today.isha, timeFormatted: formatClockTime(today.isha) },
+    { key: 'fajr', label: 'الفجر', timestamp: fajrTs, timeFormatted: formatClockTime(fajrTs) },
+    { key: 'dhuhr', label: 'الظهر', timestamp: dhuhrTs, timeFormatted: formatClockTime(dhuhrTs) },
+    { key: 'asr', label: 'العصر', timestamp: asrTs, timeFormatted: formatClockTime(asrTs) },
+    { key: 'maghrib', label: 'المغرب', timestamp: maghribTs, timeFormatted: formatClockTime(maghribTs) },
+    { key: 'isha', label: 'العشاء', timestamp: ishaTs, timeFormatted: formatClockTime(ishaTs) },
   ];
 
-  const nightStartTs = nowTs < today.fajr ? yesterday.maghrib : today.maghrib;
-  const nightEndTs = nowTs < today.fajr ? today.fajr : tomorrow.fajr;
+  const activeSunnah = nowTs < fajrTs ? yesterdaySunnah : todaySunnah;
+  const middleOfNightTimestamp = activeSunnah.middleOfTheNight.getTime();
+  const lastThirdStartTimestamp = activeSunnah.lastThirdOfTheNight.getTime();
+  const nightEndTs = nowTs < fajrTs ? fajrTs : tomorrowFajrTs;
+  const nightStartTs = nowTs < fajrTs ? yesterdayPt.maghrib.getTime() : maghribTs;
   const nightDuration = Math.max(MS_PER_MINUTE, nightEndTs - nightStartTs);
-  const lastThirdStartTimestamp = nightEndTs - Math.round(nightDuration / 3);
   const isLastThirdNow = nowTs >= lastThirdStartTimestamp && nowTs < nightEndTs;
 
   const currentHour = now.getHours();
@@ -276,7 +204,7 @@ export function buildNafsiTimeSnapshot(
     (sleepStartHour > wakeHour
       ? currentHour >= sleepStartHour || currentHour < wakeHour
       : currentHour >= sleepStartHour && currentHour < wakeHour) && !isLastThirdNow;
-  const isWakeWindow = currentHour >= wakeHour && nowTs < today.sunrise;
+  const isWakeWindow = currentHour >= wakeHour && nowTs < sunriseTs;
   const isFriday = now.getDay() === 5;
 
   let visualPeriod: VisualPeriodKey = 'night';
@@ -284,81 +212,81 @@ export function buildNafsiTimeSnapshot(
   let periodLabel = 'سكون الليل';
   let nextEventLabel = 'صلاة الفجر';
   let nextPrayerKey: PrayerKey = 'fajr';
-  let currentWindowStart = today.isha;
-  let currentWindowEnd = tomorrow.fajr;
+  let currentWindowStart = ishaTs;
+  let currentWindowEnd = tomorrowFajrTs;
   let celestialIsSun = false;
   let celestialArcProgress = 0.5;
 
-  if (nowTs < today.fajr) {
+  if (nowTs < fajrTs) {
     visualPeriod = 'night';
     routineSlot = 'night';
     periodLabel = isLastThirdNow ? 'الثلث الأخير من الليل' : 'جوف الليل';
     nextEventLabel = 'صلاة الفجر';
     nextPrayerKey = 'fajr';
-    currentWindowStart = yesterday.isha;
-    currentWindowEnd = today.fajr;
+    currentWindowStart = yesterdayPt.isha.getTime();
+    currentWindowEnd = fajrTs;
     celestialIsSun = false;
-    celestialArcProgress = clampUnit((nowTs - yesterday.maghrib) / nightDuration);
-  } else if (nowTs < today.sunrise) {
+    celestialArcProgress = clampUnit((nowTs - yesterdayPt.maghrib.getTime()) / nightDuration);
+  } else if (nowTs < sunriseTs) {
     visualPeriod = 'dawn';
     routineSlot = 'dawn';
     periodLabel = 'إشراقة الفجر';
     nextEventLabel = 'الشروق';
     nextPrayerKey = 'dhuhr';
-    currentWindowStart = today.fajr;
-    currentWindowEnd = today.sunrise;
+    currentWindowStart = fajrTs;
+    currentWindowEnd = sunriseTs;
     celestialIsSun = true;
-    celestialArcProgress = clampUnit((nowTs - today.fajr) / Math.max(MS_PER_MINUTE, today.sunrise - today.fajr)) * 0.12;
-  } else if (nowTs < today.dhuhr) {
+    celestialArcProgress = clampUnit((nowTs - fajrTs) / Math.max(MS_PER_MINUTE, sunriseTs - fajrTs)) * 0.12;
+  } else if (nowTs < dhuhrTs) {
     visualPeriod = 'day';
     routineSlot = 'dawn';
     periodLabel = 'الضحى وبداية النهار';
     nextEventLabel = 'صلاة الظهر';
     nextPrayerKey = 'dhuhr';
-    currentWindowStart = today.sunrise;
-    currentWindowEnd = today.dhuhr;
+    currentWindowStart = sunriseTs;
+    currentWindowEnd = dhuhrTs;
     celestialIsSun = true;
-    celestialArcProgress = clampUnit((nowTs - today.sunrise) / Math.max(MS_PER_MINUTE, today.maghrib - today.sunrise));
-  } else if (nowTs < today.asr) {
+    celestialArcProgress = clampUnit((nowTs - sunriseTs) / Math.max(MS_PER_MINUTE, maghribTs - sunriseTs));
+  } else if (nowTs < asrTs) {
     visualPeriod = 'day';
     routineSlot = 'day';
     periodLabel = 'الظهيرة والعمل';
     nextEventLabel = 'صلاة العصر';
     nextPrayerKey = 'asr';
-    currentWindowStart = today.dhuhr;
-    currentWindowEnd = today.asr;
+    currentWindowStart = dhuhrTs;
+    currentWindowEnd = asrTs;
     celestialIsSun = true;
-    celestialArcProgress = clampUnit((nowTs - today.sunrise) / Math.max(MS_PER_MINUTE, today.maghrib - today.sunrise));
-  } else if (nowTs < today.maghrib) {
+    celestialArcProgress = clampUnit((nowTs - sunriseTs) / Math.max(MS_PER_MINUTE, maghribTs - sunriseTs));
+  } else if (nowTs < maghribTs) {
     visualPeriod = 'afternoon';
     routineSlot = 'evening';
     periodLabel = 'العصر واقتراب الغروب';
     nextEventLabel = 'صلاة المغرب';
     nextPrayerKey = 'maghrib';
-    currentWindowStart = today.asr;
-    currentWindowEnd = today.maghrib;
+    currentWindowStart = asrTs;
+    currentWindowEnd = maghribTs;
     celestialIsSun = true;
-    celestialArcProgress = clampUnit((nowTs - today.sunrise) / Math.max(MS_PER_MINUTE, today.maghrib - today.sunrise));
-  } else if (nowTs < today.isha) {
+    celestialArcProgress = clampUnit((nowTs - sunriseTs) / Math.max(MS_PER_MINUTE, maghribTs - sunriseTs));
+  } else if (nowTs < ishaTs) {
     visualPeriod = 'sunset';
     routineSlot = 'evening';
     periodLabel = 'شفق المغرب والمساء';
     nextEventLabel = 'صلاة العشاء';
     nextPrayerKey = 'isha';
-    currentWindowStart = today.maghrib;
-    currentWindowEnd = today.isha;
+    currentWindowStart = maghribTs;
+    currentWindowEnd = ishaTs;
     celestialIsSun = false;
-    celestialArcProgress = clampUnit((nowTs - today.maghrib) / nightDuration);
+    celestialArcProgress = clampUnit((nowTs - maghribTs) / nightDuration);
   } else {
     visualPeriod = 'night';
     routineSlot = 'night';
     periodLabel = isLastThirdNow ? 'الثلث الأخير من الليل' : 'سكون الليل والوتر';
     nextEventLabel = 'صلاة الفجر';
     nextPrayerKey = 'fajr';
-    currentWindowStart = today.isha;
-    currentWindowEnd = tomorrow.fajr;
+    currentWindowStart = ishaTs;
+    currentWindowEnd = tomorrowFajrTs;
     celestialIsSun = false;
-    celestialArcProgress = clampUnit((nowTs - today.maghrib) / nightDuration);
+    celestialArcProgress = clampUnit((nowTs - maghribTs) / nightDuration);
   }
 
   let suggestedMood: SuggestedMoodKey = 'heavy';
@@ -366,9 +294,9 @@ export function buildNafsiTimeSnapshot(
     suggestedMood = 'resting';
   } else if (isLastThirdNow || isWakeWindow) {
     suggestedMood = 'serene';
-  } else if ((nowTs >= today.fajr && nowTs < today.sunrise) || (nowTs >= today.maghrib && nowTs < today.isha)) {
+  } else if ((nowTs >= fajrTs && nowTs < sunriseTs) || (nowTs >= maghribTs && nowTs < ishaTs)) {
     suggestedMood = 'steady';
-  } else if (isFriday && nowTs >= today.asr && nowTs < today.maghrib) {
+  } else if (isFriday && nowTs >= asrTs && nowTs < maghribTs) {
     suggestedMood = 'serene';
   }
 
@@ -380,8 +308,10 @@ export function buildNafsiTimeSnapshot(
     nowTimestamp: nowTs,
     city,
     prayers,
-    sunriseTimestamp: today.sunrise,
-    sunriseFormatted: formatClockTime(today.sunrise),
+    sunriseTimestamp: sunriseTs,
+    sunriseFormatted: formatClockTime(sunriseTs),
+    middleOfNightTimestamp,
+    middleOfNightFormatted: formatClockTime(middleOfNightTimestamp),
     lastThirdStartTimestamp,
     lastThirdFormatted: formatClockTime(lastThirdStartTimestamp),
     isLastThirdNow,
@@ -402,17 +332,17 @@ export function buildNafsiTimeSnapshot(
     arabicWeekday: getArabicWeekday(now),
     liveClockTime: formatLiveClockWithSeconds(nowTs),
     gregorianFormatted: getGregorianFormattedAr(now),
-    hijriInfo: getHijriDateInfo(now),
-    ramadanCountdown: computeRamadanCountdown(now),
+    hijriInfo,
+    ramadanCountdown,
     dhikrAlert: buildTimeLinkedDhikrAlert({
       nowTs,
-      fajr: today.fajr,
-      sunrise: today.sunrise,
-      dhuhr: today.dhuhr,
-      asr: today.asr,
-      maghrib: today.maghrib,
-      isha: today.isha,
-      tomorrowFajr: tomorrow.fajr,
+      fajr: fajrTs,
+      sunrise: sunriseTs,
+      dhuhr: dhuhrTs,
+      asr: asrTs,
+      maghrib: maghribTs,
+      isha: ishaTs,
+      tomorrowFajr: tomorrowFajrTs,
       lastThirdStartTimestamp,
       isLastThirdNow,
       isSleepWindow,

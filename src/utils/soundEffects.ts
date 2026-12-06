@@ -200,7 +200,7 @@ async function ensureAudioModeReady(mode: AudioModeProfile = 'ambient'): Promise
     if (mode === 'adhan') {
       await setAudioModeAsync({
         playsInSilentMode: true,
-        shouldPlayInBackground: true,
+        shouldPlayInBackground: false,
         interruptionMode: 'duckOthers',
       });
     } else {
