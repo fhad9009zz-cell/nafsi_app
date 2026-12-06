@@ -1,5 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CLOUD_CONFIG, isCloudConfigured } from '../config/cloudConfig';
+import {
+  CLOUD_CONFIG,
+  NAFSI_ADMIN_EMAILS,
+  isCloudConfigured,
+} from '../config/cloudConfig';
+import { enqueueOutboxTask } from './cloudOutboxService';
 
 export type PostCategory = 'reflection' | 'suggestion' | 'support';
 
@@ -13,6 +18,8 @@ export interface CommunityPost {
 }
 
 const COMMUNITY_CACHE_KEY = '@nafsi/community_posts_v1';
+const MUTED_USERS_STORAGE_KEY = '@nafsi/muted_chat_users_v1';
+const DEVICE_ID_STORAGE_KEY = '@nafsi/device_install_id_v1';
 
 function isValidCategory(value: unknown): value is PostCategory {
   return value === 'reflection' || value === 'suggestion' || value === 'support';
@@ -53,7 +60,61 @@ async function writeLocalCache(posts: CommunityPost[]): Promise<void> {
   try {
     await AsyncStorage.setItem(COMMUNITY_CACHE_KEY, JSON.stringify(posts.slice(0, 60)));
   } catch {
-    // تجاهل صامت عند امتلاء التخزين المؤقت
+    // تجاهل صامت
+  }
+}
+
+export async function getOrCreateDeviceId(): Promise<string> {
+  try {
+    const existing = await AsyncStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (existing && existing.trim().length > 4) {
+      return existing;
+    }
+    const created = `nafsi-dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    await AsyncStorage.setItem(DEVICE_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return 'nafsi-dev-fallback';
+  }
+}
+
+export async function checkDeviceBanStatus(): Promise<{
+  banned: boolean;
+  reason?: string;
+  deviceId: string;
+}> {
+  const deviceId = await getOrCreateDeviceId();
+  if (!isCloudConfigured()) {
+    return { banned: false, deviceId };
+  }
+  try {
+    const baseUrl = CLOUD_CONFIG.supabaseUrl.replace(/\/+$/, '');
+    const res = await fetch(
+      `${baseUrl}/rest/v1/banned_devices?device_id=eq.${encodeURIComponent(deviceId)}&select=device_id,reason&limit=1`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: CLOUD_CONFIG.supabaseAnonKey,
+          Authorization: `Bearer ${CLOUD_CONFIG.supabaseAnonKey}`,
+        },
+      }
+    );
+    if (!res.ok) {
+      return { banned: false, deviceId };
+    }
+    const rows = (await res.json()) as Array<{ device_id?: string; reason?: string }>;
+    if (Array.isArray(rows) && rows.length > 0) {
+      return {
+        banned: true,
+        reason: typeof rows[0].reason === 'string' && rows[0].reason.trim()
+          ? rows[0].reason
+          : 'تم تقييد هذا الجهاز من النشر من قبل الإدارة.',
+        deviceId,
+      };
+    }
+    return { banned: false, deviceId };
+  } catch {
+    return { banned: false, deviceId };
   }
 }
 
@@ -129,6 +190,23 @@ export async function submitCommunityPost(
   const cleanMessage = message.trim();
   const localPosts = await readLocalCache();
 
+  if (isChatParticipantMuted(cleanAuthor)) {
+    return {
+      posts: localPosts,
+      syncedToCloud: false,
+      error: 'هذا الاسم مكتوم حالياً في المجلس ولا يمكنه إرسال مشاركات جديدة.',
+    };
+  }
+
+  const banCheck = await checkDeviceBanStatus();
+  if (banCheck.banned) {
+    return {
+      posts: localPosts,
+      syncedToCloud: false,
+      error: banCheck.reason || 'هذا الجهاز محظور من النشر حالياً.',
+    };
+  }
+
   const localEntry: CommunityPost = {
     id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     authorName: cleanAuthor,
@@ -144,30 +222,31 @@ export async function submitCommunityPost(
     return { posts: nextLocal, syncedToCloud: false };
   }
 
+  const baseUrl = CLOUD_CONFIG.supabaseUrl.replace(/\/+$/, '');
+  const endpoint = `${baseUrl}/rest/v1/community_posts`;
+  const headers = {
+    apikey: CLOUD_CONFIG.supabaseAnonKey,
+    Authorization: `Bearer ${CLOUD_CONFIG.supabaseAnonKey}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+  const body = JSON.stringify({
+    author_name: cleanAuthor,
+    category,
+    message: cleanMessage,
+  });
+
   try {
-    const baseUrl = CLOUD_CONFIG.supabaseUrl.replace(/\/+$/, '');
-    const response = await fetch(`${baseUrl}/rest/v1/community_posts`, {
-      method: 'POST',
-      headers: {
-        apikey: CLOUD_CONFIG.supabaseAnonKey,
-        Authorization: `Bearer ${CLOUD_CONFIG.supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation',
-      },
-      body: JSON.stringify({
-        author_name: cleanAuthor,
-        category,
-        message: cleanMessage,
-      }),
-    });
+    const response = await fetch(endpoint, { method: 'POST', headers, body });
 
     if (!response.ok) {
+      await enqueueOutboxTask({ endpoint, method: 'POST', headers, body });
       const nextLocal = [localEntry, ...localPosts];
       await writeLocalCache(nextLocal);
       return {
         posts: nextLocal,
         syncedToCloud: false,
-        error: 'حُفظت رسالتك محلياً وسيُمكنك إرسالها للمطور بالبريد أو المحاولة لاحقاً.',
+        error: 'حُفظت رسالتك محلياً في الطابور وستُرفع تلقائياً عند استقرار الاتصال.',
       };
     }
 
@@ -176,12 +255,174 @@ export async function submitCommunityPost(
     await writeLocalCache(nextMerged);
     return { posts: nextMerged, syncedToCloud: true };
   } catch {
+    await enqueueOutboxTask({ endpoint, method: 'POST', headers, body });
     const nextLocal = [localEntry, ...localPosts];
     await writeLocalCache(nextLocal);
     return {
       posts: nextLocal,
       syncedToCloud: false,
-      error: 'أنت بدون إنترنت حالياً؛ حُفظت رسالتك على جهازك.',
+      error: 'أنت بدون إنترنت حالياً؛ حُفظت رسالتك وستُرسل تلقائياً عند عودة الشبكة.',
     };
   }
+}
+
+export async function deleteCommunityPostByModerator(
+  postId: string,
+  actorEmailOrRole?: string | null,
+  accessToken?: string
+): Promise<{ ok: boolean; posts: CommunityPost[]; error?: string }> {
+  const localPosts = await readLocalCache();
+  if (!canModerateCommunityChat(actorEmailOrRole)) {
+    return { ok: false, posts: localPosts, error: 'ليست لديك صلاحية حذف المشاركات.' };
+  }
+
+  const filtered = localPosts.filter((p) => p.id !== postId);
+  await writeLocalCache(filtered);
+
+  if (!postId.startsWith('local-') && isCloudConfigured()) {
+    try {
+      const baseUrl = CLOUD_CONFIG.supabaseUrl.replace(/\/+$/, '');
+      const res = await fetch(
+        `${baseUrl}/rest/v1/community_posts?id=eq.${encodeURIComponent(postId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            apikey: CLOUD_CONFIG.supabaseAnonKey,
+            Authorization: `Bearer ${accessToken || CLOUD_CONFIG.supabaseAnonKey}`,
+          },
+        }
+      );
+      if (!res.ok) {
+        return {
+          ok: false,
+          posts: filtered,
+          error: 'أُزيلت محلياً؛ تأكد من صلاحية الجلسة لحذفها من السحابة.',
+        };
+      }
+    } catch {
+      return { ok: false, posts: filtered, error: 'تعذر حذف المشاركة سحابياً لضعف الشبكة.' };
+    }
+  }
+
+  return { ok: true, posts: filtered };
+}
+
+export async function banDeviceByModerator(
+  targetDeviceId: string,
+  reason: string,
+  actorEmailOrRole?: string | null,
+  accessToken?: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!canModerateCommunityChat(actorEmailOrRole)) {
+    return { ok: false, error: 'ليست لديك صلاحية حظر الأجهزة.' };
+  }
+  const cleanId = targetDeviceId.trim();
+  if (!cleanId) {
+    return { ok: false, error: 'معرف الجهاز غير صالح.' };
+  }
+  if (!isCloudConfigured()) {
+    return { ok: false, error: 'السحابة غير مفعلة.' };
+  }
+  try {
+    const baseUrl = CLOUD_CONFIG.supabaseUrl.replace(/\/+$/, '');
+    const res = await fetch(`${baseUrl}/rest/v1/banned_devices`, {
+      method: 'POST',
+      headers: {
+        apikey: CLOUD_CONFIG.supabaseAnonKey,
+        Authorization: `Bearer ${accessToken || CLOUD_CONFIG.supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        device_id: cleanId,
+        reason: reason.trim() || 'مخالفة ضوابط المجلس',
+      }),
+    });
+    if (!res.ok) {
+      return { ok: false, error: 'تعذر تسجيل الحظر في السحابة؛ تأكد من تسجيل الدخول الإداري.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'تعذر الاتصال بالسحابة لتنفيذ الحظر.' };
+  }
+}
+
+const MODERATOR_IDENTITIES = new Set<string>([
+  'owner',
+  'moderator',
+  ...NAFSI_ADMIN_EMAILS.map((e) => e.toLowerCase()),
+]);
+
+const MUTED_CHAT_USERS = new Set<string>();
+
+function persistMutedUsers(): void {
+  void AsyncStorage.setItem(
+    MUTED_USERS_STORAGE_KEY,
+    JSON.stringify(Array.from(MUTED_CHAT_USERS))
+  ).catch(() => undefined);
+}
+
+export async function hydrateMutedParticipants(): Promise<Record<string, boolean>> {
+  try {
+    const raw = await AsyncStorage.getItem(MUTED_USERS_STORAGE_KEY);
+    if (!raw) {
+      return {};
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) {
+      return {};
+    }
+    const map: Record<string, boolean> = {};
+    for (const item of parsed) {
+      if (typeof item === 'string' && item.trim()) {
+        MUTED_CHAT_USERS.add(item.trim());
+        map[item.trim()] = true;
+      }
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export function canModerateCommunityChat(
+  actorEmailOrRole?: string | null,
+  staffRole?: 'owner' | 'moderator' | null
+): boolean {
+  if (staffRole === 'owner' || staffRole === 'moderator') {
+    return true;
+  }
+  const actor = String(actorEmailOrRole ?? '').trim().toLowerCase();
+  if (!actor) return false;
+  return MODERATOR_IDENTITIES.has(actor);
+}
+
+export function muteChatParticipant(
+  targetUserId: string,
+  actorEmailOrRole?: string | null,
+  staffRole?: 'owner' | 'moderator' | null
+): boolean {
+  const cleanTarget = String(targetUserId ?? '').trim();
+  if (!cleanTarget || !canModerateCommunityChat(actorEmailOrRole, staffRole)) return false;
+  MUTED_CHAT_USERS.add(cleanTarget);
+  persistMutedUsers();
+  return true;
+}
+
+export function unmuteChatParticipant(
+  targetUserId: string,
+  actorEmailOrRole?: string | null,
+  staffRole?: 'owner' | 'moderator' | null
+): boolean {
+  const cleanTarget = String(targetUserId ?? '').trim();
+  if (!cleanTarget || !canModerateCommunityChat(actorEmailOrRole, staffRole)) return false;
+  const removed = MUTED_CHAT_USERS.delete(cleanTarget);
+  persistMutedUsers();
+  return removed;
+}
+
+export function isChatParticipantMuted(targetUserId: string): boolean {
+  const cleanTarget = String(targetUserId ?? '').trim();
+  if (!cleanTarget) return false;
+  return MUTED_CHAT_USERS.has(cleanTarget);
 }

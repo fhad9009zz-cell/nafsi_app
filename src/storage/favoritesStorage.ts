@@ -19,6 +19,14 @@ function isValidKnowledgeItem(candidate: unknown): candidate is KnowledgeItem {
   );
 }
 
+async function persistFavorites(items: KnowledgeItem[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // تجاهل صامت عند تعذر الكتابة في التخزين المحلي
+  }
+}
+
 export async function loadFavorites(): Promise<KnowledgeItem[]> {
   try {
     const raw = await AsyncStorage.getItem(FAVORITES_STORAGE_KEY);
@@ -45,7 +53,7 @@ export async function toggleFavoriteItem(
     ? current.filter((entry) => entry.id !== item.id)
     : [item, ...current];
 
-  await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(nextItems));
+  await persistFavorites(nextItems);
   return {
     items: nextItems,
     isFavorite: !exists,
@@ -55,6 +63,6 @@ export async function toggleFavoriteItem(
 export async function removeFavoriteItem(id: string): Promise<KnowledgeItem[]> {
   const current = await loadFavorites();
   const nextItems = current.filter((entry) => entry.id !== id);
-  await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(nextItems));
+  await persistFavorites(nextItems);
   return nextItems;
 }

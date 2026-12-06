@@ -12,9 +12,10 @@ import { useTheme } from '../theme';
 import { useNavigation } from '../navigation/NavigationContext';
 import { DualKnowledgeCard, KnowledgeItem } from '../components/DualKnowledgeCard';
 import { loadFavorites, removeFavoriteItem } from '../storage/favoritesStorage';
+import { triggerNafsiSoundAndHaptic } from '../utils/soundEffects';
 
 export const FavoritesScreen: React.FC = () => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { navigate } = useNavigation();
 
   const [favorites, setFavorites] = useState<KnowledgeItem[]>([]);
@@ -36,6 +37,7 @@ export const FavoritesScreen: React.FC = () => {
   }, [fetchFavorites]);
 
   const handleRemove = async (item: KnowledgeItem): Promise<void> => {
+    void triggerNafsiSoundAndHaptic('alert', 'quran');
     const updated = await removeFavoriteItem(item.id);
     setFavorites(updated);
   };
@@ -101,22 +103,32 @@ export const FavoritesScreen: React.FC = () => {
         <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.emptyTitle, { color: colors.secondary }]}>✦ لا توجد بطاقات محفوظة بعد ✦</Text>
           <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-            اضغط زر «✦ حفظ» في أي بطاقة من القرآن الكريم أو السنن لتجدها هنا فوراً.
+            اضغط زر «✦ حفظ» في أي بطاقة من التحصين والرقية أو النوم والأحلام أو أدعية الأنبياء لتجدها هنا فوراً.
           </Text>
           <View style={styles.actionsRow}>
             <TouchableOpacity
               style={[styles.navButton, { backgroundColor: colors.primary }]}
-              onPress={() => navigate('Quran')}
+              onPress={() => {
+                void triggerNafsiSoundAndHaptic('tap', 'tasbih');
+                navigate('Home');
+              }}
               activeOpacity={0.8}
             >
-              <Text style={[styles.navButtonText, { color: colors.background }]}>القرآن الكريم</Text>
+              <Text style={[styles.navButtonText, { color: isDark ? '#050914' : '#FFFFFF' }]}>
+                نَفْسِي • الرئيسية
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.navButton, { backgroundColor: colors.secondary }]}
-              onPress={() => navigate('Scenes')}
+              style={[styles.navButton, { backgroundColor: colors.sectionAccents.tahseen }]}
+              onPress={() => {
+                void triggerNafsiSoundAndHaptic('tap', 'tahseen');
+                navigate('Tahseen');
+              }}
               activeOpacity={0.8}
             >
-              <Text style={[styles.navButtonText, { color: colors.background }]}>المشاهد التفاعلية</Text>
+              <Text style={[styles.navButtonText, { color: isDark ? '#050914' : '#FFFFFF' }]}>
+                التحصين والرقية
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -125,10 +137,15 @@ export const FavoritesScreen: React.FC = () => {
           <Text style={[styles.emptyTitle, { color: colors.primary }]}>❖ لا توجد نتائج مطابقة ❖</Text>
           <TouchableOpacity
             style={[styles.navButton, { backgroundColor: colors.primary }]}
-            onPress={() => setSearchQuery('')}
+            onPress={() => {
+              void triggerNafsiSoundAndHaptic('tap', 'tasbih');
+              setSearchQuery('');
+            }}
             activeOpacity={0.8}
           >
-            <Text style={[styles.navButtonText, { color: colors.background }]}>إظهار كل المحفوظات</Text>
+            <Text style={[styles.navButtonText, { color: isDark ? '#050914' : '#FFFFFF' }]}>
+              إظهار كل المحفوظات
+            </Text>
           </TouchableOpacity>
         </View>
       ) : (

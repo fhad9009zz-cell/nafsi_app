@@ -4,19 +4,78 @@
     "slug": "nafsi",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "nafsi",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "backgroundColor": "#06140E"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#050914"
+    },
+    "ios": {
+      "bundleIdentifier": "app.nafsi.serenity",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار في أوقاتها."
+      }
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#06140E"
-      },
       "package": "app.nafsi.serenity",
-      "versionCode": 1
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#050914"
+      },
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "WAKE_LOCK",
+        "SCHEDULE_EXACT_ALARM",
+        "USE_EXACT_ALARM",
+        "VIBRATE",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-status-bar"
-    ]
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-notifications",
+      "expo-web-browser",
+      "expo-sqlite",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "21015487-e6f5-49e8-93cc-78a89dd540b5"
+      }
+    },
+    "owner": "nafsi-clouds-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/21015487-e6f5-49e8-93cc-78a89dd540b5",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

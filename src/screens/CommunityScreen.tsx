@@ -8,18 +8,26 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Linking,
-  Platform,
+  Alert,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { useTheme } from '../theme';
 import { useResponsive } from '../utils/responsive';
 import { CLOUD_CONFIG, isCloudConfigured } from '../config/cloudConfig';
+import { StaffRoleType, loadAccountSession } from '../services/authAccountService';
 import {
   CommunityPost,
   PostCategory,
+  canModerateCommunityChat,
+  checkDeviceBanStatus,
+  deleteCommunityPostByModerator,
   fetchCommunityPosts,
+  hydrateMutedParticipants,
+  muteChatParticipant,
   submitCommunityPost,
+  unmuteChatParticipant,
 } from '../services/communityService';
+import { flushOutboxTasks } from '../services/cloudOutboxService';
+import { triggerNafsiSoundAndHaptic } from '../utils/soundEffects';
 
 type FilterType = 'all' | PostCategory;
 
@@ -46,15 +54,26 @@ export const CommunityScreen: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<PostCategory>('reflection');
   const [messageText, setMessageText] = useState<string>('');
   const [filter, setFilter] = useState<FilterType>('all');
+  const [moderatorEmail, setModeratorEmail] = useState<string>('');
+  const [staffRole, setStaffRole] = useState<StaffRoleType>(null);
+  const [accessToken, setAccessToken] = useState<string>('');
+  const [mutedParticipants, setMutedParticipants] = useState<Record<string, boolean>>({});
+  const [banInfo, setBanInfo] = useState<{ banned: boolean; reason?: string }>({ banned: false });
 
+  const isAdminModerator = canModerateCommunityChat(moderatorEmail, staffRole);
   const cloudReady = isCloudConfigured();
 
   const loadPosts = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     setStatusError(null);
-    const res = await fetchCommunityPosts();
+    await flushOutboxTasks().catch(() => undefined);
+    const [res, banCheck] = await Promise.all([
+      fetchCommunityPosts(),
+      checkDeviceBanStatus(),
+    ]);
     setPosts(res.posts);
     setSourceMode(res.source);
+    setBanInfo({ banned: banCheck.banned, reason: banCheck.reason });
     if (res.error) {
       setStatusError(res.error);
     }
@@ -63,6 +82,22 @@ export const CommunityScreen: React.FC = () => {
 
   useEffect(() => {
     void loadPosts();
+    void (async () => {
+      const [session, hydratedMutes] = await Promise.all([
+        loadAccountSession(),
+        hydrateMutedParticipants(),
+      ]);
+      setMutedParticipants(hydratedMutes);
+      if (session?.email) {
+        setModeratorEmail(session.email);
+      }
+      if (session?.staffRole) {
+        setStaffRole(session.staffRole);
+      }
+      if (session?.accessToken) {
+        setAccessToken(session.accessToken);
+      }
+    })();
   }, [loadPosts]);
 
   const handleSendPost = async (): Promise<void> => {
@@ -75,17 +110,21 @@ export const CommunityScreen: React.FC = () => {
     setStatusError(null);
     const res = await submitCommunityPost(authorName, selectedCategory, trimmed);
     setPosts(res.posts);
-    setMessageText('');
     if (res.error) {
       setStatusError(res.error);
+      void triggerNafsiSoundAndHaptic(res.syncedToCloud ? 'success' : 'wrong', 'community');
+    } else {
+      setMessageText('');
+      void triggerNafsiSoundAndHaptic('success', 'community');
     }
-    if (Platform.OS !== 'web') {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    if (!res.error || res.posts.length > posts.length) {
+      setMessageText('');
     }
     setIsSending(false);
   };
 
   const handleDirectEmailSupport = async (): Promise<void> => {
+    void triggerNafsiSoundAndHaptic('tap', 'community');
     const subject = encodeURIComponent(`ملاحظة / اقتراح في تطبيق نفسي (${CATEGORY_META[selectedCategory].label})`);
     const body = encodeURIComponent(
       messageText.trim() || 'السلام عليكم، لدي اقتراح أو ملاحظة بخصوص تطبيق نفسي:'
@@ -96,6 +135,46 @@ export const CommunityScreen: React.FC = () => {
     } catch {
       setStatusError(`تعذّر فتح تطبيق البريد؛ يمكنك مراسلة المطور على: ${CLOUD_CONFIG.developerEmail}`);
     }
+  };
+
+  const handleToggleMute = (participantName: string): void => {
+    if (!isAdminModerator || !participantName.trim()) return;
+    const currentlyMuted = Boolean(mutedParticipants[participantName]);
+    const res = currentlyMuted
+      ? unmuteChatParticipant(participantName, moderatorEmail, staffRole)
+      : muteChatParticipant(participantName, moderatorEmail, staffRole);
+    if (res) {
+      void triggerNafsiSoundAndHaptic('alert', 'community');
+      setMutedParticipants((prev) => ({ ...prev, [participantName]: !currentlyMuted }));
+    } else {
+      void triggerNafsiSoundAndHaptic('wrong', 'community');
+      setStatusError('تعذر تحديث حالة الكتم؛ تأكد من صلاحية الحساب الإداري.');
+    }
+  };
+
+  const handleDeletePost = (postId: string): void => {
+    if (!isAdminModerator) return;
+    Alert.alert('حذف المشاركة', 'هل تريد حذف هذه المشاركة من المجلس؟', [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'حذف',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            const res = await deleteCommunityPostByModerator(
+              postId,
+              moderatorEmail,
+              accessToken
+            );
+            setPosts(res.posts);
+            if (res.error) {
+              setStatusError(res.error);
+            }
+            void triggerNafsiSoundAndHaptic('alert', 'community');
+          })();
+        },
+      },
+    ]);
   };
 
   const filteredPosts = useMemo<CommunityPost[]>(() => {
@@ -116,6 +195,7 @@ export const CommunityScreen: React.FC = () => {
       return '';
     }
   };
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -123,20 +203,28 @@ export const CommunityScreen: React.FC = () => {
       showsVerticalScrollIndicator={false}
     >
       <View style={[styles.headerCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
-        <Text style={[styles.headerTitle, { color: colors.primary, fontSize: moderateScale(19) }]}>
-          ✦ مجلس الفوائد وخدمة المطورين ✦
-        </Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>✦ مجلس الفوائد وتطوير التطبيق ✦</Text>
         <Text style={[styles.headerDesc, { color: colors.textSecondary }]}>
-          شارك فائدةً أو اقتراحاً أو أبلغ عن خطأ؛ والتزم بالأدب الشرعي وتجنب نشر معلوماتٍ خاصة.
+          شارك فائدة أو مقترحاً لتطوير المشروع مستقبلاً أو راسل المطور مباشرة
         </Text>
-        <View style={[styles.modePill, { backgroundColor: colors.surfaceCard, borderColor: cloudReady ? colors.secondary : colors.accentCalm }]}>
-          <Text style={[styles.modePillText, { color: cloudReady ? colors.secondary : colors.accentCalm }]}>
-            {cloudReady && sourceMode === 'cloud'
-              ? '❖ متصل بالسحابة: التعليقات مشتركة بين جميع المستخدمين ❖'
-              : '◈ وضع محلي آمن: محفوظ في جهازك (والمراسلة المباشرة للمطور متاحة) ◈'}
+        <View style={[styles.modePill, { backgroundColor: colors.surfaceCard, borderColor: colors.border }]}>
+          <Text style={[styles.modePillText, { color: sourceMode === 'cloud' ? colors.secondary : colors.textSecondary }]}>
+            {sourceMode === 'cloud'
+              ? '● متصل بسحابة نفسي المشتركة'
+              : cloudReady
+                ? '○ وضع محلي مؤقت (ستتم المزامنة تلقائياً)'
+                : '○ وضع محلي على الجهاز'}
           </Text>
         </View>
       </View>
+
+      {banInfo.banned && (
+        <View style={[styles.errorBanner, { backgroundColor: colors.surfaceCard, borderColor: '#EF4444' }]}>
+          <Text style={[styles.errorText, { color: '#EF4444' }]}>
+            {banInfo.reason || 'تم تقييد هذا الجهاز من النشر في المجلس.'}
+          </Text>
+        </View>
+      )}
 
       {statusError && (
         <View style={[styles.errorBanner, { backgroundColor: colors.surfaceCard, borderColor: colors.accentGold }]}>
@@ -144,7 +232,14 @@ export const CommunityScreen: React.FC = () => {
         </View>
       )}
 
-      {/* صندوق كتابة تعليق / مقترح / بلاغ */}
+      {isAdminModerator && (
+        <View style={[styles.modePill, { backgroundColor: colors.surface, borderColor: colors.primary, marginBottom: 12 }]}>
+          <Text style={[styles.modePillText, { color: colors.primary }]}>
+            {`★ وضع إدارة نفسي مفعّل (${staffRole ?? 'admin'} • ${moderatorEmail}) • الكتم والحذف نشطان`}
+          </Text>
+        </View>
+      )}
+
       <View style={[styles.composerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Text style={[styles.composerTitle, { color: colors.textPrimary }]}>✦ اكتب مشاركةً أو رسالة دعم:</Text>
 
@@ -163,7 +258,10 @@ export const CommunityScreen: React.FC = () => {
                     borderColor: active ? accent : colors.border,
                   },
                 ]}
-                onPress={() => setSelectedCategory(cat)}
+                onPress={() => {
+                  void triggerNafsiSoundAndHaptic('tap', 'community');
+                  setSelectedCategory(cat);
+                }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -205,16 +303,16 @@ export const CommunityScreen: React.FC = () => {
           <TouchableOpacity
             style={[
               styles.sendButton,
-              { backgroundColor: messageText.trim().length > 0 ? colors.primary : colors.surfaceCard },
+              { backgroundColor: messageText.trim().length > 0 && !banInfo.banned ? colors.primary : colors.surfaceCard },
             ]}
             onPress={() => void handleSendPost()}
-            disabled={messageText.trim().length === 0 || isSending}
+            disabled={messageText.trim().length === 0 || isSending || banInfo.banned}
             activeOpacity={0.82}
           >
             <Text
               style={[
                 styles.sendButtonText,
-                { color: messageText.trim().length > 0 ? (isDark ? '#06140E' : '#FFFFFF') : colors.textMuted },
+                { color: messageText.trim().length > 0 && !banInfo.banned ? (isDark ? '#06140E' : '#FFFFFF') : colors.textMuted },
               ]}
             >
               {isSending ? 'جارٍ الإرسال...' : '✦ نشر المشاركة'}
@@ -233,9 +331,14 @@ export const CommunityScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* تصفية التعليقات + تحديث */}
       <View style={styles.filterHeader}>
-        <TouchableOpacity onPress={() => void loadPosts()} activeOpacity={0.75}>
+        <TouchableOpacity
+          onPress={() => {
+            void triggerNafsiSoundAndHaptic('tap', 'community');
+            void loadPosts();
+          }}
+          activeOpacity={0.75}
+        >
           <Text style={[styles.refreshText, { color: colors.primary }]}>↻ تحديث</Text>
         </TouchableOpacity>
         <Text style={[styles.feedTitle, { color: colors.textPrimary }]}>
@@ -261,7 +364,10 @@ export const CommunityScreen: React.FC = () => {
                   borderColor: active ? colors.secondary : colors.border,
                 },
               ]}
-              onPress={() => setFilter(f.key)}
+              onPress={() => {
+                void triggerNafsiSoundAndHaptic('tap', 'community');
+                setFilter(f.key);
+              }}
               activeOpacity={0.8}
             >
               <Text style={[styles.filterChipText, { color: active ? (isDark ? '#06140E' : '#FFFFFF') : colors.textPrimary }]}>
@@ -299,7 +405,43 @@ export const CommunityScreen: React.FC = () => {
                 <View style={[styles.postBadge, { backgroundColor: colors.surfaceCard, borderColor: accent }]}>
                   <Text style={[styles.postBadgeText, { color: accent }]}>{`${meta.symbol} ${meta.label}`}</Text>
                 </View>
-                <Text style={[styles.postAuthor, { color: colors.textPrimary }]}>{post.authorName}</Text>
+                <View style={styles.authorActionRow}>
+                  {isAdminModerator && (
+                    <>
+                      <TouchableOpacity
+                        style={[
+                          styles.muteChip,
+                          { backgroundColor: colors.surfaceCard, borderColor: '#EF4444' },
+                        ]}
+                        onPress={() => handleDeletePost(post.id)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.muteChipText, { color: '#EF4444' }]}>حذف</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.muteChip,
+                          {
+                            backgroundColor: mutedParticipants[post.authorName] ? colors.primary : colors.surfaceCard,
+                            borderColor: colors.primary,
+                          },
+                        ]}
+                        onPress={() => handleToggleMute(post.authorName)}
+                        activeOpacity={0.8}
+                      >
+                        <Text
+                          style={[
+                            styles.muteChipText,
+                            { color: mutedParticipants[post.authorName] ? (isDark ? '#06140E' : '#FFFFFF') : colors.primary },
+                          ]}
+                        >
+                          {mutedParticipants[post.authorName] ? 'فك الكتم' : 'كتم'}
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                  <Text style={[styles.postAuthor, { color: colors.textPrimary }]}>{post.authorName}</Text>
+                </View>
               </View>
               <Text style={[styles.postBody, { color: colors.textPrimary }]}>{post.message}</Text>
               <View style={styles.postFooter}>
@@ -350,6 +492,9 @@ const styles = StyleSheet.create({
   emptyDesc: { fontSize: 12, textAlign: 'center', lineHeight: 19 },
   postCard: { borderRadius: 16, borderWidth: 1, borderRightWidth: 4, padding: 14, marginBottom: 10 },
   postHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  authorActionRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  muteChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1 },
+  muteChipText: { fontSize: 10, fontWeight: '700' },
   postAuthor: { fontSize: 14, fontWeight: '700' },
   postBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1 },
   postBadgeText: { fontSize: 10, fontWeight: '700' },

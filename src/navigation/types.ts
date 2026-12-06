@@ -1,14 +1,15 @@
 export type ScreenName =
   | 'Home'
-  | 'NafsiJourney'
-  | 'Scenes'
-  | 'Quran'
+  | 'DailyWird'
   | 'Prophets'
   | 'Sunan'
-  | 'DailyWird'
+  | 'Modesty'
+  | 'Tahseen'
+  | 'Sleep'
+  | 'Arena'
   | 'Favorites'
-  | 'Community'
-  | 'Settings';
+  | 'Settings'
+  | 'Community';
 
 export interface NavigationContextType {
   currentScreen: ScreenName;

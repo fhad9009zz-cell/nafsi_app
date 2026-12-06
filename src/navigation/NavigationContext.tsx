@@ -1,31 +1,50 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { type Href, useRouter } from 'expo-router';
 import { ScreenName, NavigationContextType } from './types';
+
+const LEGACY_TO_EXPO_ROUTE: Record<ScreenName, Href> = {
+  Home: '/(tabs)',
+  DailyWird: '/(tabs)/explore',
+  Prophets: '/(tabs)/explore',
+  Sunan: '/(tabs)/explore',
+  Modesty: '/(tabs)/explore',
+  Tahseen: '/(tabs)/explore',
+  Sleep: '/(tabs)/explore',
+  Arena: '/(tabs)/majlis',
+  Favorites: '/(tabs)/profile',
+  Settings: '/(tabs)/profile',
+  Community: '/(tabs)/support',
+};
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
 
-export const NavigationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export const NavigationProvider: React.FC<{ children: ReactNode }> = ({
+  children,
+}) => {
+  const router = useRouter();
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Home');
-  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
 
   const navigate = (screen: ScreenName): void => {
     setCurrentScreen(screen);
-    setIsDrawerOpen(false);
+    router.push(LEGACY_TO_EXPO_ROUTE[screen] ?? '/(tabs)');
   };
 
-  const openDrawer = (): void => setIsDrawerOpen(true);
-  const closeDrawer = (): void => setIsDrawerOpen(false);
-  const toggleDrawer = (): void => setIsDrawerOpen((prev) => !prev);
+  const noop = (): void => undefined;
 
-  const value: NavigationContextType = {
-    currentScreen,
-    navigate,
-    isDrawerOpen,
-    openDrawer,
-    closeDrawer,
-    toggleDrawer,
-  };
-
-  return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
+  return (
+    <NavigationContext.Provider
+      value={{
+        currentScreen,
+        navigate,
+        isDrawerOpen: false,
+        openDrawer: noop,
+        closeDrawer: noop,
+        toggleDrawer: noop,
+      }}
+    >
+      {children}
+    </NavigationContext.Provider>
+  );
 };
 
 export const useNavigation = (): NavigationContextType => {

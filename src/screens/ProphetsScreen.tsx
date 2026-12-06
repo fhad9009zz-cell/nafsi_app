@@ -11,21 +11,25 @@ import {
 import { useTheme } from '../theme';
 import { useResponsive } from '../utils/responsive';
 import {
-  PROPHETS_CATEGORIES,
-  PROPHETS_ITEMS,
-  ProphetCompanionItem,
-  ProphetsCategory,
-} from '../data/prophetsData';
-import { DualKnowledgeCard, KnowledgeItem } from '../components/DualKnowledgeCard';
+  QURAN_DUAS_DATA,
+  QURAN_DUA_CATEGORIES,
+  QuranDuaCategory,
+  QuranDuaItem,
+  toKnowledgeItem,
+} from '../data/quranDuasData';
+import { QuranDuaSceneSvg } from '../components/QuranDuaSceneSvg';
+import { QuranDuaDetailModal } from '../components/QuranDuaDetailModal';
 import { loadFavorites, toggleFavoriteItem } from '../storage/favoritesStorage';
+import { triggerNafsiSoundAndHaptic } from '../utils/soundEffects';
 
 export const ProphetsScreen: React.FC = () => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { moderateScale } = useResponsive();
 
+  const [selectedCategory, setSelectedCategory] = useState<QuranDuaCategory>('الكل');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<ProphetsCategory>('الكل');
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [activeDetailItem, setActiveDetailItem] = useState<QuranDuaItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const syncFavorites = useCallback(async (): Promise<void> => {
@@ -42,36 +46,37 @@ export const ProphetsScreen: React.FC = () => {
     void syncFavorites();
   }, [syncFavorites]);
 
-  const handleToggleFavorite = async (item: KnowledgeItem): Promise<void> => {
-    const result = await toggleFavoriteItem(item);
-    setFavoriteIds(result.items.map((entry) => entry.id));
+  const handleToggleFavorite = async (entry: QuranDuaItem): Promise<void> => {
+    const result = await toggleFavoriteItem(toKnowledgeItem(entry));
+    setFavoriteIds(result.items.map((item) => item.id));
   };
 
-  const filteredItems = useMemo<ProphetCompanionItem[]>(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    return PROPHETS_ITEMS.filter((entry) => {
-      const matchesCategory =
-        selectedCategory === 'الكل' || entry.groupCategory === selectedCategory;
-      if (!matchesCategory) {
+  const filteredDuas = useMemo<QuranDuaItem[]>(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return QURAN_DUAS_DATA.filter((item) => {
+      const matchCat =
+        selectedCategory === 'الكل' || item.categories.includes(selectedCategory);
+      if (!matchCat) {
         return false;
       }
-      if (!normalizedQuery) {
+      if (!query) {
         return true;
       }
       return (
-        entry.title.toLowerCase().includes(normalizedQuery) ||
-        entry.keyText.toLowerCase().includes(normalizedQuery) ||
-        entry.simpleSummary.toLowerCase().includes(normalizedQuery)
+        item.title.toLowerCase().includes(query) ||
+        item.prophetOrContext.toLowerCase().includes(query) ||
+        item.duaText.toLowerCase().includes(query) ||
+        item.occasionAndContext.toLowerCase().includes(query)
       );
     });
-  }, [searchQuery, selectedCategory]);
+  }, [selectedCategory, searchQuery]);
 
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.sectionAccents.duas} />
         <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-          ✦ جارٍ تجهيز مواقف الأنبياء والصحابة...
+          جار تهيئة أدعية القرآن والأنبياء...
         </Text>
       </View>
     );
@@ -80,45 +85,24 @@ export const ProphetsScreen: React.FC = () => {
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
-      contentContainerStyle={[styles.content, { padding: moderateScale(18) }]}
+      contentContainerStyle={[styles.content, { padding: moderateScale(14) }]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={[styles.headerCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
-        <Text style={[styles.title, { color: colors.primary, fontSize: moderateScale(20) }]}>
-          ✦ مواقف الأنبياء والصحابة ✦
+      <View style={[styles.headerCard, { backgroundColor: colors.surface, borderColor: colors.sectionAccents.duas }]}>
+        <Text style={[styles.headerTitle, { color: colors.sectionAccents.duas, fontSize: moderateScale(19) }]}>
+          أدعية القرآن الكريم والأنبياء
         </Text>
-        <View style={[styles.compliancePill, { backgroundColor: colors.surfaceCard, borderColor: colors.secondary }]}>
-          <Text style={[styles.complianceText, { color: colors.secondary }]}>
-            ❖ عرضٌ نوري وبياني مجرد • التزامٌ شرعي تام بمنع التجسيد ❖
-          </Text>
-        </View>
-        <Text style={[styles.desc, { color: colors.textSecondary }]}>
-          دروس عملية في اليقين والصبر والسكينة من القرآن الكريم والصحيحين، دون أي صور أو رسوم للشخوص الكرام.
+        <Text style={[styles.headerDesc, { color: colors.textSecondary }]}>
+          اختر حالك الآن لتصل إلى الدعاء القرآني المناسب، مع سبب وروده وفضله ومشهد توضيحي رمزي بدون أي تجسيد للأنبياء.
+        </Text>
+        <Text style={[styles.symbolicNote, { color: colors.secondary }]}>
+          تصاوير رمزية لتقريب المعنى
         </Text>
       </View>
 
-      <TextInput
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="ابحث باسم نبي أو صحابي أو موقف (مثل: الصبر، التوكل)..."
-        placeholderTextColor={colors.textMuted}
-        style={[
-          styles.searchInput,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            color: colors.textPrimary,
-          },
-        ]}
-        textAlign="right"
-      />
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoriesRow}
-      >
-        {PROPHETS_CATEGORIES.map((category) => {
+      {/* أزرار تصنيف الحالات العلوية */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesRow}>
+        {QURAN_DUA_CATEGORIES.map((category) => {
           const active = category === selectedCategory;
           return (
             <TouchableOpacity
@@ -126,14 +110,19 @@ export const ProphetsScreen: React.FC = () => {
               style={[
                 styles.categoryChip,
                 {
-                  backgroundColor: active ? colors.primary : colors.surfaceCard,
-                  borderColor: active ? colors.primary : colors.border,
+                  backgroundColor: active ? colors.sectionAccents.duas : colors.surfaceCard,
+                  borderColor: active ? colors.sectionAccents.duas : colors.border,
                 },
               ]}
               onPress={() => setSelectedCategory(category)}
-              activeOpacity={0.8}
+              activeOpacity={0.82}
             >
-              <Text style={[styles.categoryChipText, { color: active ? colors.background : colors.textPrimary }]}>
+              <Text
+                style={[
+                  styles.categoryText,
+                  { color: active ? (isDark ? '#050914' : '#FFFFFF') : colors.textPrimary },
+                ]}
+              >
                 {category}
               </Text>
             </TouchableOpacity>
@@ -141,112 +130,137 @@ export const ProphetsScreen: React.FC = () => {
         })}
       </ScrollView>
 
-      {filteredItems.length === 0 ? (
+      <TextInput
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="ابحث بحالك أو اسم النبي أو نص الدعاء..."
+        placeholderTextColor={colors.textMuted}
+        style={[
+          styles.searchInput,
+          { backgroundColor: colors.surface, borderColor: colors.border, color: colors.textPrimary },
+        ]}
+        textAlign="right"
+      />
+
+      {filteredDuas.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.emptyTitle, { color: colors.primary }]}>❖ لا توجد نتائج مطابقة ❖</Text>
+          <Text style={[styles.emptyTitle, { color: colors.primary }]}>لا توجد أدعية مطابقة</Text>
           <TouchableOpacity
-            style={[styles.clearButton, { backgroundColor: colors.primary }]}
+            style={[styles.resetFilterBtn, { backgroundColor: colors.primary }]}
             onPress={() => {
-              setSearchQuery('');
+          void triggerNafsiSoundAndHaptic("tap", "night");
               setSelectedCategory('الكل');
+              setSearchQuery('');
             }}
             activeOpacity={0.8}
           >
-            <Text style={[styles.clearButtonText, { color: colors.background }]}>عرض الجميع</Text>
+            <Text style={[styles.resetFilterText, { color: isDark ? '#050914' : '#FFFFFF' }]}>
+              عرض جميع الأدعية
+            </Text>
           </TouchableOpacity>
         </View>
       ) : (
-        filteredItems.map((entry) => {
-          const itemAccent = colors[entry.accentKey];
+        filteredDuas.map((entry) => {
+          const accent = colors.sectionAccents[entry.accentKey];
           const isFav = favoriteIds.includes(entry.id);
           return (
-            <View key={entry.id} style={styles.itemWrapper}>
-              <View
-                style={[
-                  styles.quoteBanner,
-                  {
-                    backgroundColor: colors.surfaceCard,
-                    borderColor: itemAccent,
-                  },
-                ]}
-              >
-                <View style={[styles.abstractEmblem, { borderColor: itemAccent, backgroundColor: colors.surface }]}>
-                  <Text style={[styles.abstractSymbol, { color: itemAccent }]}>{entry.symbol}</Text>
-                </View>
-                <Text style={[styles.keyText, { color: colors.textPrimary, fontSize: moderateScale(15) }]}>
-                  {entry.keyText}
+            <View
+              key={entry.id}
+              style={[styles.duaCard, { backgroundColor: colors.surface, borderColor: accent }]}
+            >
+              <View style={styles.cardTopRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.favPill,
+                    { backgroundColor: isFav ? accent : colors.surfaceCard, borderColor: accent },
+                  ]}
+                  onPress={() => void handleToggleFavorite(entry)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.favPillText, { color: isFav ? (isDark ? '#050914' : '#FFFFFF') : accent }]}>
+                    {isFav ? 'محفوظة' : 'حفظ'}
+                  </Text>
+                </TouchableOpacity>
+                <Text style={[styles.surahMeta, { color: colors.textSecondary }]}>
+                  {`${entry.prophetOrContext} • ${entry.surahRef}`}
                 </Text>
-                <View style={[styles.exampleBox, { backgroundColor: colors.surface, borderRightColor: itemAccent }]}>
-                  <Text style={[styles.exampleLabel, { color: itemAccent }]}>❖ مثال تطبيقي يومي:</Text>
-                  <Text style={[styles.exampleText, { color: colors.textSecondary }]}>{entry.dailyExample}</Text>
-                </View>
               </View>
 
-              <DualKnowledgeCard
-                item={entry}
-                isFavorite={isFav}
-                onToggleFavorite={(target) => void handleToggleFavorite(target)}
-                accentColor={itemAccent}
+              <Text style={[styles.cardTitle, { color: accent }]}>{entry.title}</Text>
+
+              <QuranDuaSceneSvg
+                sceneType={entry.sceneType}
+                accentColor={accent}
+                secondaryColor={colors.secondary}
+                isDark={isDark}
+                compact
               />
+
+              <View style={[styles.quotePreview, { backgroundColor: colors.surfaceCard, borderColor: colors.border }]}>
+                <Text style={[styles.quoteText, { color: colors.textPrimary }]}>«{entry.duaText}»</Text>
+              </View>
+
+              <Text style={[styles.contextSnippet, { color: colors.textSecondary }]} numberOfLines={2}>
+                {entry.occasionAndContext}
+              </Text>
+
+              <TouchableOpacity
+                style={[styles.detailBtn, { backgroundColor: accent }]}
+                onPress={() => setActiveDetailItem(entry)}
+                activeOpacity={0.84}
+              >
+                <Text style={[styles.detailBtnText, { color: isDark ? '#050914' : '#FFFFFF' }]}>
+                  تأمل المشهد وسبب الورود والفضل
+                </Text>
+              </TouchableOpacity>
             </View>
           );
         })
       )}
+
+      <QuranDuaDetailModal
+        item={activeDetailItem}
+        isFavorite={activeDetailItem ? favoriteIds.includes(activeDetailItem.id) : false}
+        onToggleFavorite={(target) => void handleToggleFavorite(target)}
+        onClose={() => setActiveDetailItem(null)}
+      />
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 32 },
+  content: { paddingBottom: 34 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   loadingText: { marginTop: 12, fontSize: 14, fontWeight: '600' },
-  headerCard: { borderRadius: 20, borderWidth: 1.5, padding: 18, alignItems: 'center', marginBottom: 14 },
-  title: { fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-  compliancePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, marginBottom: 10 },
-  complianceText: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  desc: { fontSize: 13, textAlign: 'center', lineHeight: 21 },
+  headerCard: { borderRadius: 20, borderWidth: 1.3, padding: 15, alignItems: 'center', marginBottom: 12 },
+  headerTitle: { fontWeight: '700', textAlign: 'center', marginBottom: 5 },
+  headerDesc: { fontSize: 12, textAlign: 'center', lineHeight: 19, marginBottom: 6 },
+  symbolicNote: { fontSize: 11, fontWeight: '700' },
+  categoriesRow: { flexDirection: 'row-reverse', paddingBottom: 10 },
+  categoryChip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 12, borderWidth: 1.1, marginLeft: 7 },
+  categoryText: { fontSize: 12, fontWeight: '700' },
   searchInput: {
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
+    paddingVertical: 10,
+    fontSize: 13.5,
     marginBottom: 12,
   },
-  categoriesRow: { flexDirection: 'row-reverse', paddingBottom: 14 },
-  categoryChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginLeft: 8,
-  },
-  categoryChipText: { fontSize: 12, fontWeight: '700' },
-  emptyCard: { borderRadius: 18, borderWidth: 1, padding: 24, alignItems: 'center', marginTop: 8 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
-  clearButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12 },
-  clearButtonText: { fontSize: 13, fontWeight: '700' },
-  itemWrapper: { marginBottom: 8 },
-  quoteBanner: {
-    borderRadius: 18,
-    borderWidth: 1.5,
-    padding: 14,
-    marginBottom: 10,
-    alignItems: 'center',
-  },
-  abstractEmblem: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  abstractSymbol: { fontSize: 18, fontWeight: '700' },
-  keyText: { fontWeight: '700', textAlign: 'center', lineHeight: 24, marginBottom: 10 },
-  exampleBox: { width: '100%', borderRadius: 10, borderRightWidth: 3, padding: 10 },
-  exampleLabel: { fontSize: 12, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
-  exampleText: { fontSize: 13, textAlign: 'right', lineHeight: 20 },
+  emptyCard: { borderRadius: 18, borderWidth: 1, padding: 24, alignItems: 'center' },
+  emptyTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
+  resetFilterBtn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 11 },
+  resetFilterText: { fontSize: 12.5, fontWeight: '700' },
+  duaCard: { borderRadius: 20, borderWidth: 1.3, padding: 14, marginBottom: 14 },
+  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
+  favPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  favPillText: { fontSize: 11, fontWeight: '700' },
+  surahMeta: { fontSize: 11, fontWeight: '600', flex: 1, textAlign: 'right' },
+  cardTitle: { fontSize: 16, fontWeight: '700', textAlign: 'right', marginBottom: 10 },
+  quotePreview: { borderRadius: 12, borderWidth: 1, padding: 11, marginTop: 10, marginBottom: 8 },
+  quoteText: { fontSize: 14.5, fontWeight: '700', textAlign: 'center', lineHeight: 24 },
+  contextSnippet: { fontSize: 12, textAlign: 'right', lineHeight: 19, marginBottom: 10 },
+  detailBtn: { paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
+  detailBtnText: { fontSize: 13, fontWeight: '700' },
 });

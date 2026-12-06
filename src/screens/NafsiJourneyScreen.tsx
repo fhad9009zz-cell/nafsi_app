@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { useTheme } from '../theme';
 import { JOURNEY_DAYS, VIRTUE_TIMES, DayJourneyData } from '../data/journeyDays';
 import { DualKnowledgeCard } from '../components/DualKnowledgeCard';
+import { triggerNafsiSoundAndHaptic } from '../utils/soundEffects';
 
 export const NafsiJourneyScreen: React.FC = () => {
   const { colors } = useTheme();
