@@ -24,12 +24,12 @@ interface ThemeContextType {
   resetThemeDefaults: () => void;
 }
 
-const THEME_STORAGE_KEY = '@nafsi/theme_prefs_v1';
+const THEME_STORAGE_KEY = '@nafsi/theme_prefs_v2';
 
 const DEFAULT_PREFS: StoredThemePrefs = {
-  isDark: true,
-  presetId: 'royal-gold',
-  autoTimeSync: true,
+  isDark: false,
+  presetId: 'sky-pure',
+  autoTimeSync: false,
   softEffects: true,
 };
 
@@ -47,9 +47,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     void (async () => {
       try {
         const raw = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-        if (!raw) {
-          return;
-        }
+        if (!raw) return;
         const parsed = JSON.parse(raw) as Partial<StoredThemePrefs>;
         const autoSync =
           typeof parsed.autoTimeSync === 'boolean' ? parsed.autoTimeSync : DEFAULT_PREFS.autoTimeSync;
@@ -67,7 +65,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               : DEFAULT_PREFS.softEffects,
         });
       } catch {
-        // استمرار سلس بالثيم الافتراضي
+        // استمرار سلس
       }
     })();
   }, []);
@@ -101,27 +99,29 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     persistPrefs(DEFAULT_PREFS);
   };
 
-  const value: ThemeContextType = {
-    isDark: prefs.isDark,
-    presetId: prefs.presetId,
-    autoTimeSync: prefs.autoTimeSync,
-    softEffects: prefs.softEffects,
-    colors: buildColorPalette(prefs.presetId, prefs.isDark),
-    typography,
-    toggleTheme,
-    setPresetId,
-    setAutoTimeSync,
-    setSoftEffects,
-    resetThemeDefaults,
-  };
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider
+      value={{
+        isDark: prefs.isDark,
+        presetId: prefs.presetId,
+        autoTimeSync: prefs.autoTimeSync,
+        softEffects: prefs.softEffects,
+        colors: buildColorPalette(prefs.presetId, prefs.isDark),
+        typography,
+        toggleTheme,
+        setPresetId,
+        setAutoTimeSync,
+        setSoftEffects,
+        resetThemeDefaults,
+      }}
+    >
+      {children}
+    </ThemeContext.Provider>
+  );
 };
 
 export const useTheme = (): ThemeContextType => {
   const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
+  if (!context) throw new Error('useTheme must be used within a ThemeProvider');
   return context;
 };

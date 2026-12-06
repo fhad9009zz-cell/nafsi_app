@@ -13,7 +13,7 @@ import { useTheme } from '../../src/theme';
 import { playNafsiInteraction } from '../../src/services/soundEngine';
 
 export default function TabsLayout(): React.JSX.Element {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(8, insets.bottom);
 
@@ -27,16 +27,16 @@ export default function TabsLayout(): React.JSX.Element {
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarActiveTintColor: isDark ? colors.primary : '#0EA5E9',
+        tabBarInactiveTintColor: isDark ? colors.textMuted : '#94A3B8',
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: isDark ? colors.surface : '#FFFFFF',
+          borderTopColor: isDark ? colors.border : '#EEF2F7',
           borderTopWidth: 1,
-          height: 58 + bottomPad,
+          height: 60 + bottomPad,
           paddingTop: 6,
           paddingBottom: bottomPad,
-          elevation: Platform.OS === 'android' ? 8 : 0,
+          elevation: Platform.OS === 'android' ? 10 : 0,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -69,9 +69,7 @@ export default function TabsLayout(): React.JSX.Element {
         name="support"
         options={{
           title: 'الدعم',
-          tabBarIcon: ({ color, size }) => (
-            <Headphones size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Headphones size={size} color={color} />,
         }}
       />
       <Tabs.Screen

@@ -61,10 +61,7 @@ export default function SupportTab(): React.JSX.Element {
     void getOrCreateSupportTicketTag(user?.id, deviceId).then(setTicketTag);
   }, [user?.id, deviceId]);
 
-  const {
-    data: messages = [],
-    isLoading,
-  } = useQuery({
+  const { data: messages = [], isLoading } = useQuery({
     queryKey: ['support_tickets', ticketTag, staffRole],
     enabled: Boolean(ticketTag),
     queryFn: () =>
@@ -79,11 +76,7 @@ export default function SupportTab(): React.JSX.Element {
       .channel('nafsi-support-realtime')
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: NAFSI_CLOUD_TABLES.communityPosts,
-        },
+        { event: '*', schema: 'public', table: NAFSI_CLOUD_TABLES.communityPosts },
         () => {
           void qc.invalidateQueries({ queryKey: ['support_tickets'] });
         }
@@ -95,8 +88,8 @@ export default function SupportTab(): React.JSX.Element {
     };
   }, [qc]);
 
-  const handleSend = async (presetText?: string): Promise<void> => {
-    const textToSend = (presetText ?? messageText).trim();
+  const handleSend = async (): Promise<void> => {
+    const textToSend = messageText.trim();
     if (!textToSend || isSending || isBanned || !ticketTag) return;
 
     setIsSending(true);
@@ -113,9 +106,10 @@ export default function SupportTab(): React.JSX.Element {
 
     if (res.ok) {
       void playNafsiInteraction('send');
-      if (!presetText) setMessageText('');
+      setMessageText('');
       setReplyTargetTag(null);
-      setStatusNote('تم إرسال رسالتك إلى فريق الدعم بنجاح.');
+      setStatusNote('تم الإرسال بنجاح ✓');
+      setTimeout(() => setStatusNote(null), 2500);
       void qc.invalidateQueries({ queryKey: ['support_tickets'] });
     } else {
       void playNafsiInteraction('wrong');
@@ -165,7 +159,7 @@ export default function SupportTab(): React.JSX.Element {
             );
             if (ok) {
               void playNafsiInteraction('alert');
-              setStatusNote('تم تقييد الجهاز في قائمة المحظورين.');
+              setStatusNote('تم تقييد الجهاز.');
             }
           })();
         },
@@ -174,291 +168,261 @@ export default function SupportTab(): React.JSX.Element {
   };
 
   const quickReplies = isStaff ? STAFF_QUICK_REPLIES : USER_QUICK_REPLIES;
-  const activeBtnText = isDark ? '#050914' : '#FFFFFF';
+  const pageBg = isDark ? colors.background : '#F5F6FA';
+  const cardBg = isDark ? colors.surface : '#FFFFFF';
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: pageBg }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        {/* شريط الرأس الأبيض النظيف مثل محادثة القاضي/الدعم في WePlay */}
+        <View
+          style={{
+            backgroundColor: cardBg,
+            borderBottomColor: isDark ? colors.border : '#EEF2F7',
+            borderBottomWidth: 1,
+          }}
+          className="flex-row-reverse items-center justify-between px-4 py-3"
+        >
+          <View className="flex-row-reverse items-center gap-2">
+            <View
+              style={{ backgroundColor: isDark ? colors.surfaceCard : '#E0F2FE' }}
+              className="w-8 h-8 rounded-full items-center justify-center"
+            >
+              <Headphones size={16} color="#0EA5E9" />
+            </View>
+            <View className="items-end">
+              <Text style={{ color: colors.textPrimary }} className="text-sm font-bold">
+                فريق دعم نفسي
+              </Text>
+              <Text style={{ color: colors.textSecondary }} className="text-[10px]">
+                {isStaff
+                  ? `وضع الإدارة (${staffRole === 'owner' ? 'المالك' : 'المشرف'})`
+                  : 'محصور لخدمة العملاء والتطوير فقط'}
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => {
+              void playNafsiInteraction('navigate');
+              void Linking.openURL(
+                `mailto:${CLOUD_CONFIG.developerEmail}?subject=${encodeURIComponent('دعم تطبيق نفسي')}`
+              ).catch(() => undefined);
+            }}
+            activeOpacity={0.8}
+            style={{ backgroundColor: isDark ? colors.surfaceCard : '#F1F5F9' }}
+            className="flex-row-reverse items-center gap-1 px-3 py-1.5 rounded-full"
+          >
+            <Mail size={13} color="#0EA5E9" />
+            <Text style={{ color: '#0EA5E9' }} className="text-[11px] font-bold">
+              البريد
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* منطقة المحادثة الوسطى */}
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 34, gap: 12 }}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: 14, gap: 10 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View className="flex-row-reverse items-center justify-between">
-            <View className="flex-row-reverse items-center gap-2">
-              <Headphones size={22} color={colors.secondary} />
-              <Text style={{ color: colors.primary }} className="text-xl font-bold">
-                الدعم وخدمة المستفيدين
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => {
-                void playNafsiInteraction('navigate');
-                void Linking.openURL(
-                  `mailto:${CLOUD_CONFIG.developerEmail}?subject=${encodeURIComponent('دعم تطبيق نفسي')}`
-                ).catch(() => undefined);
-              }}
-              activeOpacity={0.8}
-              style={{
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderWidth: 1,
-              }}
-              className="flex-row-reverse items-center gap-1.5 px-3 py-1.5 rounded-full"
-            >
-              <Mail size={13} color={colors.secondary} />
-              <Text style={{ color: colors.secondary }} className="text-xs font-bold">
-                البريد
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderColor: isStaff ? colors.primary : colors.border,
-              borderWidth: 1.2,
-            }}
-            className="rounded-2xl p-3.5 items-end gap-1"
-          >
-            {isStaff ? (
-              <View className="flex-row-reverse items-center gap-2">
-                <ShieldCheck size={16} color={colors.primary} />
-                <Text style={{ color: colors.primary }} className="text-xs font-bold">
-                  {`لوحة الإدارة (${staffRole === 'owner' ? 'المالك' : 'المشرف'}) — تذاكر المستفيدين`}
-                </Text>
-              </View>
-            ) : (
-              <Text style={{ color: colors.textSecondary }} className="text-xs text-right leading-5">
-                قناة خاصة للتواصل المباشر مع المالك والمشرفين فقط (محصور لخدمة الدعم وتطوير التطبيق، ويُمنع فيها التعارف أو الدردشة العامة).
-              </Text>
-            )}
-          </View>
-
           {isBanned && (
-            <View
-              style={{
-                backgroundColor: colors.surfaceCard,
-                borderColor: '#EF4444',
-                borderWidth: 1,
-              }}
-              className="rounded-xl p-3"
-            >
-              <Text style={{ color: '#EF4444' }} className="text-xs text-right font-bold">
+            <View className="bg-red-50 rounded-2xl p-3">
+              <Text className="text-xs text-red-600 text-right font-bold">
                 {banReason || 'تم تقييد هذا الجهاز من إرسال رسائل الدعم.'}
               </Text>
             </View>
           )}
 
           {statusNote && (
-            <View
-              style={{
-                backgroundColor: colors.surfaceCard,
-                borderColor: colors.secondary,
-                borderWidth: 1,
-              }}
-              className="rounded-xl p-2.5"
-            >
-              <Text style={{ color: colors.secondary }} className="text-xs text-right font-bold">
-                {statusNote}
+            <View className="self-center bg-slate-200/80 px-3 py-1 rounded-full">
+              <Text className="text-[11px] text-slate-700 font-semibold">{statusNote}</Text>
+            </View>
+          )}
+
+          {/* رسالة ترحيبية رسمية مشابهة لتنسيق البطاقة في WePlay */}
+          <View
+            style={{ backgroundColor: cardBg }}
+            className="rounded-2xl p-3.5 self-end max-w-[90%]"
+          >
+            <View className="flex-row-reverse items-center gap-1.5 mb-1">
+              <ShieldCheck size={14} color="#0EA5E9" />
+              <Text style={{ color: '#0EA5E9' }} className="text-xs font-bold">
+                قناة الدعم الرسمية
+              </Text>
+            </View>
+            <Text style={{ color: colors.textPrimary }} className="text-xs text-right leading-5">
+              أهلاً بك! هذه القناة محصورة للتواصل المباشر مع المالك والمشرفين لحل المشاكل أو استقبال مقترحات التطوير (يُمنع الدردشة العامة أو التعارف).
+            </Text>
+          </View>
+
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#0EA5E9" />
+          ) : (
+            messages.map((msg) => {
+              const timeLabel = (() => {
+                try {
+                  return new Date(msg.createdAt).toLocaleTimeString('ar-SA', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                } catch {
+                  return '';
+                }
+              })();
+
+              return (
+                <View key={msg.id} className="gap-1.5">
+                  {timeLabel ? (
+                    <View className="self-center bg-slate-200/70 px-2.5 py-0.5 rounded-full">
+                      <Text className="text-[10px] text-slate-500">{timeLabel}</Text>
+                    </View>
+                  ) : null}
+
+                  <View
+                    style={{
+                      backgroundColor: msg.isStaffReply
+                        ? cardBg
+                        : isDark
+                          ? colors.surfaceCard
+                          : '#E0F2FE',
+                    }}
+                    className={`rounded-2xl p-3.5 max-w-[88%] ${
+                      msg.isStaffReply ? 'self-end' : 'self-start'
+                    }`}
+                  >
+                    <View className="flex-row-reverse items-center justify-between gap-3 mb-1">
+                      <Text
+                        style={{
+                          color: msg.isStaffReply ? '#0EA5E9' : colors.textSecondary,
+                        }}
+                        className="text-[11px] font-bold"
+                      >
+                        {msg.authorName}
+                      </Text>
+
+                      {isStaff && (
+                        <View className="flex-row gap-2">
+                          {!msg.isStaffReply && msg.ticketTag ? (
+                            <TouchableOpacity
+                              onPress={() => setReplyTargetTag(msg.ticketTag)}
+                              className="flex-row-reverse items-center gap-0.5"
+                            >
+                              <Reply size={12} color="#0EA5E9" />
+                              <Text className="text-[10.5px] font-bold text-sky-500">رد</Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          {msg.senderDeviceId ? (
+                            <TouchableOpacity onPress={() => handleBanDevice(msg)}>
+                              <Ban size={12} color="#F97316" />
+                            </TouchableOpacity>
+                          ) : null}
+                          <TouchableOpacity onPress={() => handleDelete(msg)}>
+                            <Trash2 size={12} color="#EF4444" />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+
+                    <Text
+                      style={{ color: colors.textPrimary }}
+                      className="text-xs text-right leading-5"
+                    >
+                      {msg.cleanMessage}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+
+        {/* الشريط السفلي المثبت: ردود سريعة أفقية + خانة كتابة دائرية مثل WePlay */}
+        <View
+          style={{
+            backgroundColor: cardBg,
+            borderTopColor: isDark ? colors.border : '#EEF2F7',
+            borderTopWidth: 1,
+          }}
+          className="px-3 pt-2.5 pb-2 gap-2"
+        >
+          {isStaff && replyTargetTag && (
+            <View className="flex-row items-center justify-between bg-sky-50 rounded-xl px-3 py-1">
+              <TouchableOpacity onPress={() => setReplyTargetTag(null)}>
+                <Text className="text-[11px] font-bold text-red-500">إلغاء</Text>
+              </TouchableOpacity>
+              <Text className="text-[11px] font-bold text-sky-600">
+                {`الرد المباشر على #${replyTargetTag}`}
               </Text>
             </View>
           )}
 
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: 1.2,
-            }}
-            className="rounded-3xl p-4 gap-2.5"
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6, flexDirection: 'row-reverse' }}
           >
-            {isStaff && replyTargetTag && (
-              <View
-                style={{ backgroundColor: colors.surfaceCard }}
-                className="flex-row items-center justify-between rounded-xl px-3 py-1.5"
+            {quickReplies.map((qr) => (
+              <TouchableOpacity
+                key={qr}
+                onPress={() => {
+                  void playNafsiInteraction('navigate');
+                  setMessageText(qr);
+                }}
+                activeOpacity={0.8}
+                style={{
+                  backgroundColor: isDark ? colors.surfaceCard : '#F8FAFC',
+                  borderColor: isDark ? colors.border : '#E2E8F0',
+                  borderWidth: 1,
+                }}
+                className="px-3 py-1.5 rounded-full"
               >
-                <TouchableOpacity onPress={() => setReplyTargetTag(null)}>
-                  <Text style={{ color: '#EF4444' }} className="text-xs font-bold">
-                    إلغاء الرد
-                  </Text>
-                </TouchableOpacity>
-                <Text style={{ color: colors.primary }} className="text-xs font-bold">
-                  {`الرد المباشر على التذكرة #${replyTargetTag}`}
+                <Text style={{ color: colors.textPrimary }} className="text-[11px] font-semibold">
+                  {qr}
                 </Text>
-              </View>
-            )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-            <Text style={{ color: colors.textSecondary }} className="text-[11px] font-bold text-right">
-              ردود سريعة (اضغط للتعبئة السريعة):
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6, flexDirection: 'row-reverse' }}
-            >
-              {quickReplies.map((qr) => (
-                <TouchableOpacity
-                  key={qr}
-                  onPress={() => {
-                    void playNafsiInteraction('navigate');
-                    setMessageText(qr);
-                  }}
-                  activeOpacity={0.8}
-                  style={{
-                    backgroundColor: colors.surfaceCard,
-                    borderColor: colors.border,
-                    borderWidth: 1,
-                  }}
-                  className="px-3 py-1.5 rounded-full"
-                >
-                  <Text style={{ color: colors.primary }} className="text-[11px] font-bold">
-                    {qr}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <TextInput
-              value={messageText}
-              onChangeText={setMessageText}
-              placeholder={
-                isStaff
-                  ? 'اكتب رد الإدارة أو اختر من الردود السريعة...'
-                  : 'اكتب استفسارك أو مقترحك لفريق التطوير...'
-              }
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={400}
-              style={{
-                backgroundColor: colors.surfaceCard,
-                borderColor: colors.border,
-                borderWidth: 1,
-                color: colors.textPrimary,
-                minHeight: 74,
-              }}
-              className="rounded-2xl p-3 text-xs text-right"
-              textAlignVertical="top"
-            />
-
+          <View className="flex-row items-center gap-2">
             <TouchableOpacity
               onPress={() => void handleSend()}
               disabled={!messageText.trim() || isSending || isBanned}
               activeOpacity={0.85}
               style={{
                 backgroundColor:
-                  messageText.trim() && !isBanned ? colors.primary : colors.surfaceCard,
+                  messageText.trim() && !isBanned ? '#0EA5E9' : isDark ? colors.surfaceCard : '#E2E8F0',
               }}
-              className="py-3 rounded-2xl flex-row-reverse items-center justify-center gap-2"
+              className="w-10 h-10 rounded-full items-center justify-center"
             >
               {isSending ? (
-                <ActivityIndicator size="small" color={activeBtnText} />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <>
-                  <Send
-                    size={16}
-                    color={messageText.trim() && !isBanned ? activeBtnText : colors.textMuted}
-                  />
-                  <Text
-                    style={{
-                      color:
-                        messageText.trim() && !isBanned ? activeBtnText : colors.textMuted,
-                    }}
-                    className="text-xs font-bold"
-                  >
-                    {isStaff && replyTargetTag ? 'إرسال الرد للمستفيد' : 'إرسال لفريق الدعم'}
-                  </Text>
-                </>
+                <Send
+                  size={17}
+                  color={messageText.trim() && !isBanned ? '#FFFFFF' : colors.textMuted}
+                />
               )}
             </TouchableOpacity>
-          </View>
 
-          <Text style={{ color: colors.textPrimary }} className="text-sm font-bold text-right">
-            {isStaff
-              ? `الرسائل الواردة (${messages.length})`
-              : `تذاكرك الخاصة وردود الإدارة (${messages.length})`}
-          </Text>
-
-          {isLoading ? (
-            <ActivityIndicator size="small" color={colors.primary} />
-          ) : messages.length === 0 ? (
-            <View
+            <TextInput
+              value={messageText}
+              onChangeText={setMessageText}
+              placeholder="اكتب رسالتك لفريق الدعم..."
+              placeholderTextColor={colors.textMuted}
+              maxLength={400}
               style={{
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderWidth: 1,
+                backgroundColor: isDark ? colors.surfaceCard : '#F1F5F9',
+                color: colors.textPrimary,
               }}
-              className="rounded-2xl p-5 items-center"
-            >
-              <Text style={{ color: colors.textSecondary }} className="text-xs text-center">
-                لا توجد رسائل دعم بعد؛ اكتب استفسارك أو اختر رداً سريعاً بالأعلى.
-              </Text>
-            </View>
-          ) : (
-            messages.map((msg) => (
-              <View
-                key={msg.id}
-                style={{
-                  backgroundColor: colors.surface,
-                  borderColor: msg.isStaffReply ? colors.primary : colors.border,
-                  borderRightColor: msg.isStaffReply ? colors.primary : colors.secondary,
-                  borderWidth: 1,
-                  borderRightWidth: 4,
-                }}
-                className="rounded-2xl p-3.5 items-end gap-1.5"
-              >
-                <View className="w-full flex-row items-center justify-between">
-                  <View className="flex-row gap-2">
-                    {isStaff && !msg.isStaffReply && msg.ticketTag ? (
-                      <TouchableOpacity
-                        onPress={() => setReplyTargetTag(msg.ticketTag)}
-                        className="flex-row-reverse items-center gap-1"
-                      >
-                        <Reply size={13} color={colors.primary} />
-                        <Text style={{ color: colors.primary }} className="text-[11px] font-bold">
-                          رد
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-
-                    {isStaff && msg.senderDeviceId ? (
-                      <TouchableOpacity
-                        onPress={() => handleBanDevice(msg)}
-                        className="flex-row-reverse items-center gap-1"
-                      >
-                        <Ban size={13} color="#FB923C" />
-                        <Text style={{ color: '#FB923C' }} className="text-[11px] font-bold">
-                          حظر
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-
-                    {isStaff ? (
-                      <TouchableOpacity onPress={() => handleDelete(msg)}>
-                        <Trash2 size={13} color="#EF4444" />
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-
-                  <Text
-                    style={{ color: msg.isStaffReply ? colors.primary : colors.textPrimary }}
-                    className="text-xs font-bold"
-                  >
-                    {msg.authorName}
-                  </Text>
-                </View>
-
-                <Text style={{ color: colors.textPrimary }} className="text-xs text-right leading-5">
-                  {msg.cleanMessage}
-                </Text>
-              </View>
-            ))
-          )}
-        </ScrollView>
+              className="flex-1 rounded-full px-4 py-2.5 text-xs text-right"
+            />
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
