@@ -220,7 +220,7 @@ export const InteractiveDhikrStage: React.FC<InteractiveDhikrStageProps> = ({
 
           <View style={[styles.symbolicPill, { backgroundColor: colors.overlay }]}>
             <Text style={[styles.symbolicText, { color: colors.textPrimary }]}>
-              تصاوير رمزية لتقريب المعنى
+              
             </Text>
           </View>
         </Animated.View>

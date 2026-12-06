@@ -153,7 +153,7 @@ export const SleepSceneSvg: React.FC<SleepSceneSvgProps> = ({
         {renderVisual()}
       </Svg>
       <View style={[styles.captionPill, { backgroundColor: 'rgba(5,9,20,0.72)' }]}>
-        <Text style={styles.captionText}>تصاوير رمزية لتقريب المعنى</Text>
+        <Text style={styles.captionText}></Text>
       </View>
     </View>
   );

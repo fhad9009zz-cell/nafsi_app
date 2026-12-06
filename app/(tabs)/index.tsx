@@ -43,6 +43,13 @@ import {
 import { VoidEmergencyModal } from '../../src/components/nafsi/VoidEmergencyModal';
 import { NiyyahMuhasabahModal } from '../../src/components/nafsi/NiyyahMuhasabahModal';
 import { SequentialJourneyCard } from '../../src/components/nafsi/SequentialJourneyCard';
+import { NafsiAnimeCharacter } from '../../src/components/visuals/NafsiAnimeCharacter';
+import { FingerTasbihAnimeStage } from '../../src/components/visuals/FingerTasbihAnimeStage';
+import { TahseenShieldScene } from '../../src/components/visuals/TahseenShieldScene';
+import { DuaKhushuScene } from '../../src/components/visuals/DuaKhushuScene';
+import { SleepRightSideScene } from '../../src/components/visuals/SleepRightSideScene';
+
+type StageTabKey = 'character' | 'tasbih' | 'tahseen' | 'dua' | 'sleep';
 
 export default function NafsiHomeTab(): React.JSX.Element {
   const { colors, isDark } = useTheme();
@@ -50,6 +57,7 @@ export default function NafsiHomeTab(): React.JSX.Element {
   const displayName = useAuthStore((s) => s.displayName);
   const cityId = useAppStore((s) => s.cityId);
   const nafsiState = useAppStore((s) => s.nafsiState);
+  const characterGender = useAppStore((s) => s.characterGender);
   const isMuted = useAppStore((s) => s.isMuted);
   const todayDhikrCount = useAppStore((s) => s.todayDhikrCount);
   const completedPrayers = useAppStore((s) => s.completedPrayers);
@@ -58,7 +66,9 @@ export default function NafsiHomeTab(): React.JSX.Element {
 
   const setCityId = useAppStore((s) => s.setCityId);
   const setNafsiState = useAppStore((s) => s.setNafsiState);
+  const setCharacterGender = useAppStore((s) => s.setCharacterGender);
   const toggleMute = useAppStore((s) => s.toggleMute);
+  const incrementTodayDhikr = useAppStore((s) => s.incrementTodayDhikr);
   const togglePrayer = useAppStore((s) => s.togglePrayer);
   const completeJourneyStep = useAppStore((s) => s.completeJourneyStep);
   const resetJourneyStepsToday = useAppStore((s) => s.resetJourneyStepsToday);
@@ -67,6 +77,12 @@ export default function NafsiHomeTab(): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<NafsiTimeSnapshot>(() =>
     buildNafsiTimeSnapshot(new Date(), cityId)
   );
+  const [stageTab, setStageTab] = useState<StageTabKey>('character');
+  const [fingerPreviewCount, setFingerPreviewCount] = useState<number>(0);
+  const [tahseenCount, setTahseenCount] = useState<number>(0);
+  const [duaCount, setDuaCount] = useState<number>(0);
+  const [sleepCount, setSleepCount] = useState<number>(0);
+
   const [isCityModalOpen, setIsCityModalOpen] = useState<boolean>(false);
   const [isVoidModalOpen, setIsVoidModalOpen] = useState<boolean>(false);
   const [isMuhasabahOpen, setIsMuhasabahOpen] = useState<boolean>(false);
@@ -117,7 +133,7 @@ export default function NafsiHomeTab(): React.JSX.Element {
         contentContainerStyle={{ padding: 14, paddingBottom: 32, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* الشريط العلوي: الاسم + اختيار المدينة + زر الكتم السريع */}
+        {/* الشريط العلوي */}
         <View className="flex-row-reverse items-center justify-between">
           <View className="items-end flex-1">
             <Text style={{ color: colors.primary }} className="text-2xl font-bold">
@@ -167,7 +183,7 @@ export default function NafsiHomeTab(): React.JSX.Element {
           </View>
         </View>
 
-        {/* شارات الأيام الفاضلة إن وُجدت */}
+        {/* شارات الأيام الفاضلة */}
         {snapshot.hijriInfo.virtuousBadges.length > 0 && (
           <View className="flex-row-reverse flex-wrap gap-1.5">
             {snapshot.hijriInfo.virtuousBadges.map((badge) => (
@@ -189,12 +205,149 @@ export default function NafsiHomeTab(): React.JSX.Element {
           </View>
         )}
 
-        {/* بطاقة الوقت الفعلي ومواقيت الصلاة (adhan) */}
+        {/* محدد المشهد التفاعلي + تبديل ولد / بنت */}
+        <View className="flex-row-reverse items-center justify-between gap-2">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, flexDirection: 'row-reverse' }}>
+            {(
+              [
+                { key: 'character', label: 'الشخصية الحية' },
+                { key: 'tasbih', label: 'التسبيح بالأنامل' },
+                { key: 'tahseen', label: 'درع التحصين' },
+                { key: 'dua', label: 'الدعاء والخشوع' },
+                { key: 'sleep', label: 'سكون النوم' },
+              ] as const
+            ).map((item) => {
+              const active = stageTab === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  onPress={() => {
+                    void playNafsiInteraction('navigate');
+                    setStageTab(item.key);
+                  }}
+                  activeOpacity={0.82}
+                  style={{
+                    backgroundColor: active ? colors.primary : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
+                    borderWidth: 1,
+                  }}
+                  className="px-3 py-1.5 rounded-full"
+                >
+                  <Text
+                    style={{ color: active ? activeBtnText : colors.textPrimary }}
+                    className="text-[11px] font-bold"
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+            }}
+            className="flex-row-reverse rounded-full p-0.5 gap-0.5"
+          >
+            {(['boy', 'girl'] as const).map((g) => {
+              const active = characterGender === g;
+              return (
+                <TouchableOpacity
+                  key={g}
+                  onPress={() => {
+                    void playNafsiInteraction('navigate');
+                    setCharacterGender(g);
+                  }}
+                  activeOpacity={0.8}
+                  style={{
+                    backgroundColor: active ? colors.secondary : 'transparent',
+                  }}
+                  className="px-2.5 py-1 rounded-full"
+                >
+                  <Text
+                    style={{ color: active ? activeBtnText : colors.textSecondary }}
+                    className="text-[10.5px] font-bold"
+                  >
+                    {g === 'boy' ? 'ولد' : 'بنت'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* ساحة العرض البصرية الشرعية بدون ملامح وبدون سبحة */}
+        {stageTab === 'character' && (
+          <NafsiAnimeCharacter
+            gender={characterGender}
+            nafsiState={nafsiState}
+            visualPeriod={snapshot.visualPeriod}
+            isLastThirdNow={snapshot.isLastThirdNow}
+            isSleepWindow={snapshot.isSleepWindow}
+            isFriday={snapshot.isFriday}
+            isWhiteDays={snapshot.hijriInfo.isWhiteDays}
+            isMondayOrThursday={snapshot.hijriInfo.isMondayOrThursday}
+            isDark={isDark}
+            todayDhikrCount={todayDhikrCount}
+            onTapDhikr={() => incrementTodayDhikr(1)}
+          />
+        )}
+
+        {stageTab === 'tasbih' && (
+          <FingerTasbihAnimeStage
+            totalCount={fingerPreviewCount}
+            onTap={() => {
+              setFingerPreviewCount((c) => (c >= 100 ? 0 : c + 1));
+              incrementTodayDhikr(1);
+            }}
+            onReset={() => setFingerPreviewCount(0)}
+          />
+        )}
+
+        {stageTab === 'tahseen' && (
+          <TahseenShieldScene
+            gender={characterGender}
+            count={tahseenCount}
+            target={3}
+            onTap={() => {
+              setTahseenCount((c) => (c >= 3 ? 0 : c + 1));
+              incrementTodayDhikr(1);
+            }}
+          />
+        )}
+
+        {stageTab === 'dua' && (
+          <DuaKhushuScene
+            gender={characterGender}
+            count={duaCount}
+            onTap={() => {
+              setDuaCount((c) => c + 1);
+              incrementTodayDhikr(1);
+            }}
+          />
+        )}
+
+        {stageTab === 'sleep' && (
+          <SleepRightSideScene
+            gender={characterGender}
+            count={sleepCount}
+            target={3}
+            onTap={() => {
+              setSleepCount((c) => (c >= 3 ? 0 : c + 1));
+              incrementTodayDhikr(1);
+            }}
+          />
+        )}
+
+        {/* بطاقة الوقت الفعلي ومواقيت الصلاة */}
         <View
           style={{
             backgroundColor: colors.surface,
             borderColor: activeSoulMeta.auraColor,
-            borderWidth: 1.4,
+            borderWidth: 1.2,
           }}
           className="rounded-3xl p-4 gap-3"
         >
@@ -294,13 +447,11 @@ export default function NafsiHomeTab(): React.JSX.Element {
           </Text>
         </View>
 
-        {/* زر طوارئ كسر الفراغ الآن (دقيقتان) */}
+        {/* زر طوارئ كسر الفراغ الآن */}
         <TouchableOpacity
           onPress={() => setIsVoidModalOpen(true)}
           activeOpacity={0.86}
-          style={{
-            backgroundColor: '#FB923C',
-          }}
+          style={{ backgroundColor: '#FB923C' }}
           className="rounded-2xl py-3.5 px-4 flex-row-reverse items-center justify-between"
         >
           <View className="flex-row-reverse items-center gap-2.5">
@@ -319,7 +470,7 @@ export default function NafsiHomeTab(): React.JSX.Element {
           </Text>
         </TouchableOpacity>
 
-        {/* الأحوال الثلاثة للنفس الواحدة */}
+        {/* الأحوال الثلاثة للنفس */}
         <View
           style={{
             backgroundColor: colors.surface,
@@ -404,7 +555,6 @@ export default function NafsiHomeTab(): React.JSX.Element {
           onResetSteps={resetJourneyStepsToday}
         />
 
-        {/* خلاصة سريعة لعدّاد اليوم */}
         <View
           style={{
             backgroundColor: colors.surfaceCard,

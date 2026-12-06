@@ -96,7 +96,7 @@ export const ProphetsScreen: React.FC = () => {
           اختر حالك الآن لتصل إلى الدعاء القرآني المناسب، مع سبب وروده وفضله ومشهد توضيحي رمزي بدون أي تجسيد للأنبياء.
         </Text>
         <Text style={[styles.symbolicNote, { color: colors.secondary }]}>
-          تصاوير رمزية لتقريب المعنى
+          
         </Text>
       </View>
 

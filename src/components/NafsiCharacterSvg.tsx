@@ -237,10 +237,7 @@ export const NafsiCharacterSvg: React.FC<NafsiCharacterSvgProps> = ({
                     strokeWidth="0.85"
                   />
                   <Ellipse cx="165.5" cy="152.5" rx="3.5" ry="3.0" fill={skinTone} />
-                  <Path d="M 163 155 Q 159 166 164 171 Q 169 166 166 155" fill="none" stroke={accentColor} strokeWidth="1.2" />
-                  <Circle cx="162" cy="161" r="1.4" fill={accentColor} />
-                  <Circle cx="164.5" cy="170" r="1.7" fill={accentColor} />
-                  <Circle cx="166.5" cy="164" r="1.4" fill={accentColor} />
+                  <Circle cx="164" cy="153" r="6.5" fill="none" stroke={accentColor} strokeWidth="1.1" />
                 </Svg>
               </Animated.View>
             </>

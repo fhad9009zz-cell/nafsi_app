@@ -260,7 +260,7 @@ export const QuranDuaSceneSvg: React.FC<QuranDuaSceneSvgProps> = ({
 import { Text } from 'react-native';
 
 const TextCaption: React.FC<{ color: string }> = ({ color }) => (
-  <Text style={[styles.captionText, { color }]}>تصاوير رمزية لتقريب المعنى</Text>
+  <Text style={[styles.captionText, { color }]}></Text>
 );
 
 const styles = StyleSheet.create({

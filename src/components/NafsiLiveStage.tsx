@@ -366,7 +366,7 @@ export const NafsiLiveStage: React.FC<NafsiLiveStageProps> = ({
 
         <View style={styles.symbolicBadgeBottom} pointerEvents="none">
           <Text style={[styles.symbolicTagText, { color: atmosphere.ringAccent }]}>
-            تصاوير رمزية لتقريب المعنى
+            
           </Text>
         </View>
       </Pressable>

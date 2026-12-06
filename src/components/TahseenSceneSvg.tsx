@@ -179,7 +179,7 @@ export const TahseenSceneSvg: React.FC<TahseenSceneSvgProps> = ({
       </Svg>
       <View style={[styles.captionPill, { backgroundColor: isDark ? 'rgba(5,9,20,0.72)' : 'rgba(255,255,255,0.82)' }]}>
         <Text style={[styles.captionText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-          تصاوير رمزية لتقريب المعنى
+          
         </Text>
       </View>
     </View>
