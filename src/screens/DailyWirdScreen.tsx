@@ -16,7 +16,7 @@ import {
   loadContinuityInfo,
   recordActivityForContinuity,
 } from '../storage/serenityStorage';
-import { FingerTasbihVisualizer } from '../components/FingerTasbihVisualizer';
+import { FingerTasbihAnimeStage } from '../components/visuals/FingerTasbihAnimeStage';
 import { InteractiveDhikrStage } from '../components/tasbih/InteractiveDhikrStage';
 import { TasbihResetModal } from '../components/tasbih/TasbihResetModal';
 import { TasbihSceneItem, TasbihSectionKey } from '../data/tasbihScenesData';
@@ -284,7 +284,7 @@ export const DailyWirdScreen: React.FC = () => {
       </ScrollView>
 
       {activeTab === 'fingers' ? (
-        <FingerTasbihVisualizer
+        <FingerTasbihAnimeStage
           totalCount={fingerCount}
           onTap={handleFingerTap}
           onReset={() => setIsResetModalOpen(true)}
