@@ -8,10 +8,11 @@ import {
   Clock,
   Globe2,
   MapPin,
+  Rotate3d,
   Share2,
   Sparkles,
 } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -30,7 +31,10 @@ import {
 } from '@/components/nafsi/EvidenceModal';
 import { NafsCompassModal } from '@/components/nafsi/NafsCompassModal';
 import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
-import { NafsiEnvironmentScene } from '@/components/stage/NafsiEnvironmentScene';
+import {
+  Nafsi3DStage,
+  type Nafsi3DStageHandle,
+} from '@/components/stage/Nafsi3DStage';
 import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
 import {
@@ -63,6 +67,8 @@ function triggerSoftHaptic() {
 export default function NafsiHomeTab() {
   const theme = useNafsiTheme();
   const { height: screenHeight } = useWindowDimensions();
+  const stageRef = useRef<Nafsi3DStageHandle>(null);
+
   const deviceId = useAuthStore((s) => s.deviceId);
   const ummahPulse = useUmmahPulse(deviceId);
 
@@ -90,7 +96,7 @@ export default function NafsiHomeTab() {
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [nafsModalOpen, setNafsModalOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
-  const [tapPulseTrigger, setTapPulseTrigger] = useState(0);
+  const [whisperIndex, setWhisperIndex] = useState(0);
   const [whisperText, setWhisperText] = useState<string | null>(null);
   const [evidencePayload, setEvidencePayload] =
     useState<EvidencePayload | null>(null);
@@ -156,11 +162,20 @@ export default function NafsiHomeTab() {
   const todaySunnahBadge = getGradeBadgeStyle(todaySunnah.grade);
   const priorityWindow = snapshot.activeWindows[0] ?? null;
 
-  const handleStageTap = () => {
+  const handleStageTap = useCallback(() => {
     triggerSoftHaptic();
-    const nextIdx = tapPulseTrigger % INTERACTIVE_DHIKR_WHISPERS.length;
-    setTapPulseTrigger((prev) => prev + 1);
-    setWhisperText(INTERACTIVE_DHIKR_WHISPERS[nextIdx]);
+    setWhisperIndex((prev) => {
+      const next = prev + 1;
+      setWhisperText(
+        INTERACTIVE_DHIKR_WHISPERS[prev % INTERACTIVE_DHIKR_WHISPERS.length]
+      );
+      return next;
+    });
+  }, []);
+
+  const handleManualTasbeehTap = () => {
+    stageRef.current?.playAction('Tasbeeh');
+    handleStageTap();
   };
 
   const handleShareGood = async () => {
@@ -175,20 +190,31 @@ export default function NafsiHomeTab() {
       // المتصفحات التي لا تدعم المشاركة تحتسب النشر بأمان
     }
     recordShareGood();
+    stageRef.current?.playAction('Jump');
   };
 
   const handleToggleWindow = (win: SmartActionWindow) => {
     triggerSoftHaptic();
-    toggleWindowCompletion(snapshot.gregorianDateKey, win.id, win.titleAr);
+    const completedNow = toggleWindowCompletion(
+      snapshot.gregorianDateKey,
+      win.id,
+      win.titleAr
+    );
+    if (completedNow) {
+      stageRef.current?.playAction('Jump');
+    }
   };
 
   const handleToggleSunnah = () => {
     triggerSoftHaptic();
-    toggleSunnahCompletion(
+    const completedNow = toggleSunnahCompletion(
       snapshot.gregorianDateKey,
       todaySunnah.id,
       todaySunnah.titleAr
     );
+    if (completedNow) {
+      stageRef.current?.playAction('Jump');
+    }
   };
 
   const getAccentPalette = (tone: SmartActionWindow['accentTone']) => {
@@ -205,7 +231,7 @@ export default function NafsiHomeTab() {
   };
 
   const glassDockBg = theme.isDark
-    ? 'rgba(15, 20, 26, 0.88)'
+    ? 'rgba(14, 19, 25, 0.88)'
     : 'rgba(251, 248, 241, 0.92)';
   const glassDockBorder = theme.isDark
     ? 'rgba(255, 255, 255, 0.12)'
@@ -217,25 +243,30 @@ export default function NafsiHomeTab() {
       : 'اليوم النبوي الحي';
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
-      {/* المشهد البصري الكامل من أعلى حافة لأسفل الشاشة */}
-      <NafsiEnvironmentScene
+    <View style={{ flex: 1, backgroundColor: '#0B0F14' }}>
+      {/* المسرح الثلاثي الأبعاد الحقيقي (Three.js + GLB Ready + Fallback محلي) */}
+      <Nafsi3DStage
+        ref={stageRef}
         phase={snapshot.atmospherePhase}
         posture={snapshot.characterPosture}
         evolutionLevel={evolution.level}
         auraBoost={evolution.auraBoost}
         transitiveStarsCount={evolution.transitiveStarsCount}
-        tapPulseTrigger={tapPulseTrigger}
+        onSceneTap={handleStageTap}
       />
 
+      {/* طبقة الواجهة العائمة مع تمرير اللمس مباشرة إلى الكاميرا 3D في المنتصف */}
       <SafeAreaView
+        pointerEvents="box-none"
         style={{ flex: 1, justifyContent: 'space-between' }}
         edges={['top', 'left', 'right']}
       >
-        {/* القسم العلوي: أشرطة صغيرة شفافة لا تحجب السماء ولا الشخصية */}
-        <View className="px-4 pt-2">
-          <View className="flex-row items-center justify-between mb-2.5">
-            <View className="flex-row items-center gap-1.5 rounded-full bg-black/35 border border-white/20 px-3 py-1.5">
+        <View pointerEvents="box-none" className="px-4 pt-2">
+          <View
+            pointerEvents="box-none"
+            className="flex-row items-center justify-between mb-2.5"
+          >
+            <View className="flex-row items-center gap-1.5 rounded-full bg-black/40 border border-white/20 px-3 py-1.5">
               <Globe2
                 size={13}
                 color={ummahPulse.isLiveConnected ? '#9CE0B7' : '#E2E8F0'}
@@ -249,7 +280,7 @@ export default function NafsiHomeTab() {
 
             <Pressable
               onPress={() => setCityModalOpen(true)}
-              className="flex-row items-center gap-1.5 rounded-full bg-black/35 border border-white/20 px-3 py-1.5 active:opacity-80"
+              className="flex-row items-center gap-1.5 rounded-full bg-black/40 border border-white/20 px-3 py-1.5 active:opacity-80"
             >
               <Text className="text-[11px] font-bold text-white">
                 {cityPreset.nameAr} • {snapshot.hijriFormattedAr}
@@ -258,12 +289,15 @@ export default function NafsiHomeTab() {
             </Pressable>
           </View>
 
-          <View className="flex-row items-center justify-between">
+          <View
+            pointerEvents="box-none"
+            className="flex-row items-center justify-between"
+          >
             <Pressable
               onPress={() => {
                 void handleShareGood();
               }}
-              className="flex-row items-center gap-1.5 rounded-full bg-black/35 border border-white/20 px-3 py-1.5 active:opacity-80"
+              className="flex-row items-center gap-1.5 rounded-full bg-black/40 border border-white/20 px-3 py-1.5 active:opacity-80"
             >
               <Share2 size={13} color="#F8E3A3" />
               <Text className="text-[11px] font-bold text-white">
@@ -273,7 +307,7 @@ export default function NafsiHomeTab() {
 
             <Pressable
               onPress={() => setNafsModalOpen(true)}
-              className="flex-row items-center gap-1.5 rounded-full bg-black/35 border border-white/20 px-3 py-1.5 active:opacity-80"
+              className="flex-row items-center gap-1.5 rounded-full bg-black/40 border border-white/20 px-3 py-1.5 active:opacity-80"
             >
               <Text className="text-[11px] font-bold text-white">
                 {nafsMeta.titleAr}
@@ -282,13 +316,31 @@ export default function NafsiHomeTab() {
             </Pressable>
           </View>
 
+          <View pointerEvents="none" className="items-center mt-2.5">
+            {whisperText ? (
+              <View className="rounded-full bg-black/55 border border-amber-200/40 px-4 py-1.5">
+                <Text className="text-xs font-bold text-amber-100 text-center">
+                  {whisperText}
+                </Text>
+              </View>
+            ) : (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-black/30 border border-white/15 px-3 py-1">
+                <Rotate3d size={12} color="#FDE68A" />
+                <Text className="text-[10px] font-medium text-white/90">
+                  {specialDayLabel} • اسحب لتدوير 3D أو المس الشخصية للتسبيح
+                </Text>
+              </View>
+            )}
+          </View>
+
           {lastActivityFeedback ? (
             <View
+              pointerEvents="none"
               style={{
                 backgroundColor: glassDockBg,
                 borderColor: theme.sage,
               }}
-              className="rounded-2xl border px-3.5 py-2 mt-2.5"
+              className="rounded-2xl border px-3.5 py-2 mt-2"
             >
               <Text
                 style={{ color: theme.sage }}
@@ -300,28 +352,23 @@ export default function NafsiHomeTab() {
           ) : null}
         </View>
 
-        {/* المساحة الوسطى المفتوحة 100%: تفاعل مباشر باللمس مع الشخصية والبيئة بدون أي بطاقة تغطيها */}
-        <Pressable
-          onPress={handleStageTap}
-          className="flex-1 items-center justify-start pt-5 px-6"
-        >
-          {whisperText ? (
-            <View className="rounded-full bg-black/45 border border-amber-200/40 px-4 py-2">
-              <Text className="text-xs font-bold text-amber-100 text-center">
-                {whisperText}
-              </Text>
-            </View>
-          ) : (
-            <View className="rounded-full bg-black/20 border border-white/15 px-3 py-1">
-              <Text className="text-[10px] font-medium text-white/85">
-                {specialDayLabel} • المس المشهد للتسبيح الصامت
-              </Text>
-            </View>
-          )}
-        </Pressable>
+        {/* منتصف الشاشة مفتوح تماماً لتدوير المشهد 3D والمس الشخصيّة بدون أي حاجز */}
+        <View pointerEvents="box-none" className="flex-1" />
 
-        {/* الشريط السفلي الذكي القابل للطي والفتح (مغلق افتراضياً لإظهار الشخصية كاملة) */}
-        <View className="px-3.5 pb-3">
+        {/* الشريط السفلي القابل للطي والفتح */}
+        <View pointerEvents="box-none" className="px-3.5 pb-3">
+          <View className="items-start mb-2">
+            <Pressable
+              onPress={handleManualTasbeehTap}
+              className="flex-row items-center gap-1.5 rounded-full bg-black/45 border border-amber-200/35 px-3.5 py-1.5 active:opacity-80"
+            >
+              <Sparkles size={13} color="#F8E3A3" />
+              <Text className="text-[11px] font-bold text-amber-100">
+                المس للتسبيح الصامت ({whisperIndex})
+              </Text>
+            </Pressable>
+          </View>
+
           <View
             style={{
               backgroundColor: glassDockBg,
@@ -330,7 +377,6 @@ export default function NafsiHomeTab() {
             }}
             className="rounded-3xl border overflow-hidden"
           >
-            {/* رأس الشريط السفلي الدائم والمختصر */}
             <Pressable
               onPress={() => {
                 triggerSoftHaptic();
@@ -363,7 +409,6 @@ export default function NafsiHomeTab() {
               </View>
             </Pressable>
 
-            {/* عند الطي: نعرض شريطاً واحداً سريعاً فقط للورد الحالي دون حجب المشهد */}
             {!dockExpanded && priorityWindow ? (
               <View
                 style={{ borderTopColor: theme.border }}
@@ -407,7 +452,6 @@ export default function NafsiHomeTab() {
               </View>
             ) : null}
 
-            {/* عند الفتح: عرض كل الأوراد المتاحة الآن + المواقيت + السنة المهجورة */}
             {dockExpanded ? (
               <ScrollView
                 style={{ borderTopColor: theme.border }}

@@ -3,12 +3,10 @@ const { withNativeWind } = require('nativewind/metro');
 
 const config = getDefaultConfig(__dirname);
 
-if (!config.resolver.assetExts.includes('db')) {
-  config.resolver.assetExts.push('db');
-}
-
-if (!config.resolver.assetExts.includes('wasm')) {
-  config.resolver.assetExts.push('wasm');
+for (const ext of ['db', 'wasm', 'glb', 'gltf']) {
+  if (!config.resolver.assetExts.includes(ext)) {
+    config.resolver.assetExts.push(ext);
+  }
 }
 
 module.exports = withNativeWind(config, { input: './global.css' });
