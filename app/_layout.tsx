@@ -1,10 +1,17 @@
 import '../global.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, I18nManager, Platform, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  I18nManager,
+  Platform,
+  Text,
+  View,
+} from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BannedGate } from '@/components/BannedGate';
@@ -12,6 +19,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { useNafsiTheme } from '@/constants/theme';
 import { completeOAuthCallbackUrl } from '@/lib/auth';
+import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usePresenceStore } from '@/store/usePresenceStore';
 
@@ -32,6 +40,10 @@ const queryClient = new QueryClient({
 function RootNavigatorShell() {
   const theme = useNafsiTheme();
   const router = useRouter();
+  const [fontsLoaded, fontError] = useFonts({
+    UthmanicHafs: require('../assets/fonts/UthmanicHafs.ttf'),
+  });
+
   const isInitialized = useAuthStore((s) => s.isInitialized);
   const banInfo = useAuthStore((s) => s.banInfo);
   const initializeAuth = useAuthStore((s) => s.initializeAuth);
@@ -43,6 +55,7 @@ function RootNavigatorShell() {
   useEffect(() => {
     const unsubscribeAuth = initializeAuth();
     const unsubscribePresence = initializePresenceLifecycle();
+    void ensureQuranDatabaseReady();
 
     const handleDeepLink = (url: string | null) => {
       if (!url) return;
@@ -74,7 +87,7 @@ function RootNavigatorShell() {
     router,
   ]);
 
-  if (!isInitialized) {
+  if (!isInitialized || (!fontsLoaded && !fontError)) {
     return (
       <View
         style={{ backgroundColor: theme.background }}
@@ -85,7 +98,7 @@ function RootNavigatorShell() {
           style={{ color: theme.textSecondary }}
           className="mt-4 text-sm font-medium"
         >
-          جارٍ تهيئة «نفسي» بأمان...
+          جارٍ تهيئة «نفسي» والمصحف المحلي...
         </Text>
       </View>
     );
@@ -98,6 +111,7 @@ function RootNavigatorShell() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="quran" options={{ headerShown: false }} />
       <Stack.Screen
         name="auth"
         options={{ presentation: 'modal', headerShown: false }}

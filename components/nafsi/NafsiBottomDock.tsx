@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import {
   BookOpen,
   Check,
@@ -55,6 +56,7 @@ export function NafsiBottomDock({
   onShowEvidence,
   onTriggerInteraction,
 }: NafsiBottomDockProps) {
+  const router = useRouter();
   const { height: screenHeight } = useWindowDimensions();
   const priorityWindow = snapshot.activeWindows[0] ?? null;
   const todaySunnahBadge = getGradeBadgeStyle(todaySunnah.grade);
@@ -65,6 +67,23 @@ export function NafsiBottomDock({
   const glassDockBorder = theme.isDark
     ? 'rgba(255, 255, 255, 0.12)'
     : 'rgba(184, 146, 74, 0.28)';
+
+  const openQuranForWindow = (windowId: PropheticWindowId) => {
+    if (windowId === 'kahf_friday') {
+      router.push({ pathname: '/quran', params: { surah: '18' } });
+      return;
+    }
+    if (windowId === 'sleep_wird') {
+      router.push({ pathname: '/quran', params: { surah: '67' } });
+      return;
+    }
+    router.push('/quran');
+  };
+
+  const isQuranWindow = (windowId: PropheticWindowId) =>
+    windowId === 'daily_wird' ||
+    windowId === 'kahf_friday' ||
+    windowId === 'sleep_wird';
 
   const getAccentPalette = (tone: SmartActionWindow['accentTone']) => {
     switch (tone) {
@@ -167,26 +186,40 @@ export function NafsiBottomDock({
             style={{ borderTopColor: theme.border }}
             className="flex-row items-center justify-between px-4 py-2.5 border-t gap-2"
           >
-            <Pressable
-              onPress={() => onToggleWindow(priorityWindow)}
-              style={{
-                backgroundColor: completedWindowIds.includes(priorityWindow.id)
-                  ? theme.sage
-                  : theme.sageSoftBg,
-              }}
-              className="rounded-xl px-3 py-1.5 flex-row items-center gap-1 active:opacity-80"
-            >
-              {completedWindowIds.includes(priorityWindow.id) ? (
-                <>
-                  <Check size={13} color="#FFFFFF" />
-                  <Text className="text-[11px] font-bold text-white">تم</Text>
-                </>
-              ) : (
-                <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
-                  أتممته
-                </Text>
-              )}
-            </Pressable>
+            <View className="flex-row items-center gap-1.5">
+              <Pressable
+                onPress={() => onToggleWindow(priorityWindow)}
+                style={{
+                  backgroundColor: completedWindowIds.includes(priorityWindow.id)
+                    ? theme.sage
+                    : theme.sageSoftBg,
+                }}
+                className="rounded-xl px-3 py-1.5 flex-row items-center gap-1 active:opacity-80"
+              >
+                {completedWindowIds.includes(priorityWindow.id) ? (
+                  <>
+                    <Check size={13} color="#FFFFFF" />
+                    <Text className="text-[11px] font-bold text-white">تم</Text>
+                  </>
+                ) : (
+                  <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+                    أتممته
+                  </Text>
+                )}
+              </Pressable>
+
+              {isQuranWindow(priorityWindow.id) ? (
+                <Pressable
+                  onPress={() => openQuranForWindow(priorityWindow.id)}
+                  style={{ backgroundColor: theme.goldSoftBg }}
+                  className="rounded-xl px-2.5 py-1.5"
+                >
+                  <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
+                    قراءة
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
 
             <Text
               style={{ color: theme.textPrimary }}
@@ -244,6 +277,18 @@ export function NafsiBottomDock({
                             </Text>
                           )}
                         </Pressable>
+
+                        {isQuranWindow(win.id) ? (
+                          <Pressable
+                            onPress={() => openQuranForWindow(win.id)}
+                            style={{ backgroundColor: theme.goldSoftBg }}
+                            className="rounded-xl px-2.5 py-1.5"
+                          >
+                            <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
+                              قراءة
+                            </Text>
+                          </Pressable>
+                        ) : null}
 
                         <Pressable
                           onPress={() =>
