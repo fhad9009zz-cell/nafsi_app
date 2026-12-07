@@ -3,6 +3,7 @@ import {
   Canvas,
   Circle,
   LinearGradient,
+  Path,
   RadialGradient,
   Rect,
   vec,
@@ -22,21 +23,26 @@ export function SkiaAtmosphere({
   auraBoost,
 }: SkiaAtmosphereProps) {
   const palette = getSkyPalette(phase, evolutionLevel);
-  const haloRadius = Math.max(85, width * (0.32 + auraBoost * 0.24));
+  const haloRadius = Math.max(100, width * (0.36 + auraBoost * 0.25));
   const haloAlpha = Math.min(
-    0.75,
-    0.22 + evolutionLevel * 0.09 + auraBoost * 0.32
+    0.78,
+    0.26 + evolutionLevel * 0.09 + auraBoost * 0.32
   );
-  const haloColor =
-    palette.glow === '#C8A45D'
-      ? `rgba(200, 164, 93, ${haloAlpha.toFixed(2)})`
-      : palette.glow === '#6BA3BE'
-        ? `rgba(107, 163, 190, ${haloAlpha.toFixed(2)})`
-        : palette.glow === '#F7D488'
-          ? `rgba(247, 212, 136, ${haloAlpha.toFixed(2)})`
-          : `rgba(242, 193, 133, ${haloAlpha.toFixed(2)})`;
 
-  const horizonCenter = vec(width * 0.5, height * 0.44);
+  const glowRgb =
+    palette.glow === '#C8A45D'
+      ? '200, 164, 93'
+      : palette.glow === '#6BA3BE'
+        ? '107, 163, 190'
+        : palette.glow === '#F7D488'
+          ? '247, 212, 136'
+          : '242, 193, 133';
+
+  const haloColor = `rgba(${glowRgb}, ${haloAlpha.toFixed(2)})`;
+  const beamStartColor = `rgba(${glowRgb}, ${(0.18 + auraBoost * 0.2).toFixed(2)})`;
+  const horizonCenter = vec(width * 0.5, height * 0.54);
+
+  const beamPath = `M ${width * 0.15} ${height * 0.16} L ${width * 0.3} ${height * 0.16} L ${width * 0.74} ${height * 0.78} L ${width * 0.34} ${height * 0.78} Z`;
 
   return (
     <View
@@ -52,23 +58,35 @@ export function SkiaAtmosphere({
           />
         </Rect>
 
+        {/* هالة الضوء الخلفية عند الأفق */}
         <Circle cx={horizonCenter.x} cy={horizonCenter.y} r={haloRadius}>
           <RadialGradient
             c={horizonCenter}
             r={haloRadius}
             colors={[haloColor, 'rgba(255,255,255,0)']}
           />
-          <BlurMask blur={32} style="normal" />
+          <BlurMask blur={38} style="normal" />
         </Circle>
 
+        {/* شعاع نور حجمي نازل من السماء نحو البيئة */}
+        <Path path={beamPath}>
+          <LinearGradient
+            start={vec(width * 0.22, height * 0.16)}
+            end={vec(width * 0.54, height * 0.76)}
+            colors={[beamStartColor, 'rgba(255,255,255,0)']}
+          />
+          <BlurMask blur={24} style="normal" />
+        </Path>
+
+        {/* توهج أخضر ناعم عند تطور البيئة */}
         {evolutionLevel >= 2 || auraBoost > 0.1 ? (
           <Circle
             cx={width * 0.5}
-            cy={height * 0.68}
-            r={width * (0.28 + auraBoost * 0.16)}
-            color={`rgba(110, 168, 136, ${(0.1 + auraBoost * 0.18).toFixed(2)})`}
+            cy={height * 0.7}
+            r={width * (0.34 + auraBoost * 0.16)}
+            color={`rgba(110, 168, 136, ${(0.12 + auraBoost * 0.2).toFixed(2)})`}
           >
-            <BlurMask blur={36} style="normal" />
+            <BlurMask blur={40} style="normal" />
           </Circle>
         ) : null}
       </Canvas>
