@@ -1,11 +1,11 @@
 import React, { Component, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { SkiaAtmosphere } from '@/components/stage/SkiaAtmosphere';
 import {
   getSkyPalette,
-  SkiaAtmosphere,
   type SkiaAtmosphereProps,
-} from '@/components/stage/SkiaAtmosphere';
+} from '@/components/stage/skyPalette';
 
 interface SafeState {
   failed: boolean;
