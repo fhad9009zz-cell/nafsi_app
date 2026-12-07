@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FONT_URLS = [
-  'https://cdn.jsdelivr.net/gh/mohammed-2-5/islamic-library-data@master/fonts/UthmanicHafs_v18.ttf',
-  'https://cdn.jsdelivr.net/gh/mohammed-2-5/islamic-library-data@master/fonts/AmiriQuran-Regular.ttf',
+  'https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf',
+  'https://raw.githubusercontent.com/quran/quran.com-frontend-next/master/public/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf',
+  'https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf',
 ];
 
 const UTHMANI_QURAN_URL = 'https://api.alquran.cloud/v1/quran/quran-uthmani';
@@ -36,16 +37,21 @@ async function downloadFont(outPath) {
   for (const url of FONT_URLS) {
     try {
       console.log('Downloading Uthmanic font:', url);
-      const res = await fetch(url);
-      if (!res.ok) continue;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'nafsi-app-setup/1.0' },
+      });
+      if (!res.ok) {
+        console.log('HTTP status:', res.status);
+        continue;
+      }
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.byteLength > 50_000) {
         fs.writeFileSync(outPath, buf);
         console.log('Font saved:', outPath, Math.round(buf.byteLength / 1024), 'KB');
         return;
       }
-    } catch {
-      // try fallback
+    } catch (err) {
+      console.log('Attempt skipped:', err.message);
     }
   }
   throw new Error('Failed to download Quran font.');
