@@ -1,5 +1,7 @@
 import type { HadithGrade, NafsState } from '@/types/nafsi';
 
+export type CharacterGender = 'male' | 'female';
+
 export type CalculationPresetKey =
   | 'UmmAlQura'
   | 'MuslimWorldLeague'
@@ -96,13 +98,17 @@ export interface PropheticDaySnapshot {
 
 export interface NafsiStoreState {
   selectedCityId: string;
+  characterGender: CharacterGender;
   completedWindowsByDate: Record<string, PropheticWindowId[]>;
   completedSunanByDate: Record<string, string[]>;
   shareGoodCount: number;
   muhasabahCount: number;
+  customGlbUrl: string;
   lastActivityFeedback: string | null;
   lastActiveDateKey: string;
   setSelectedCityId: (cityId: string) => void;
+  setCharacterGender: (gender: CharacterGender) => void;
+  setCustomGlbUrl: (url: string) => void;
   toggleWindowCompletion: (
     dateKey: string,
     windowId: PropheticWindowId,

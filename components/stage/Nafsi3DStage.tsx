@@ -3,23 +3,43 @@ import { StyleSheet, View } from 'react-native';
 import { NafsiEnvironmentScene } from '@/components/stage/NafsiEnvironmentScene';
 import {
   buildNafsiThreeHtml,
+  type CameraPresetMode,
   type Nafsi3DStageHandle,
   type Nafsi3DStageProps,
+  type SceneInteractionTarget,
+  type StageActionType,
   type ThreeScenePropsPayload,
 } from '@/components/stage/threeSceneHtml';
 
-export type { Nafsi3DStageHandle, Nafsi3DStageProps };
+export type {
+  CameraPresetMode,
+  Nafsi3DStageHandle,
+  Nafsi3DStageProps,
+  SceneInteractionTarget,
+  StageActionType,
+};
+
+interface BridgeWindow extends Window {
+  nafsiBridge?: {
+    updateState: (p: ThreeScenePropsPayload) => void;
+    playAction: (a: StageActionType) => void;
+    setCameraPreset: (preset: CameraPresetMode) => void;
+    setAutoRotate: (enabled: boolean) => void;
+  };
+}
 
 export const Nafsi3DStage = React.forwardRef<
   Nafsi3DStageHandle,
   Nafsi3DStageProps
 >(function Nafsi3DStage(
   {
+    gender,
     phase,
     posture,
     evolutionLevel,
     auraBoost,
     transitiveStarsCount,
+    glbUrl,
     onSceneTap,
   },
   ref
@@ -31,41 +51,43 @@ export const Nafsi3DStage = React.forwardRef<
   const initialHtml = useMemo(
     () =>
       buildNafsiThreeHtml({
+        gender,
         phase,
         posture,
         evolutionLevel,
         auraBoost,
         transitiveStarsCount,
+        glbUrl,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
 
   useEffect(() => {
-    const win = iframeRef.current?.contentWindow as
-      | (Window & {
-          nafsiBridge?: {
-            updateState: (p: ThreeScenePropsPayload) => void;
-          };
-        })
-      | undefined;
+    const win = iframeRef.current?.contentWindow as BridgeWindow | undefined;
     win?.nafsiBridge?.updateState({
+      gender,
       phase,
       posture,
       evolutionLevel,
       auraBoost,
       transitiveStarsCount,
+      glbUrl,
     });
-  }, [phase, posture, evolutionLevel, auraBoost, transitiveStarsCount]);
+  }, [gender, phase, posture, evolutionLevel, auraBoost, transitiveStarsCount, glbUrl]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleMessage = (event: MessageEvent) => {
       if (typeof event.data !== 'string') return;
       try {
-        const parsed = JSON.parse(event.data) as { type?: string };
+        const parsed = JSON.parse(event.data) as {
+          type?: string;
+          target?: SceneInteractionTarget;
+          whisper?: string;
+        };
         if (parsed.type === 'SCENE_TAP') {
-          onSceneTap();
+          onSceneTap(parsed.target, parsed.whisper);
         } else if (parsed.type === 'ENGINE_FALLBACK') {
           setFallbackActive(true);
         }
@@ -83,14 +105,16 @@ export const Nafsi3DStage = React.forwardRef<
         setTapPulseTrigger((p) => p + 1);
         return;
       }
-      const win = iframeRef.current?.contentWindow as
-        | (Window & {
-            nafsiBridge?: {
-              playAction: (a: 'Tasbeeh' | 'Jump') => void;
-            };
-          })
-        | undefined;
+      const win = iframeRef.current?.contentWindow as BridgeWindow | undefined;
       win?.nafsiBridge?.playAction(action);
+    },
+    setCameraPreset: (preset) => {
+      const win = iframeRef.current?.contentWindow as BridgeWindow | undefined;
+      win?.nafsiBridge?.setCameraPreset(preset);
+    },
+    setAutoRotate: (enabled) => {
+      const win = iframeRef.current?.contentWindow as BridgeWindow | undefined;
+      win?.nafsiBridge?.setAutoRotate(enabled);
     },
   }));
 

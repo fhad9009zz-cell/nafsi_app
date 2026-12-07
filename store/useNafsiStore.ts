@@ -5,17 +5,18 @@ import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import type { NafsState } from '@/types/nafsi';
 import type { NafsiStoreState, PropheticWindowId } from '@/types/phase2';
 
-// حد مخفي لمضاعفة الهالة ونجوم الأجر المتعدي دون إظهار أي نسبة مئوية أو رقم أقصى للمستخدم
 const HIDDEN_SHARE_AURA_CAP = 12;
 
 export const useNafsiStore = create<NafsiStoreState>()(
   persist(
     (set, get) => ({
       selectedCityId: 'makkah',
+      characterGender: 'male',
       completedWindowsByDate: {},
       completedSunanByDate: {},
       shareGoodCount: 0,
       muhasabahCount: 0,
+      customGlbUrl: '',
       lastActivityFeedback: null,
       lastActiveDateKey: formatGregorianDateKey(new Date()),
 
@@ -23,6 +24,26 @@ export const useNafsiStore = create<NafsiStoreState>()(
         set({
           selectedCityId: cityId,
           lastActivityFeedback: 'تم تحديث مدينة المواقيت وحساب اليوم النبوي.',
+        });
+      },
+
+      setCharacterGender: (gender) => {
+        set({
+          characterGender: gender,
+          lastActivityFeedback:
+            gender === 'female'
+              ? 'تم اختيار الشخصية: فتاة (بعباءة محتشمة بدون ملامح).'
+              : 'تم اختيار الشخصية: شاب (بثوب وبشت بدون ملامح).',
+        });
+      },
+
+      setCustomGlbUrl: (url) => {
+        const cleaned = url.trim();
+        set({
+          customGlbUrl: cleaned,
+          lastActivityFeedback: cleaned
+            ? 'تم حفظ رابط مجسمك ثلاثي الأبعاد وتطبيقه على المشهد.'
+            : 'تمت العودة إلى المجسم ثلاثي الأبعاد الافتراضي.',
         });
       },
 
@@ -93,10 +114,12 @@ export const useNafsiStore = create<NafsiStoreState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         selectedCityId: state.selectedCityId,
+        characterGender: state.characterGender,
         completedWindowsByDate: state.completedWindowsByDate,
         completedSunanByDate: state.completedSunanByDate,
         shareGoodCount: state.shareGoodCount,
         muhasabahCount: state.muhasabahCount,
+        customGlbUrl: state.customGlbUrl,
         lastActiveDateKey: state.lastActiveDateKey,
       }),
     }

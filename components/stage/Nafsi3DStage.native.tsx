@@ -16,11 +16,20 @@ import {
 import { NafsiEnvironmentScene } from '@/components/stage/NafsiEnvironmentScene';
 import {
   buildNafsiThreeHtml,
+  type CameraPresetMode,
   type Nafsi3DStageHandle,
   type Nafsi3DStageProps,
+  type SceneInteractionTarget,
+  type StageActionType,
 } from '@/components/stage/threeSceneHtml';
 
-export type { Nafsi3DStageHandle, Nafsi3DStageProps };
+export type {
+  CameraPresetMode,
+  Nafsi3DStageHandle,
+  Nafsi3DStageProps,
+  SceneInteractionTarget,
+  StageActionType,
+};
 
 const SafeWebView = WebView as unknown as React.ComponentType<
   WebViewProps & React.RefAttributes<WebView>
@@ -31,11 +40,13 @@ export const Nafsi3DStage = React.forwardRef<
   Nafsi3DStageProps
 >(function Nafsi3DStage(
   {
+    gender,
     phase,
     posture,
     evolutionLevel,
     auraBoost,
     transitiveStarsCount,
+    glbUrl,
     onSceneTap,
   },
   ref
@@ -49,11 +60,13 @@ export const Nafsi3DStage = React.forwardRef<
   const initialHtml = useMemo(
     () =>
       buildNafsiThreeHtml({
+        gender,
         phase,
         posture,
         evolutionLevel,
         auraBoost,
         transitiveStarsCount,
+        glbUrl,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -102,22 +115,26 @@ export const Nafsi3DStage = React.forwardRef<
   useEffect(() => {
     if (!engineReady || fallbackActive) return;
     const payloadJson = JSON.stringify({
+      gender,
       phase,
       posture,
       evolutionLevel,
       auraBoost,
       transitiveStarsCount,
+      glbUrl: glbUrl ?? '',
     });
     const js = `window.nafsiBridge && window.nafsiBridge.updateState(${payloadJson}); true;`;
     webViewRef.current?.injectJavaScript(js);
   }, [
     engineReady,
     fallbackActive,
+    gender,
     phase,
     posture,
     evolutionLevel,
     auraBoost,
     transitiveStarsCount,
+    glbUrl,
   ]);
 
   useImperativeHandle(ref, () => ({
@@ -129,17 +146,29 @@ export const Nafsi3DStage = React.forwardRef<
       const js = `window.nafsiBridge && window.nafsiBridge.playAction(${JSON.stringify(action)}); true;`;
       webViewRef.current?.injectJavaScript(js);
     },
+    setCameraPreset: (preset) => {
+      const js = `window.nafsiBridge && window.nafsiBridge.setCameraPreset(${JSON.stringify(preset)}); true;`;
+      webViewRef.current?.injectJavaScript(js);
+    },
+    setAutoRotate: (enabled) => {
+      const js = `window.nafsiBridge && window.nafsiBridge.setAutoRotate(${enabled ? 'true' : 'false'}); true;`;
+      webViewRef.current?.injectJavaScript(js);
+    },
   }));
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
-      const parsed = JSON.parse(event.nativeEvent.data) as { type?: string };
+      const parsed = JSON.parse(event.nativeEvent.data) as {
+        type?: string;
+        target?: SceneInteractionTarget;
+        whisper?: string;
+      };
       if (parsed.type === 'ENGINE_READY') {
         setEngineReady(true);
       } else if (parsed.type === 'ENGINE_FALLBACK') {
         setFallbackActive(true);
       } else if (parsed.type === 'SCENE_TAP') {
-        onSceneTap();
+        onSceneTap(parsed.target, parsed.whisper);
       }
     } catch {
       // تجاهل آمن
