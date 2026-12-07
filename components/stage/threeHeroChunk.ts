@@ -10,7 +10,7 @@ export const THREE_HERO_CHUNK_JS = `
     var thobeMat = new THREE.MeshStandardMaterial({ map: thobeTex, roughness: 0.78 });
     var bishtMat = new THREE.MeshStandardMaterial({ map: bishtTex, roughness: 0.66 });
     var abayaMat = new THREE.MeshStandardMaterial({ map: abayaTex, roughness: 0.68 });
-    var abayaShaylaMat = new THREE.MeshStandardMaterial({ map: abayaTex, color: 0x162428, roughness: 0.72 });
+    var abayaShaylaMat = new THREE.MeshStandardMaterial({ map: abayaTex, color: 0x24474e, roughness: 0.68 });
     var goldTrimMat = new THREE.MeshStandardMaterial({ map: zariTex, color: 0xe6be63, roughness: 0.28, metalness: 0.76 });
     var skinMat = new THREE.MeshStandardMaterial({ color: 0xcfa786, roughness: 0.62 });
     var ghutraMat = new THREE.MeshStandardMaterial({ map: thobeTex, color: 0xffffff, roughness: 0.68 });
@@ -184,11 +184,11 @@ export const THREE_HERO_CHUNK_JS = `
 
     // محرك التجول الذاتي للشخصية داخل الواحة على راحتها (بدون دوران الكاميرا)
     var roamWaypoints = [
-      { x: 0.0, z: 0.0, mode: 'sit', duration: 6.5 },
-      { x: -1.15, z: 0.65, mode: 'reflect', duration: 4.5 },
-      { x: 1.25, z: -0.55, mode: 'reflect', duration: 4.8 },
-      { x: -1.45, z: -1.05, mode: 'reflect', duration: 4.5 },
-      { x: 0.55, z: 0.85, mode: 'reflect', duration: 4.2 }
+      { x: 0.0, z: 0.0, mode: "sit", duration: 6.5 },
+      { x: -0.55, z: 0.45, mode: "reflect", duration: 4.5 },
+      { x: 0.58, z: -0.35, mode: "reflect", duration: 4.8 },
+      { x: -0.52, z: -0.45, mode: "reflect", duration: 4.5 },
+      { x: 0.42, z: 0.52, mode: "reflect", duration: 4.2 }
     ];
     var ai = {
       wpIndex: 0,
@@ -283,7 +283,7 @@ export const THREE_HERO_CHUNK_JS = `
       if (typeName === 'LanternGlow') { state.lanternPulse = 1.0; return; }
       if (typeName === 'SkyGaze') {
         targetCamPos.set(0.25, 1.85, 5.2); targetLookAt.set(0, 2.25, -3.5); state.camTransitioning = true;
-        setTimeout(function () { targetCamPos.set(0.25, 2.2, 5.4); targetLookAt.set(0, 1.05, 0); state.camTransitioning = true; }, 2200);
+        setTimeout(function () { targetCamPos.set(0.15, 2.35, 6.8); targetLookAt.set(0, 1.05, 0); state.camTransitioning = true; }, 2200);
         return;
       }
       state.actionType = typeName; state.actionTimer = 0; state.actionDuration = typeName === 'Jump' ? 1.25 : 1.5;
@@ -308,8 +308,8 @@ export const THREE_HERO_CHUNK_JS = `
       },
       playAction: function (actionName) { triggerAction(actionName); },
       setCameraPreset: function (preset) {
-        if (preset === 'panorama') { targetCamPos.set(0.45, 2.85, 7.2); targetLookAt.set(-0.25, 1.05, -0.5); }
-        else { targetCamPos.set(0.25, 2.2, 5.4); targetLookAt.set(0, 1.05, 0); }
+        if (preset === 'panorama') { targetCamPos.set(0.25, 2.95, 8.4); targetLookAt.set(-0.25, 1.05, -0.5); }
+        else { targetCamPos.set(0.15, 2.35, 6.8); targetLookAt.set(0, 1.05, 0); }
         state.camTransitioning = true;
       },
       setAutoRotate: function () {},
@@ -389,7 +389,7 @@ export const THREE_HERO_CHUNK_JS = `
               matMesh.visible = ai.phase === 'sit';
             } else {
               var speed = 0.55;
-              heroRoot.position.x += (dx / dist) * speed * dt;
+              heroRoot.position.x = Math.max(-0.62, Math.min(0.62, heroRoot.position.x + (dx / dist) * speed * dt));
               heroRoot.position.z += (dz / dist) * speed * dt;
               var desiredYaw = Math.atan2(dx, dz);
               var diff = Math.atan2(Math.sin(desiredYaw - heroRoot.rotation.y), Math.cos(desiredYaw - heroRoot.rotation.y));

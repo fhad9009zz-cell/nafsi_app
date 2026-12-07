@@ -98,11 +98,11 @@ export function buildNafsiThreeHtml(initial: ThreeScenePropsPayload): string {
     scene.fog = new THREE.FogExp2(0x7ca2b3, 0.019);
 
     var camera = new THREE.PerspectiveCamera(42, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 190);
-    camera.position.set(0.25, 2.2, 5.4);
+    camera.position.set(0.15, 2.35, 6.8);
     var camLookAt = new THREE.Vector3(0, 1.05, 0);
     camera.lookAt(camLookAt);
 
-    var targetCamPos = new THREE.Vector3(0.25, 2.2, 5.4);
+    var targetCamPos = new THREE.Vector3(0.15, 2.35, 6.8);
     var targetLookAt = new THREE.Vector3(0, 1.05, 0);
 
     var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
