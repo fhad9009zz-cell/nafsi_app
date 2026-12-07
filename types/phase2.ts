@@ -1,0 +1,127 @@
+import type { HadithGrade, NafsState } from '@/types/nafsi';
+
+export type CalculationPresetKey =
+  | 'UmmAlQura'
+  | 'MuslimWorldLeague'
+  | 'Egyptian'
+  | 'Dubai'
+  | 'Kuwait'
+  | 'Qatar'
+  | 'Turkey'
+  | 'Singapore';
+
+export interface CityPreset {
+  id: string;
+  nameAr: string;
+  countryAr: string;
+  latitude: number;
+  longitude: number;
+  method: CalculationPresetKey;
+}
+
+export type DayAtmospherePhase =
+  | 'last_third_night'
+  | 'fajr_dawn'
+  | 'morning_duha'
+  | 'midday_asr'
+  | 'maghrib_sunset'
+  | 'night';
+
+export type CharacterPosture = 'standing' | 'walking' | 'sitting' | 'sleeping';
+
+export type PropheticWindowId =
+  | 'last_third'
+  | 'morning_adhkar'
+  | 'duha_prayer'
+  | 'daily_wird'
+  | 'evening_adhkar'
+  | 'kahf_friday'
+  | 'friday_last_hour'
+  | 'sleep_wird';
+
+export interface SmartActionWindow {
+  id: PropheticWindowId;
+  titleAr: string;
+  subtitleAr: string;
+  timeRangeLabel: string;
+  hadithText: string;
+  sourceCitation: string;
+  grade: HadithGrade;
+  disputeNote?: string;
+  accentTone: 'sage' | 'gold' | 'sky' | 'violet';
+}
+
+export interface PropheticSunnahItem {
+  id: string;
+  titleAr: string;
+  shortActionAr: string;
+  authenticText: string;
+  whyEvidenceAr: string;
+  sourceCitation: string;
+  grade: HadithGrade;
+  disputeNote?: string;
+  categoryLabel: string;
+}
+
+export interface PrayerScheduleTimes {
+  fajr: Date;
+  sunrise: Date;
+  dhuhr: Date;
+  asr: Date;
+  maghrib: Date;
+  isha: Date;
+  middleOfNight: Date;
+  lastThirdOfNight: Date;
+}
+
+export interface PropheticDaySnapshot {
+  gregorianDateKey: string;
+  hijriFormattedAr: string;
+  hijriDay: number;
+  hijriMonthIndex: number;
+  hijriYear: number;
+  isFridayWindow: boolean;
+  isFridayLastHour: boolean;
+  isMondayOrThursday: boolean;
+  isWhiteDay: boolean;
+  specialDayBadges: string[];
+  atmospherePhase: DayAtmospherePhase;
+  characterPosture: CharacterPosture;
+  prayerTimes: PrayerScheduleTimes;
+  nextPrayerNameAr: string;
+  nextPrayerTime: Date;
+  nextPrayerCountdownAr: string;
+  activeWindows: SmartActionWindow[];
+}
+
+export interface NafsiStoreState {
+  selectedCityId: string;
+  completedWindowsByDate: Record<string, PropheticWindowId[]>;
+  completedSunanByDate: Record<string, string[]>;
+  shareGoodCount: number;
+  muhasabahCount: number;
+  lastActivityFeedback: string | null;
+  lastActiveDateKey: string;
+  setSelectedCityId: (cityId: string) => void;
+  toggleWindowCompletion: (
+    dateKey: string,
+    windowId: PropheticWindowId,
+    labelAr: string
+  ) => boolean;
+  toggleSunnahCompletion: (
+    dateKey: string,
+    sunnahId: string,
+    titleAr: string
+  ) => boolean;
+  recordShareGood: () => void;
+  recordMuhasabahReset: () => void;
+  clearFeedback: () => void;
+}
+
+export interface NafsStateMeta {
+  state: NafsState;
+  titleAr: string;
+  verseRefAr: string;
+  summaryAr: string;
+  guidanceAr: string;
+}

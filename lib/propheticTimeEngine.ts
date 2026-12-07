@@ -1,0 +1,353 @@
+import {
+  CalculationMethod,
+  Coordinates,
+  Prayer,
+  PrayerTimes,
+  SunnahTimes,
+  type CalculationParameters,
+} from 'adhan';
+import moment from 'moment-hijri';
+import { getCityPresetById } from '@/data/cities';
+import type {
+  CalculationPresetKey,
+  CharacterPosture,
+  DayAtmospherePhase,
+  PropheticDaySnapshot,
+  SmartActionWindow,
+} from '@/types/phase2';
+
+const HIJRI_MONTHS_AR = [
+  'محرم',
+  'صفر',
+  'ربيع الأول',
+  'ربيع الآخر',
+  'جمادى الأولى',
+  'جمادى الآخرة',
+  'رجب',
+  'شعبان',
+  'رمضان',
+  'شوال',
+  'ذو القعدة',
+  'ذو الحجة',
+] as const;
+
+function resolveCalculationParams(
+  key: CalculationPresetKey
+): CalculationParameters {
+  switch (key) {
+    case 'UmmAlQura':
+      return CalculationMethod.UmmAlQura();
+    case 'Egyptian':
+      return CalculationMethod.Egyptian();
+    case 'Dubai':
+      return CalculationMethod.Dubai();
+    case 'Kuwait':
+      return CalculationMethod.Kuwait();
+    case 'Qatar':
+      return CalculationMethod.Qatar();
+    case 'Turkey':
+      return CalculationMethod.Turkey();
+    case 'Singapore':
+      return CalculationMethod.Singapore();
+    default:
+      return CalculationMethod.MuslimWorldLeague();
+  }
+}
+
+export function formatTimeAr(date: Date): string {
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  const isPm = hours >= 12;
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  const minStr = minutes < 10 ? `0${minutes}` : `${minutes}`;
+  return `${hour12}:${minStr} ${isPm ? 'م' : 'ص'}`;
+}
+
+export function formatGregorianDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatCountdownAr(targetMs: number, nowMs: number): string {
+  const diffMin = Math.max(1, Math.round((targetMs - nowMs) / 60_000));
+  const hrs = Math.floor(diffMin / 60);
+  const mins = diffMin % 60;
+  if (hrs > 0 && mins > 0) {
+    return `بعد ${hrs} س و ${mins} د`;
+  }
+  if (hrs > 0) {
+    return `بعد ${hrs} ساعة`;
+  }
+  return `بعد ${mins} دقيقة`;
+}
+
+function getPrayerNameAr(prayer: (typeof Prayer)[keyof typeof Prayer]): string {
+  switch (prayer) {
+    case Prayer.Fajr:
+      return 'الفجر';
+    case Prayer.Sunrise:
+      return 'الشروق';
+    case Prayer.Dhuhr:
+      return 'الظهر';
+    case Prayer.Asr:
+      return 'العصر';
+    case Prayer.Maghrib:
+      return 'المغرب';
+    case Prayer.Isha:
+      return 'العشاء';
+    default:
+      return 'الفجر';
+  }
+}
+
+export function computePropheticDaySnapshot(
+  cityId: string,
+  now: Date = new Date()
+): PropheticDaySnapshot {
+  const city = getCityPresetById(cityId);
+  const coordinates = new Coordinates(city.latitude, city.longitude);
+  const params = resolveCalculationParams(city.method);
+
+  const todayPrayers = new PrayerTimes(coordinates, now, params);
+  const tomorrow = new Date(now.getTime() + 86_400_000);
+  const tomorrowPrayers = new PrayerTimes(coordinates, tomorrow, params);
+  const sunnahTimes = new SunnahTimes(todayPrayers);
+
+  const nowMs = now.getTime();
+  const fajrMs = todayPrayers.fajr.getTime();
+  const sunriseMs = todayPrayers.sunrise.getTime();
+  const dhuhrMs = todayPrayers.dhuhr.getTime();
+  const asrMs = todayPrayers.asr.getTime();
+  const maghribMs = todayPrayers.maghrib.getTime();
+  const ishaMs = todayPrayers.isha.getTime();
+
+  const duhaStartMs = sunriseMs + 15 * 60_000;
+  const duhaEndMs = dhuhrMs - 15 * 60_000;
+
+  // حساب الثلث الأخير الفعلي من الليل الحالي
+  const yesterday = new Date(now.getTime() - 86_400_000);
+  const yesterdayPrayers = new PrayerTimes(coordinates, yesterday, params);
+  const isBeforeFajr = nowMs < fajrMs;
+
+  const nightStartMs = isBeforeFajr
+    ? yesterdayPrayers.maghrib.getTime()
+    : maghribMs;
+  const nightEndMs = isBeforeFajr ? fajrMs : tomorrowPrayers.fajr.getTime();
+  const nightDurationMs = Math.max(1, nightEndMs - nightStartMs);
+  const activeLastThirdStartMs = nightStartMs + (nightDurationMs * 2) / 3;
+  const isInLastThird =
+    nowMs >= activeLastThirdStartMs && nowMs < nightEndMs;
+
+  // التقويم الهجري عبر moment-hijri
+  const hijriMoment = moment(now);
+  const hijriDay = hijriMoment.iDate();
+  const hijriMonthIndex = hijriMoment.iMonth();
+  const hijriYear = hijriMoment.iYear();
+  const hijriMonthName =
+    HIJRI_MONTHS_AR[hijriMonthIndex] ?? HIJRI_MONTHS_AR[0];
+  const hijriFormattedAr = `${hijriDay} ${hijriMonthName} ${hijriYear} هـ`;
+
+  // الأيام الفاضلة
+  const weekday = now.getDay(); // 0=Sunday ... 4=Thursday, 5=Friday
+  const isFridayWindow =
+    (weekday === 4 && nowMs >= maghribMs) ||
+    (weekday === 5 && nowMs < maghribMs);
+  const isFridayLastHour =
+    weekday === 5 && nowMs >= asrMs && nowMs < maghribMs;
+  const isMondayOrThursday = weekday === 1 || weekday === 4;
+  const isWhiteDay = hijriDay === 13 || hijriDay === 14 || hijriDay === 15;
+
+  const specialDayBadges: string[] = [];
+  if (isFridayWindow) specialDayBadges.push('ليلة ويوم الجمعة');
+  if (isFridayLastHour) specialDayBadges.push('ساعة الإجابة');
+  if (isMondayOrThursday) {
+    specialDayBadges.push(weekday === 1 ? 'الإثنين (سنة الصيام)' : 'الخميس (تُعرض الأعمال)');
+  }
+  if (isWhiteDay) specialDayBadges.push('الأيام البيض');
+
+  // تحديد حالة السماء ووضعية الشخصية البشرية الخالية من الملامح
+  let atmospherePhase: DayAtmospherePhase = 'night';
+  let characterPosture: CharacterPosture = 'sitting';
+
+  if (isInLastThird) {
+    atmospherePhase = 'last_third_night';
+    characterPosture = 'standing';
+  } else if (nowMs >= fajrMs && nowMs < sunriseMs + 20 * 60_000) {
+    atmospherePhase = 'fajr_dawn';
+    characterPosture = 'sitting';
+  } else if (nowMs >= sunriseMs + 20 * 60_000 && nowMs < dhuhrMs) {
+    atmospherePhase = 'morning_duha';
+    characterPosture = nowMs >= duhaStartMs && nowMs <= duhaEndMs ? 'standing' : 'walking';
+  } else if (nowMs >= dhuhrMs && nowMs < maghribMs - 20 * 60_000) {
+    atmospherePhase = 'midday_asr';
+    characterPosture = nowMs >= asrMs ? 'sitting' : 'walking';
+  } else if (nowMs >= maghribMs - 20 * 60_000 && nowMs < ishaMs) {
+    atmospherePhase = 'maghrib_sunset';
+    characterPosture = 'sitting';
+  } else {
+    atmospherePhase = 'night';
+    characterPosture = 'sleeping';
+  }
+
+  // الصلاة القادمة بدقة
+  const nextPrayerEnum = todayPrayers.nextPrayer(now);
+  let nextPrayerTime = todayPrayers.timeForPrayer(nextPrayerEnum);
+  let nextPrayerNameAr = getPrayerNameAr(nextPrayerEnum);
+
+  if (!nextPrayerTime || nextPrayerEnum === Prayer.None) {
+    nextPrayerTime = tomorrowPrayers.fajr;
+    nextPrayerNameAr = 'الفجر';
+  }
+
+  const nextPrayerCountdownAr = formatCountdownAr(
+    nextPrayerTime.getTime(),
+    nowMs
+  );
+
+  // الأزرار الذكية التي تظهر فقط في وقتها الشرعي الفعلي
+  const activeWindows: SmartActionWindow[] = [];
+
+  if (isInLastThird) {
+    activeWindows.push({
+      id: 'last_third',
+      titleAr: 'الثلث الأخير من الليل: قيام ومناجاة',
+      subtitleAr: 'ساعة نزول إلهي وإجابة للدعاء واستغفار بالأسحار',
+      timeRangeLabel: `${formatTimeAr(new Date(activeLastThirdStartMs))} - ${formatTimeAr(new Date(nightEndMs))}`,
+      hadithText:
+        '«ينزل ربنا تبارك وتعالى كل ليلة إلى السماء الدنيا حين يبقى ثلث الليل الآخر يقول: من يدعوني فأستجيب له؟ من يسألني فأعطيه؟ من يستغفرني فأغفر له؟»',
+      sourceCitation: 'صحيح البخاري (1145) وصحيح مسلم (758)',
+      grade: 'sahih',
+      accentTone: 'violet',
+    });
+  }
+
+  if (nowMs >= fajrMs && nowMs < dhuhrMs) {
+    activeWindows.push({
+      id: 'morning_adhkar',
+      titleAr: 'أذكار الصباح والتحصين النبوي',
+      subtitleAr: 'سيد الاستغفار، المعوذات، وآية الكرسي لحفظ يومك',
+      timeRangeLabel: 'من الفجر حتى قبيل الزوال',
+      hadithText:
+        '«من قالها من النهار موقناً بها فمات من يومه قبل أن يمسي فهو من أهل الجنة» (سيد الاستغفار).',
+      sourceCitation: 'صحيح البخاري (6306)',
+      grade: 'sahih',
+      accentTone: 'sage',
+    });
+  }
+
+  if (nowMs >= duhaStartMs && nowMs <= duhaEndMs) {
+    activeWindows.push({
+      id: 'duha_prayer',
+      titleAr: 'صلاة الضحى (صلاة الأوابين)',
+      subtitleAr: 'ركعتان تؤديان شكر 360 مفصلاً في جسدك الآن',
+      timeRangeLabel: `${formatTimeAr(new Date(duhaStartMs))} - ${formatTimeAr(new Date(duhaEndMs))}`,
+      hadithText:
+        '«يصبح على كل سُلامى من أحدكم صدقة... ويجزئ من ذلك ركعتان يركعهما من الضحى».',
+      sourceCitation: 'صحيح مسلم (720)',
+      grade: 'sahih',
+      accentTone: 'gold',
+    });
+  }
+
+  if (isFridayLastHour) {
+    activeWindows.push({
+      id: 'friday_last_hour',
+      titleAr: 'ساعة الإجابة آخر يوم الجمعة',
+      subtitleAr: 'تحرَّ الدعاء بيقين وحضور قلب قبل غروب الشمس',
+      timeRangeLabel: `${formatTimeAr(todayPrayers.asr)} - ${formatTimeAr(todayPrayers.maghrib)}`,
+      hadithText:
+        '«إن في الجمعة لساعةً لا يوافقها عبد مسلم وهو قائم يصلي يسأل الله شيئاً إلا أعطاه إياه».',
+      sourceCitation: 'صحيح البخاري (935) وصحيح مسلم (852)',
+      grade: 'sahih',
+      accentTone: 'gold',
+    });
+  }
+
+  if (isFridayWindow) {
+    activeWindows.push({
+      id: 'kahf_friday',
+      titleAr: 'نور جمعتك: سورة الكهف والصلاة على النبي ﷺ',
+      subtitleAr: 'قراءة سورة الكهف والإكثار من الصلاة الإبراهيمية',
+      timeRangeLabel: 'ليلة الجمعة ويومها إلى المغرب',
+      hadithText:
+        '«من قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين».',
+      sourceCitation: 'رواه النسائي والبيهقي والحاكم وصححه وحسنه ابن حجر',
+      grade: 'hasan_disputed',
+      disputeNote:
+        'صححه الحاكم والألباني وحسّنه ابن حجر، وأشار بعض المحققين إلى ترجيح وقفه على أبي سعيد الخدري رضي الله عنه ومثله لا يُقال بالرأي.',
+      accentTone: 'gold',
+    });
+  }
+
+  if (nowMs >= asrMs && nowMs < ishaMs + 90 * 60_000) {
+    activeWindows.push({
+      id: 'evening_adhkar',
+      titleAr: 'أذكار المساء والسكينة',
+      subtitleAr: 'حصّن مساءك بالثابت الصحيح وباسم الله الذي لا يضر',
+      timeRangeLabel: 'من بعد العصر حتى العشاء',
+      hadithText:
+        '«من قال: بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم ثلاث مرات لم يضره شيء».',
+      sourceCitation: 'أبو داود والترمذي وصححه ابن باز والألباني',
+      grade: 'sahih',
+      accentTone: 'sky',
+    });
+  }
+
+  if (nowMs >= ishaMs || nowMs < fajrMs) {
+    activeWindows.push({
+      id: 'sleep_wird',
+      titleAr: 'ورد النوم: سورة الملك وآخر البقرة',
+      subtitleAr: 'نفض الفراش 3 مرات، الكفين بالمعوذات، والاضطجاع على اليمين',
+      timeRangeLabel: 'قبل النوم ليلاً',
+      hadithText:
+        '«إن سورةً من القرآن ثلاثون آية شفعت لرجل حتى غُفر له وهي: تبارك الذي بيده الملك» + «من قرأ بالآيتين من آخر سورة البقرة في ليلة كفتاه».',
+      sourceCitation: 'الترمذي (2891 - حسن/صحيح) ومتفق عليه لآخر البقرة',
+      grade: 'sahih',
+      accentTone: 'violet',
+    });
+  }
+
+  // الورد القرآني اليومي متاح طوال اليوم إذا لم يُسجّل بعد
+  activeWindows.push({
+    id: 'daily_wird',
+    titleAr: 'افتح وردك اليومي من القرآن الكريم',
+    subtitleAr: 'قراءة بتدبر وخشوع لتزهر أرض قلبك بالنور',
+    timeRangeLabel: 'ورد اليوم والليلة',
+    hadithText:
+      '«اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعاً لأصحابه».',
+    sourceCitation: 'صحيح مسلم (804)',
+    grade: 'sahih',
+    accentTone: 'sage',
+  });
+
+  return {
+    gregorianDateKey: formatGregorianDateKey(now),
+    hijriFormattedAr,
+    hijriDay,
+    hijriMonthIndex,
+    hijriYear,
+    isFridayWindow,
+    isFridayLastHour,
+    isMondayOrThursday,
+    isWhiteDay,
+    specialDayBadges,
+    atmospherePhase,
+    characterPosture,
+    prayerTimes: {
+      fajr: todayPrayers.fajr,
+      sunrise: todayPrayers.sunrise,
+      dhuhr: todayPrayers.dhuhr,
+      asr: todayPrayers.asr,
+      maghrib: todayPrayers.maghrib,
+      isha: todayPrayers.isha,
+      middleOfNight: sunnahTimes.middleOfTheNight,
+      lastThirdOfNight: sunnahTimes.lastThirdOfTheNight,
+    },
+    nextPrayerNameAr,
+    nextPrayerTime,
+    nextPrayerCountdownAr,
+    activeWindows,
+  };
+}

@@ -1,0 +1,130 @@
+import type { CityPreset } from '@/types/phase2';
+
+export const OFFLINE_CITIES: readonly CityPreset[] = [
+  {
+    id: 'makkah',
+    nameAr: 'مكة المكرمة',
+    countryAr: 'السعودية',
+    latitude: 21.4225,
+    longitude: 39.8262,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'madinah',
+    nameAr: 'المدينة المنورة',
+    countryAr: 'السعودية',
+    latitude: 24.4672,
+    longitude: 39.6111,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'riyadh',
+    nameAr: 'الرياض',
+    countryAr: 'السعودية',
+    latitude: 24.7136,
+    longitude: 46.6753,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'jeddah',
+    nameAr: 'جدة',
+    countryAr: 'السعودية',
+    latitude: 21.4858,
+    longitude: 39.1925,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'dammam',
+    nameAr: 'الدمام',
+    countryAr: 'السعودية',
+    latitude: 26.4207,
+    longitude: 50.0888,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'cairo',
+    nameAr: 'القاهرة',
+    countryAr: 'مصر',
+    latitude: 30.0444,
+    longitude: 31.2357,
+    method: 'Egyptian',
+  },
+  {
+    id: 'dubai',
+    nameAr: 'دبي',
+    countryAr: 'الإمارات',
+    latitude: 25.2048,
+    longitude: 55.2708,
+    method: 'Dubai',
+  },
+  {
+    id: 'amman',
+    nameAr: 'عمّان',
+    countryAr: 'الأردن',
+    latitude: 31.9539,
+    longitude: 35.9106,
+    method: 'MuslimWorldLeague',
+  },
+  {
+    id: 'kuwait',
+    nameAr: 'الكويت',
+    countryAr: 'الكويت',
+    latitude: 29.3759,
+    longitude: 47.9774,
+    method: 'Kuwait',
+  },
+  {
+    id: 'doha',
+    nameAr: 'الدوحة',
+    countryAr: 'قطر',
+    latitude: 25.2854,
+    longitude: 51.531,
+    method: 'Qatar',
+  },
+  {
+    id: 'manama',
+    nameAr: 'المنامة',
+    countryAr: 'البحرين',
+    latitude: 26.2285,
+    longitude: 50.586,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'muscat',
+    nameAr: 'مسقط',
+    countryAr: 'عُمان',
+    latitude: 23.588,
+    longitude: 58.3829,
+    method: 'UmmAlQura',
+  },
+  {
+    id: 'istanbul',
+    nameAr: 'إسطنبول',
+    countryAr: 'تركيا',
+    latitude: 41.0082,
+    longitude: 28.9784,
+    method: 'Turkey',
+  },
+  {
+    id: 'kuala_lumpur',
+    nameAr: 'كوالالمبور',
+    countryAr: 'ماليزيا',
+    latitude: 3.139,
+    longitude: 101.6869,
+    method: 'Singapore',
+  },
+  {
+    id: 'london',
+    nameAr: 'لندن',
+    countryAr: 'بريطانيا',
+    latitude: 51.5072,
+    longitude: -0.1276,
+    method: 'MuslimWorldLeague',
+  },
+] as const;
+
+export function getCityPresetById(cityId: string): CityPreset {
+  return (
+    OFFLINE_CITIES.find((city) => city.id === cityId) ?? OFFLINE_CITIES[0]
+  );
+}
