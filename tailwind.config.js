@@ -1,24 +1,23 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  darkMode: 'class',
   content: [
     './app/**/*.{js,jsx,ts,tsx}',
-    './src/**/*.{js,jsx,ts,tsx}',
+    './components/**/*.{js,jsx,ts,tsx}',
   ],
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
       colors: {
-        nafsi: {
-          bg: '#050914',
-          surface: '#0B1325',
-          card: '#111C35',
-          border: '#1E2D4F',
-          gold: '#F5C451',
-          sky: '#38BDF8',
-          emerald: '#34D399',
-          violet: '#A78BFA',
-        },
+        ivory: '#FBF8F1',
+        ink: '#1C242B',
+        sage: '#5E8C72',
+        emeraldSoft: '#6EA888',
+        sand: '#B8924A',
+        coralSoft: '#C26D5B',
+        skyCalm: '#4E8098',
+        violetNight: '#7E6B9E',
+        nightBg: '#0B0F14',
+        nightCard: '#14171A',
       },
     },
   },

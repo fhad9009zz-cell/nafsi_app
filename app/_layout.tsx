@@ -1,109 +1,123 @@
 import '../global.css';
-import React, { useEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, I18nManager, Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { configureRTL } from '../src/utils/rtl';
-import { ThemeProvider, useTheme } from '../src/theme';
-import { NavigationProvider } from '../src/navigation/NavigationContext';
-import { bindQueryAppState, queryClient } from '../src/lib/queryClient';
-import { bindSupabaseAppStateRefresh } from '../src/lib/supabase';
-import { initLocalDatabase } from '../src/db/localDb';
-import { useAppStore } from '../src/store/useAppStore';
-import { useAuthStore } from '../src/store/useAuthStore';
-import { registerAdhanNotificationListeners } from '../src/services/adhanNotificationService';
+import { BannedGate } from '@/components/BannedGate';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
+import { useNafsiTheme } from '@/constants/theme';
+import { completeOAuthCallbackUrl } from '@/lib/auth';
+import { useAuthStore } from '@/store/useAuthStore';
+import { usePresenceStore } from '@/store/usePresenceStore';
 
-function RootGuardNavigator(): React.JSX.Element {
-  const { colors, isDark } = useTheme();
+if (Platform.OS !== 'web' && !I18nManager.isRTL) {
+  I18nManager.allowRTL(true);
+  I18nManager.forceRTL(true);
+}
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 60_000,
+    },
+  },
+});
+
+function RootNavigatorShell() {
+  const theme = useNafsiTheme();
+  const router = useRouter();
   const isInitialized = useAuthStore((s) => s.isInitialized);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const isGuest = useAuthStore((s) => s.isGuest);
-  const isBanned = useAuthStore((s) => s.isBanned);
+  const banInfo = useAuthStore((s) => s.banInfo);
+  const initializeAuth = useAuthStore((s) => s.initializeAuth);
+  const refreshSecurityStatus = useAuthStore((s) => s.refreshSecurityStatus);
+  const initializePresenceLifecycle = usePresenceStore(
+    (s) => s.initializePresenceLifecycle
+  );
+
+  useEffect(() => {
+    const unsubscribeAuth = initializeAuth();
+    const unsubscribePresence = initializePresenceLifecycle();
+
+    const handleDeepLink = (url: string | null) => {
+      if (!url) return;
+      if (url.includes(GOOGLE_OAUTH_CONFIG.callbackPath)) {
+        void (async () => {
+          const result = await completeOAuthCallbackUrl(url);
+          if (!result.error) {
+            await refreshSecurityStatus();
+            router.replace('/');
+          }
+        })();
+      }
+    };
+
+    void Linking.getInitialURL().then(handleDeepLink);
+    const linkSub = Linking.addEventListener('url', (event) => {
+      handleDeepLink(event.url);
+    });
+
+    return () => {
+      unsubscribeAuth();
+      unsubscribePresence();
+      linkSub.remove();
+    };
+  }, [
+    initializeAuth,
+    initializePresenceLifecycle,
+    refreshSecurityStatus,
+    router,
+  ]);
 
   if (!isInitialized) {
     return (
       <View
-        style={{
-          flex: 1,
-          justifyContent: 'center',
-          alignItems: 'center',
-          backgroundColor: colors.background,
-          padding: 24,
-        }}
+        style={{ backgroundColor: theme.background }}
+        className="flex-1 items-center justify-center px-6"
       >
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={theme.sage} />
         <Text
-          style={{
-            marginTop: 14,
-            color: colors.textSecondary,
-            fontSize: 14,
-            fontWeight: '600',
-          }}
+          style={{ color: theme.textSecondary }}
+          className="mt-4 text-sm font-medium"
         >
-          جارٍ تهيئة تطبيق نفسي بأمان...
+          جارٍ تهيئة «نفسي» بأمان...
         </Text>
       </View>
     );
   }
 
-  const canEnterApp = (isAuthenticated || isGuest) && !isBanned;
+  if (banInfo.isBanned) {
+    return <BannedGate />;
+  }
 
   return (
-    <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={canEnterApp} redirectTo="/login">
-          <Stack.Screen name="(tabs)" />
-        </Stack.Protected>
-        <Stack.Protected guard={!canEnterApp} redirectTo="/">
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-        <Stack.Screen name="+not-found" />
-      </Stack>
-    </>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="auth"
+        options={{ presentation: 'modal', headerShown: false }}
+      />
+      <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
+    </Stack>
   );
 }
 
-export default function RootLayout(): React.JSX.Element {
-  useEffect(() => {
-    try {
-      configureRTL();
-    } catch {
-      // استمرار آمن
-    }
-
-    let cleanupAuth: (() => void) | undefined;
-    const stopQuery = bindQueryAppState();
-    const stopSupabase = bindSupabaseAppStateRefresh();
-    const stopAdhanListeners = registerAdhanNotificationListeners();
-
-    void (async () => {
-      await initLocalDatabase();
-      await useAppStore.getState().hydrateFromDb();
-      cleanupAuth = await useAuthStore.getState().initializeAuth();
-    })();
-
-    return () => {
-      stopQuery();
-      stopSupabase();
-      stopAdhanListeners();
-      cleanupAuth?.();
-    };
-  }, []);
+export default function RootLayout() {
+  const theme = useNafsiTheme();
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <NavigationProvider>
-              <RootGuardNavigator />
-            </NavigationProvider>
-          </ThemeProvider>
+          <ErrorBoundary>
+            <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+            <RootNavigatorShell />
+          </ErrorBoundary>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

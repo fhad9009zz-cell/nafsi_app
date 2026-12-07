@@ -1,42 +1,26 @@
-import React from 'react';
-import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
+import { Compass, Headphones, Sparkles, User, Users } from 'lucide-react-native';
+import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  Compass,
-  Headphones,
-  Sparkles,
-  Trophy,
-  User,
-} from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
-import { playNafsiInteraction } from '../../src/services/soundEngine';
+import { useNafsiTheme } from '@/constants/theme';
 
-export default function TabsLayout(): React.JSX.Element {
-  const { colors, isDark } = useTheme();
+export default function TabsLayout() {
+  const theme = useNafsiTheme();
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(8, insets.bottom);
 
   return (
     <Tabs
-      screenListeners={{
-        tabPress: () => {
-          void playNafsiInteraction('navigate');
-        },
-      }}
       screenOptions={{
         headerShown: false,
-        tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: isDark ? colors.primary : '#0EA5E9',
-        tabBarInactiveTintColor: isDark ? colors.textMuted : '#94A3B8',
+        tabBarActiveTintColor: theme.tabActive,
+        tabBarInactiveTintColor: theme.tabInactive,
         tabBarStyle: {
-          backgroundColor: isDark ? colors.surface : '#FFFFFF',
-          borderTopColor: isDark ? colors.border : '#EEF2F7',
+          backgroundColor: theme.tabBarBg,
+          borderTopColor: theme.tabBarBorder,
           borderTopWidth: 1,
-          height: 60 + bottomPad,
-          paddingTop: 6,
-          paddingBottom: bottomPad,
-          elevation: Platform.OS === 'android' ? 10 : 0,
+          height: 62 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingTop: 8,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -48,35 +32,41 @@ export default function TabsLayout(): React.JSX.Element {
         name="index"
         options={{
           title: 'نفسي',
-          tabBarIcon: ({ color, size }) => <Sparkles size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Sparkles color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
         name="explore"
         options={{
           title: 'الاكتشاف',
-          tabBarIcon: ({ color, size }) => <Compass size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Compass color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
-        name="majlis"
+        name="majalis"
         options={{
           title: 'المجالس',
-          tabBarIcon: ({ color, size }) => <Trophy size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
         }}
       />
       <Tabs.Screen
         name="support"
         options={{
           title: 'الدعم',
-          tabBarIcon: ({ color, size }) => <Headphones size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Headphones color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'أنا',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
         }}
       />
     </Tabs>
