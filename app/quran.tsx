@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowRight,
@@ -15,8 +16,14 @@ import {
   Plus,
   Sun,
 } from 'lucide-react-native';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QuranNavigatorModal } from '@/components/quran/QuranNavigatorModal';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
@@ -93,6 +100,41 @@ export default function QuranMushafScreen() {
   >('surahs');
   const [immersiveHidden, setImmersiveHidden] = useState(false);
   const [showColorNoticeBanner, setShowColorNoticeBanner] = useState(false);
+
+  const slideOffsetX = useSharedValue(0);
+
+  const flipPageSmoothly = useCallback((nextPage: number) => {
+    const clamped = Math.max(1, Math.min(604, nextPage));
+    if (clamped === currentPage) return;
+    if (Platform.OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+    setCurrentPage(clamped);
+  }, [currentPage]);
+
+  const swipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-26, 26])
+        .failOffsetY([-18, 18])
+        .runOnJS(true)
+        .onUpdate((e) => {
+          slideOffsetX.value = Math.max(-64, Math.min(64, e.translationX * 0.35));
+        })
+        .onEnd((e) => {
+          slideOffsetX.value = withTiming(0, { duration: 150 });
+          if (e.translationX > 48 || e.velocityX > 480) {
+            flipPageSmoothly(currentPage + 1);
+          } else if (e.translationX < -48 || e.velocityX < -480) {
+            flipPageSmoothly(currentPage - 1);
+          }
+        }),
+    [currentPage, flipPageSmoothly, slideOffsetX]
+  );
+
+  const pageSlideStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: slideOffsetX.value }],
+  }));
 
   useEffect(() => {
     setCurrentPage(initialTargetPage);
@@ -183,7 +225,6 @@ export default function QuranMushafScreen() {
       style={{ flex: 1, backgroundColor: paperBg }}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      {/* الشريط العلوي (يختفي في وضع الخشوع الكامل) */}
       {!immersiveHidden ? (
         <View
           style={{ borderBottomColor: borderCol, backgroundColor: paperBg }}
@@ -235,10 +276,7 @@ export default function QuranMushafScreen() {
           >
             <List size={15} color={accentSage} />
             <View className="items-end">
-              <Text
-                style={{ color: inkColor }}
-                className="text-xs font-bold"
-              >
+              <Text style={{ color: inkColor }} className="text-xs font-bold">
                 {headerSurah.name}
               </Text>
               <Text style={{ color: mutedInk }} className="text-[10px]">
@@ -260,7 +298,6 @@ export default function QuranMushafScreen() {
         </Pressable>
       )}
 
-      {/* تنبيه شرعي عند تفعيل التدبر اللوني لأول مرة */}
       {showColorNoticeBanner ? (
         <Pressable
           onPress={() => setShowColorNoticeBanner(false)}
@@ -281,174 +318,208 @@ export default function QuranMushafScreen() {
         </Pressable>
       ) : null}
 
-      {/* مساحة القراءة الكاملة */}
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={{
-          paddingHorizontal: 18,
-          paddingTop: 14,
-          paddingBottom: 28,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {sections.map((section) => {
-          const sMeta = getSurahMeta(section.surah);
-          const startsHere = section.ayahs[0]?.ayah === 1;
+      {/* مساحة القراءة المزخرفة مع دعم تقليب الصفحات بالسحب الأفقي بالإصبع */}
+      <GestureDetector gesture={swipeGesture}>
+        <Animated.View style={[{ flex: 1 }, pageSlideStyle]}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={{
+              paddingHorizontal: 14,
+              paddingTop: 12,
+              paddingBottom: 24,
+            }}
+            showsVerticalScrollIndicator={false}
+          >
+            <View
+              style={{
+                borderColor: accentGold,
+                backgroundColor: isNight ? '#171B20' : '#FCF9F3',
+              }}
+              className="rounded-3xl border px-4 py-5"
+            >
+              {sections.map((section) => {
+                const sMeta = getSurahMeta(section.surah);
+                const startsHere = section.ayahs[0]?.ayah === 1;
+                const isFatihah = section.surah === 1;
+                const fatihahBismillah = isFatihah ? section.ayahs[0] : null;
+                const displayAyahs = isFatihah
+                  ? section.ayahs.slice(1)
+                  : section.ayahs;
 
-          return (
-            <View key={`sec-${section.surah}`} className="mb-5">
-              {/* ترويسة السورة وبسملة الفاتحة/السور */}
-              {startsHere ? (
-                <View className="mb-4 items-center">
-                  <View
-                    style={{
-                      backgroundColor: paperSurface,
-                      borderColor: accentGold,
-                    }}
-                    className="w-full rounded-2xl border py-2.5 px-4 items-center mb-3"
-                  >
-                    <Text
-                      style={{
-                        color: inkColor,
-                        fontFamily: 'UthmanicHafs',
-                        fontSize: 22,
-                      }}
-                    >
-                      {sMeta.name}
-                    </Text>
-                    <Text
-                      style={{ color: mutedInk }}
-                      className="text-[10px] mt-0.5"
-                    >
-                      {sMeta.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} •{' '}
-                      {sMeta.ayahCount} آية
-                    </Text>
-                  </View>
-
-                  {section.surah !== 1 && section.surah !== 9 ? (
-                    <Text
-                      style={{
-                        color: accentGold,
-                        fontFamily: 'UthmanicHafs',
-                        fontSize: Math.min(28, fontSize + 2),
-                        lineHeight: 44,
-                      }}
-                      className="text-center"
-                    >
-                      بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {/* وضع صفحة المصحف القياسي أو وضع البطاقات التدبرية */}
-              {viewMode === 'mushaf_page' ? (
-                <Text
-                  style={{
-                    color: inkColor,
-                    fontFamily: 'UthmanicHafs',
-                    fontSize,
-                    lineHeight: Math.round(fontSize * 1.88),
-                    writingDirection: 'rtl',
-                    textAlign: 'justify',
-                  }}
-                >
-                  {section.ayahs.map((ayah) => {
-                    const isSelected =
-                      selectedAyah?.surah === ayah.surah &&
-                      selectedAyah?.ayah === ayah.ayah;
-                    const toneMeta = contemplativeColoringEnabled
-                      ? getToneVisualMeta(ayah.tone, isNight)
-                      : null;
-
-                    return (
-                      <Text
-                        key={`${ayah.surah}:${ayah.ayah}`}
-                        onPress={() => setSelectedAyah(ayah)}
-                        style={{
-                          backgroundColor: isSelected
-                            ? 'rgba(184, 146, 74, 0.22)'
-                            : undefined,
-                        }}
-                      >
-                        {ayah.uthmaniText}{' '}
-                        <Text
+                return (
+                  <View key={`sec-${section.surah}`} className="mb-5">
+                    {startsHere ? (
+                      <View className="mb-4 items-center">
+                        <View
                           style={{
-                            color: toneMeta ? toneMeta.color : accentGold,
-                            fontSize: Math.max(16, fontSize - 4),
+                            backgroundColor: paperSurface,
+                            borderColor: accentGold,
                           }}
+                          className="w-full rounded-2xl border py-3 px-4 items-center mb-3"
                         >
-                          ﴿{ayah.ayah}﴾{' '}
-                        </Text>
-                      </Text>
-                    );
-                  })}
-                </Text>
-              ) : (
-                <View className="gap-3">
-                  {section.ayahs.map((ayah) => {
-                    const isSelected =
-                      selectedAyah?.surah === ayah.surah &&
-                      selectedAyah?.ayah === ayah.ayah;
-                    const toneMeta = contemplativeColoringEnabled
-                      ? getToneVisualMeta(ayah.tone, isNight)
-                      : null;
-
-                    return (
-                      <Pressable
-                        key={`${ayah.surah}:${ayah.ayah}`}
-                        onPress={() => setSelectedAyah(ayah)}
-                        style={{
-                          backgroundColor: isSelected
-                            ? paperSurface
-                            : 'transparent',
-                          borderColor: borderCol,
-                          borderRightColor: toneMeta
-                            ? toneMeta.color
-                            : borderCol,
-                          borderRightWidth: toneMeta ? 4 : 1,
-                        }}
-                        className="rounded-2xl border p-3.5"
-                      >
-                        <Text
-                          style={{
-                            color: inkColor,
-                            fontFamily: 'UthmanicHafs',
-                            fontSize,
-                            lineHeight: Math.round(fontSize * 1.85),
-                            writingDirection: 'rtl',
-                          }}
-                          className="text-right"
-                        >
-                          {ayah.uthmaniText}{' '}
-                          <Text style={{ color: accentGold }}>
-                            ﴿{ayah.ayah}﴾
+                          <Text
+                            style={{
+                              color: inkColor,
+                              fontFamily: 'UthmanicHafs',
+                              fontSize: 22,
+                            }}
+                          >
+                            {sMeta.name}
                           </Text>
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
+                          <Text
+                            style={{ color: mutedInk }}
+                            className="text-[10px] mt-0.5"
+                          >
+                            {sMeta.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} •{' '}
+                            {sMeta.ayahCount} آية
+                          </Text>
+
+                          {/* بسملة الفاتحة فوق في المنصة كآيتها الأولى ثم الآيات 2..7 تحتها */}
+                          {isFatihah && fatihahBismillah ? (
+                            <Pressable
+                              onPress={() => setSelectedAyah(fatihahBismillah)}
+                              className="mt-2 pt-2 border-t border-sand/30 w-full items-center"
+                            >
+                              <Text
+                                style={{
+                                  color: accentGold,
+                                  fontFamily: 'UthmanicHafs',
+                                  fontSize: Math.min(28, fontSize + 2),
+                                  lineHeight: 44,
+                                }}
+                                className="text-center"
+                              >
+                                {fatihahBismillah.uthmaniText} ﴿1﴾
+                              </Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+
+                        {!isFatihah && section.surah !== 9 ? (
+                          <Text
+                            style={{
+                              color: accentGold,
+                              fontFamily: 'UthmanicHafs',
+                              fontSize: Math.min(28, fontSize + 2),
+                              lineHeight: 44,
+                            }}
+                            className="text-center"
+                          >
+                            بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    {viewMode === 'mushaf_page' ? (
+                      <Text
+                        style={{
+                          color: inkColor,
+                          fontFamily: 'UthmanicHafs',
+                          fontSize,
+                          lineHeight: Math.round(fontSize * 1.9),
+                          writingDirection: 'rtl',
+                          textAlign: isFatihah ? 'center' : 'justify',
+                        }}
+                      >
+                        {displayAyahs.map((ayah) => {
+                          const isSelected =
+                            selectedAyah?.surah === ayah.surah &&
+                            selectedAyah?.ayah === ayah.ayah;
+                          const toneMeta = contemplativeColoringEnabled
+                            ? getToneVisualMeta(ayah.tone, isNight)
+                            : null;
+
+                          return (
+                            <Text
+                              key={`${ayah.surah}:${ayah.ayah}`}
+                              onPress={() => setSelectedAyah(ayah)}
+                              style={{
+                                backgroundColor: isSelected
+                                  ? 'rgba(184, 146, 74, 0.22)'
+                                  : undefined,
+                              }}
+                            >
+                              {ayah.uthmaniText}{' '}
+                              <Text
+                                style={{
+                                  color: toneMeta ? toneMeta.color : accentGold,
+                                  fontSize: Math.max(16, fontSize - 4),
+                                }}
+                              >
+                                ﴿{ayah.ayah}﴾{' '}
+                              </Text>
+                            </Text>
+                          );
+                        })}
+                      </Text>
+                    ) : (
+                      <View className="gap-3">
+                        {displayAyahs.map((ayah) => {
+                          const isSelected =
+                            selectedAyah?.surah === ayah.surah &&
+                            selectedAyah?.ayah === ayah.ayah;
+                          const toneMeta = contemplativeColoringEnabled
+                            ? getToneVisualMeta(ayah.tone, isNight)
+                            : null;
+
+                          return (
+                            <Pressable
+                              key={`${ayah.surah}:${ayah.ayah}`}
+                              onPress={() => setSelectedAyah(ayah)}
+                              style={{
+                                backgroundColor: isSelected
+                                  ? paperSurface
+                                  : 'transparent',
+                                borderColor: borderCol,
+                                borderRightColor: toneMeta
+                                  ? toneMeta.color
+                                  : borderCol,
+                                borderRightWidth: toneMeta ? 4 : 1,
+                              }}
+                              className="rounded-2xl border p-3.5"
+                            >
+                              <Text
+                                style={{
+                                  color: inkColor,
+                                  fontFamily: 'UthmanicHafs',
+                                  fontSize,
+                                  lineHeight: Math.round(fontSize * 1.85),
+                                  writingDirection: 'rtl',
+                                }}
+                                className="text-right"
+                              >
+                                {ayah.uthmaniText}{' '}
+                                <Text style={{ color: accentGold }}>
+                                  ﴿{ayah.ayah}﴾
+                                </Text>
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+
+              <Text
+                style={{ color: mutedInk }}
+                className="text-center text-[11px] font-semibold mt-2"
+              >
+                اسحب إصبعك يميناً أو يساراً لقلب الصفحة • اضغط على أي آية
+                للتفسير
+              </Text>
             </View>
-          );
-        })}
+          </ScrollView>
+        </Animated.View>
+      </GestureDetector>
 
-        <Text
-          style={{ color: mutedInk }}
-          className="text-center text-xs font-semibold mt-2"
-        >
-          اضغط على أي آية لقراءة التفسير الميسر وعلامات الوقف فوراً
-        </Text>
-      </ScrollView>
-
-      {/* الشريط السفلي للتحكم بالقراءة والتنقل بين الصفحات الـ 604 */}
       {!immersiveHidden ? (
         <View
           style={{ borderTopColor: borderCol, backgroundColor: paperBg }}
           className="border-t px-3 py-2.5 gap-2"
         >
-          {/* صف الأدوات: حجم الخط + ليلي/نهاري + تلوين تدبري + وضع العرض + علامات الوقف */}
           <View className="flex-row items-center justify-between gap-1.5">
             <View className="flex-row items-center gap-1">
               <Pressable
@@ -540,10 +611,9 @@ export default function QuranMushafScreen() {
             </View>
           </View>
 
-          {/* صف تقليب الصفحات (RTL: اليمين للصفحة السابقة، اليسار للصفحة التالية) + توثيق الورد */}
           <View className="flex-row items-center justify-between gap-2">
             <Pressable
-              onPress={() => setCurrentPage((p) => Math.min(604, p + 1))}
+              onPress={() => flipPageSmoothly(currentPage + 1)}
               disabled={currentPage >= 604}
               style={{ backgroundColor: paperSurface }}
               className="flex-row items-center gap-1 rounded-xl px-3.5 py-2"
@@ -576,7 +646,7 @@ export default function QuranMushafScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              onPress={() => flipPageSmoothly(currentPage - 1)}
               disabled={currentPage <= 1}
               style={{ backgroundColor: paperSurface }}
               className="flex-row items-center gap-1 rounded-xl px-3.5 py-2"

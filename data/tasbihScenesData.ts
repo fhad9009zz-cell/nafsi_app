@@ -32,7 +32,7 @@ export const AFTER_PRAYER_ROTATION_FORMULAS: readonly AfterPrayerFormula[] = [
     sceneId: 'paradise_plants',
     sourceCitation: 'صحيح النسائي والترمذي من حديث زيد بن ثابت رضي الله عنه',
     shariaRuleNoteAr:
-      'صيغة نبوية ثابتة قليلة الاستخدام؛ إياؤها يحيي السنة ويزيد خشوع القلب.',
+      'صيغة نبوية ثابتة قليلة الاستخدام؛ إحياؤها يحيي السنة ويزيد خشوع القلب.',
   },
   {
     id: 'prayer_formula_99_1',
@@ -79,7 +79,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneId: 'sea_foam',
     titleAr: 'تلاشي زبد البحر',
     subtitleAr: 'سبحان الله وبحمده — 100 مرة',
-    dhikrTextAr: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
+    dhikrTextAr: 'سبحان الله وبحمده',
     targetCount: 100,
     promisedRewardAr:
       'حُطّت خطاياه وإن كانت مثل زبد البحر، ولم يأتِ أحد بأفضل مما جاء به إلا من زاد.',
@@ -93,8 +93,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneId: 'paradise_plants',
     titleAr: 'غراس الجنة (القيعان)',
     subtitleAr: 'الباقيات الصالحات — وصية إبراهيم عليه السلام',
-    dhikrTextAr:
-      'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ',
+    dhikrTextAr: 'سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر',
     targetCount: 33,
     promisedRewardAr:
       'إن الجنة قيعان، وإن غراسها: سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر.',
@@ -108,8 +107,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneId: 'autumn_tree',
     titleAr: 'نفض أوراق الشجرة اليابسة',
     subtitleAr: 'الكلمات الأربع تنفض الخطايا',
-    dhikrTextAr:
-      'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ',
+    dhikrTextAr: 'سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر',
     targetCount: 25,
     promisedRewardAr:
       'إن سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر تنفض الخطايا كما تنفض الشجرة ورقها.',
@@ -125,7 +123,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneId: 'throne_treasure',
     titleAr: 'كنز تحت العرش',
     subtitleAr: 'لا حول ولا قوة إلا بالله',
-    dhikrTextAr: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ',
+    dhikrTextAr: 'لا حول ولا قوة إلا بالله',
     targetCount: 33,
     promisedRewardAr:
       '«ألا أدلك على كنز من كنوز الجنة؟ لا حول ولا قوة إلا بالله».',
@@ -139,7 +137,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneId: 'broken_ring',
     titleAr: 'قصم الحلقة الكونية',
     subtitleAr: 'وصية نوح عليه السلام بالتوحيد',
-    dhikrTextAr: 'لَا إِلَهَ إِلَّا اللَّهُ',
+    dhikrTextAr: 'لا إله إلا الله',
     targetCount: 33,
     promisedRewardAr:
       '«إن السماوات السبع والأرضين السبع لو كنّ حلقةً مبهمةً قصمتهن لا إله إلا الله».',
@@ -153,7 +151,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneId: 'heavy_scale',
     titleAr: 'الكلمتان الثقيلتان في الميزان',
     subtitleAr: 'خفيفتان على اللسان، ثقيلتان في الميزان',
-    dhikrTextAr: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+    dhikrTextAr: 'سبحان الله وبحمده، سبحان الله العظيم',
     targetCount: 33,
     promisedRewardAr:
       'كلمتان خفيفتان على اللسان، ثقيلتان في الميزان، حبيبتان إلى الرحمن.',

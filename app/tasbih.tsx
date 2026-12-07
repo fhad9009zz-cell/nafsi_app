@@ -155,10 +155,10 @@ export default function FingerTasbihScreen() {
         </Pressable>
 
         <View className="items-center">
-          <Text style={{ color: theme.textPrimary }} className="text-base font-black">
+          <Text style={{ color: theme.textPrimary }} className="text-base font-bold">
             التسبيح بالأنامل
           </Text>
-          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+          <Text style={{ color: theme.sage }} className="text-xs font-bold">
             مجموع تسبيحاتك: {totalTasbeehCount}
           </Text>
         </View>
@@ -172,7 +172,7 @@ export default function FingerTasbihScreen() {
         </Pressable>
       </View>
 
-      {/* مبدل الوضع: المشاهد الكونية 6 | تدوير دبر الصلاة 4 */}
+      {/* مبدل الوضع */}
       <View className="px-4 pt-3 pb-2">
         <View
           style={{ backgroundColor: theme.surfaceElevated }}
@@ -187,16 +187,15 @@ export default function FingerTasbihScreen() {
               backgroundColor:
                 mode === 'after_prayer' ? theme.surface : 'transparent',
             }}
-            className="flex-1 rounded-xl py-2 items-center"
+            className="flex-1 rounded-xl py-2.5 px-2 items-center"
           >
             <Text
               style={{
-                color:
-                  mode === 'after_prayer' ? theme.sage : theme.textMuted,
+                color: mode === 'after_prayer' ? theme.sage : theme.textMuted,
               }}
-              className="text-xs font-bold"
+              className="text-xs font-bold text-center"
             >
-              تدوير السنة دبر الصلاة (4 صيغ)
+              تدوير دبر الصلاة (4 صيغ)
             </Text>
           </Pressable>
 
@@ -208,27 +207,27 @@ export default function FingerTasbihScreen() {
             style={{
               backgroundColor: mode === 'cosmic' ? theme.surface : 'transparent',
             }}
-            className="flex-1 rounded-xl py-2 items-center"
+            className="flex-1 rounded-xl py-2.5 px-2 items-center"
           >
             <Text
               style={{
                 color: mode === 'cosmic' ? theme.sage : theme.textMuted,
               }}
-              className="text-xs font-bold"
+              className="text-xs font-bold text-center"
             >
-              مشاهد التسبيح الكونية (6)
+              المشاهد الكونية (6)
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* شريط اختيار المشهد أو الصيغة */}
+      {/* اختيار المشهد أو الصيغة */}
       {mode === 'cosmic' ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 6 }}
-          style={{ maxHeight: 48 }}
+          style={{ maxHeight: 50 }}
         >
           {TASBIH_VISUAL_SCENES.map((item, idx) => {
             const active = idx === selectedPresetIdx;
@@ -243,7 +242,7 @@ export default function FingerTasbihScreen() {
                   backgroundColor: active ? theme.sage : theme.surface,
                   borderColor: active ? theme.sage : theme.border,
                 }}
-                className="rounded-full border px-3.5 py-1.5 justify-center"
+                className="rounded-full border px-4 py-1.5 justify-center"
               >
                 <Text
                   style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
@@ -256,55 +255,66 @@ export default function FingerTasbihScreen() {
           })}
         </ScrollView>
       ) : (
-        <View className="px-4 py-1.5 flex-row items-center justify-between">
+        <View className="px-4 py-2 flex-row items-center justify-between gap-2">
           <Pressable
             onPress={handleSwitchFormula}
             style={{ backgroundColor: theme.goldSoftBg }}
-            className="flex-row items-center gap-1 rounded-xl px-3 py-1.5"
+            className="flex-row items-center gap-1 rounded-xl px-3 py-2"
           >
             <RefreshCw size={13} color={theme.gold} />
-            <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
+            <Text style={{ color: theme.gold }} className="text-xs font-bold">
               تدوير الصيغة
             </Text>
           </Pressable>
-          <View className="items-end flex-1 ml-2">
-            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">
+          <View className="items-end flex-1">
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">
               {activeFormula.titleAr}
             </Text>
-            <Text style={{ color: theme.textMuted }} className="text-[10px]">
+            <Text style={{ color: theme.textMuted }} className="text-[11px] text-right">
               {activeFormula.badgeAr}
             </Text>
           </View>
         </View>
       )}
 
-      {/* المسرح التفاعلي الكامل (المشهد الكوني + اليد المسبحة بالأنامل) */}
-      <View className="flex-1 px-4 pt-2 pb-3">
+      {/* المحتوى المفصول تماماً: الذكر + المشهد الكوني في الأعلى + اليد المسبحة بالأسفل */}
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+      >
         <Pressable
           onPress={handleTasbihTap}
-          className="flex-1 rounded-3xl overflow-hidden border border-sand/35 justify-between"
+          style={{
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          }}
+          className="rounded-3xl border overflow-hidden mb-3"
         >
-          <CosmicDhikrScene
-            sceneId={activeSceneId}
-            count={sessionCount}
-            target={currentStep.targetCount}
-            width={Math.max(300, width - 32)}
-            height={420}
-          />
-
-          {/* النص والعداد العلوي */}
-          <View className="p-4 items-center bg-black/35">
-            <Text className="text-lg font-black text-white text-center leading-7">
+          {/* شريط الذكر والعداد الواضح */}
+          <View
+            style={{ borderBottomColor: theme.border }}
+            className="px-4 py-3.5 items-center border-b"
+          >
+            <Text
+              style={{
+                color: theme.textPrimary,
+                lineHeight: 32,
+              }}
+              className="text-lg font-bold text-center"
+            >
               {currentStep.phraseAr}
             </Text>
             <View className="flex-row items-center gap-3 mt-1.5">
-              <Text className="text-2xl font-black text-amber-200">
-                {sessionCount} / {currentStep.targetCount}
+              <Text style={{ color: theme.gold }} className="text-xl font-bold">
+                {sessionCount} من {currentStep.targetCount}
               </Text>
               {isSessionDone ? (
-                <View className="flex-row items-center gap-1 rounded-full bg-emerald-600/85 px-3 py-1">
+                <View
+                  style={{ backgroundColor: theme.sage }}
+                  className="flex-row items-center gap-1 rounded-full px-3 py-1"
+                >
                   <CheckCircle2 size={13} color="#FFFFFF" />
-                  <Text className="text-[11px] font-bold text-white">
+                  <Text className="text-xs font-bold text-white">
                     أتممت الورد!
                   </Text>
                 </View>
@@ -312,21 +322,33 @@ export default function FingerTasbihScreen() {
             </View>
           </View>
 
-          {/* اليد المتحركة بالتسبيح بالأنامل في الأسفل */}
-          <View className="pb-3 items-center justify-end bg-black/20">
-            <FingerTasbihHand count={sessionCount} isNight />
-            <View className="flex-row items-center gap-1 mt-1">
-              <Sparkles size={12} color="#F8E3A3" />
-              <Text className="text-[10px] font-semibold text-amber-100">
-                المس في أي مكان للتسبيح بالأنامل
+          {/* 1) المشهد الكوني في مساحة مستقلة واضحة */}
+          <View style={{ height: 196, width: '100%', overflow: 'hidden' }}>
+            <CosmicDhikrScene
+              sceneId={activeSceneId}
+              count={sessionCount}
+              target={currentStep.targetCount}
+              width={Math.max(300, width - 34)}
+              height={196}
+            />
+          </View>
+
+          {/* 2) اليد المسبحة بالأنامل في مساحة مستقلة تحت المشهد (لا تتقاطع معه أبداً) */}
+          <View
+            style={{ backgroundColor: theme.surfaceElevated }}
+            className="pt-3 pb-4 items-center"
+          >
+            <FingerTasbihHand count={sessionCount} isNight={theme.isDark} />
+            <View className="flex-row items-center gap-1 mt-1.5">
+              <Sparkles size={12} color={theme.gold} />
+              <Text style={{ color: theme.textMuted }} className="text-[11px] font-semibold">
+                المس البطاقة في أي مكان للتسبيح بالأنامل
               </Text>
             </View>
           </View>
         </Pressable>
-      </View>
 
-      {/* بطاقة الفضل والدليل أسفل الشاشة */}
-      <View className="px-4 pb-3">
+        {/* بطاقة الدليل */}
         <View
           style={{
             backgroundColor: theme.surface,
@@ -357,7 +379,7 @@ export default function FingerTasbihScreen() {
               }
             }}
             style={{ backgroundColor: theme.surfaceElevated }}
-            className="flex-row items-center gap-1 rounded-xl px-3 py-2"
+            className="flex-row items-center gap-1 rounded-xl px-3.5 py-2"
           >
             <BookOpen size={14} color={theme.sage} />
             <Text style={{ color: theme.sage }} className="text-xs font-bold">
@@ -368,14 +390,13 @@ export default function FingerTasbihScreen() {
           <Text
             style={{ color: theme.textSecondary }}
             className="flex-1 text-xs text-right leading-5"
-            numberOfLines={2}
           >
             {mode === 'cosmic'
               ? activePreset.promisedRewardAr
               : activeFormula.shariaRuleNoteAr}
           </Text>
         </View>
-      </View>
+      </ScrollView>
 
       <EvidenceModal
         visible={Boolean(evidencePayload)}

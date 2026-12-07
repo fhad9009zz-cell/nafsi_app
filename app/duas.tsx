@@ -98,7 +98,7 @@ export default function DuasEncyclopediaScreen() {
         <View className="flex-row items-center gap-2">
           <Text
             style={{ color: theme.textPrimary }}
-            className="text-base font-black"
+            className="text-base font-bold"
           >
             مُرشد الدعاء والأذكار المنقّاة
           </Text>
@@ -106,13 +106,8 @@ export default function DuasEncyclopediaScreen() {
         </View>
       </View>
 
-      {/* شريط الأقسام */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 8 }}
-        style={{ maxHeight: 56 }}
-      >
+      {/* شبكة تبويبات واسعة مريحة في صفين (بلا قص أي حرف نهائياً) */}
+      <View className="px-4 pt-3 pb-2 flex-row flex-wrap justify-between gap-y-2">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -120,29 +115,30 @@ export default function DuasEncyclopediaScreen() {
               key={tab.id}
               onPress={() => setActiveTab(tab.id)}
               style={{
+                width: '48.8%',
+                minHeight: 42,
                 backgroundColor: active ? theme.sage : theme.surface,
                 borderColor: active ? theme.sage : theme.border,
               }}
-              className="rounded-full border px-3.5 py-1.5 justify-center"
+              className="rounded-2xl border px-3 py-2.5 items-center justify-center"
             >
               <Text
                 style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
-                className="text-xs font-bold"
+                className="text-xs font-bold text-center"
               >
                 {tab.label}
               </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 34 }}
         showsVerticalScrollIndicator={false}
       >
         {activeTab === 'asma' ? (
           <>
-            {/* دليل افتتاح الدعاء النبوي */}
             <View
               style={{
                 backgroundColor: theme.goldSoftBg,
@@ -152,7 +148,7 @@ export default function DuasEncyclopediaScreen() {
             >
               <Text
                 style={{ color: theme.gold }}
-                className="text-xs font-black text-right mb-2"
+                className="text-xs font-bold text-right mb-2"
               >
                 {PROPHETIC_DUA_OPENING_GUIDE.hadithTitleAr}
               </Text>
@@ -160,25 +156,21 @@ export default function DuasEncyclopediaScreen() {
                 <Text
                   key={i}
                   style={{ color: theme.textPrimary }}
-                  className="text-xs text-right leading-5 mb-1"
+                  className="text-xs text-right leading-6 mb-1"
                 >
                   {step}
                 </Text>
               ))}
               <Text
                 style={{ color: theme.textMuted }}
-                className="text-[10px] text-right mt-1.5"
+                className="text-[11px] text-right mt-1.5"
               >
                 {PROPHETIC_DUA_OPENING_GUIDE.sourceCitation}
               </Text>
             </View>
 
-            {/* فلتر الحاجات */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6, paddingBottom: 12 }}
-            >
+            {/* فلاتر الحاجات ملتفة بشكل كامل ومريح */}
+            <View className="flex-row flex-wrap gap-2 mb-4 justify-end">
               <Pressable
                 onPress={() => setSelectedNeed('all')}
                 style={{
@@ -186,14 +178,14 @@ export default function DuasEncyclopediaScreen() {
                     selectedNeed === 'all' ? theme.gold : theme.surface,
                   borderColor: theme.border,
                 }}
-                className="rounded-full border px-3 py-1.5"
+                className="rounded-xl border px-3.5 py-2"
               >
                 <Text
                   style={{
                     color:
                       selectedNeed === 'all' ? '#FFFFFF' : theme.textPrimary,
                   }}
-                  className="text-[11px] font-bold"
+                  className="text-xs font-bold"
                 >
                   الكل
                 </Text>
@@ -208,20 +200,20 @@ export default function DuasEncyclopediaScreen() {
                       backgroundColor: active ? theme.gold : theme.surface,
                       borderColor: theme.border,
                     }}
-                    className="rounded-full border px-3 py-1.5"
+                    className="rounded-xl border px-3.5 py-2"
                   >
                     <Text
                       style={{
                         color: active ? '#FFFFFF' : theme.textPrimary,
                       }}
-                      className="text-[11px] font-bold"
+                      className="text-xs font-bold"
                     >
                       {cat.titleAr}
                     </Text>
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
 
             <View className="gap-3">
               {filteredAsma.map((item) => {
@@ -242,13 +234,13 @@ export default function DuasEncyclopediaScreen() {
                             ? theme.goldSoftBg
                             : theme.sageSoftBg,
                         }}
-                        className="flex-row items-center gap-1 rounded-full px-2.5 py-1"
+                        className="flex-row items-center gap-1 rounded-full px-3 py-1"
                       >
                         <Text
                           style={{
                             color: isCaution ? theme.gold : theme.sage,
                           }}
-                          className="text-[10px] font-bold"
+                          className="text-[11px] font-bold"
                         >
                           {isCaution ? 'تنبيه تحقيقي' : 'ثابت متفق عليه'}
                         </Text>
@@ -260,7 +252,7 @@ export default function DuasEncyclopediaScreen() {
                       </View>
                       <Text
                         style={{ color: theme.textPrimary }}
-                        className="text-sm font-black text-right flex-1 ml-2"
+                        className="text-sm font-bold text-right flex-1 ml-2"
                       >
                         {item.nameAr}
                       </Text>
@@ -268,14 +260,14 @@ export default function DuasEncyclopediaScreen() {
 
                     <Text
                       style={{ color: theme.textSecondary }}
-                      className="text-xs text-right leading-5 mb-2.5"
+                      className="text-xs text-right leading-6 mb-2.5"
                     >
                       {item.verificationNoteAr}
                     </Text>
 
                     <View
                       style={{ backgroundColor: theme.surfaceElevated }}
-                      className="rounded-2xl p-3 flex-row items-center justify-between gap-2"
+                      className="rounded-2xl p-3.5 flex-row items-center justify-between gap-2"
                     >
                       <Pressable
                         onPress={() => {
@@ -283,11 +275,11 @@ export default function DuasEncyclopediaScreen() {
                         }}
                         className="p-1.5"
                       >
-                        <Share2 size={15} color={theme.sage} />
+                        <Share2 size={16} color={theme.sage} />
                       </Pressable>
                       <Text
                         style={{ color: theme.textPrimary }}
-                        className="flex-1 text-xs font-semibold text-right leading-5"
+                        className="flex-1 text-xs font-semibold text-right leading-6"
                       >
                         {item.suggestedDuaAr}
                       </Text>
@@ -313,18 +305,18 @@ export default function DuasEncyclopediaScreen() {
                 <View className="flex-row items-center justify-between mb-2">
                   <View
                     style={{ backgroundColor: theme.sageSoftBg }}
-                    className="rounded-full px-2.5 py-1"
+                    className="rounded-full px-3 py-1"
                   >
                     <Text
                       style={{ color: theme.sage }}
-                      className="text-[10px] font-bold"
+                      className="text-[11px] font-bold"
                     >
                       {item.emotionalContextAr}
                     </Text>
                   </View>
                   <Text
                     style={{ color: theme.gold }}
-                    className="text-sm font-black"
+                    className="text-sm font-bold"
                   >
                     {item.prophetNameAr}
                   </Text>
@@ -335,7 +327,7 @@ export default function DuasEncyclopediaScreen() {
                     color: theme.textPrimary,
                     fontFamily: 'UthmanicHafs',
                     fontSize: 20,
-                    lineHeight: 34,
+                    lineHeight: 36,
                   }}
                   className="text-right mb-2"
                 >
@@ -351,15 +343,15 @@ export default function DuasEncyclopediaScreen() {
 
                 <View
                   style={{ backgroundColor: theme.surfaceElevated }}
-                  className="rounded-2xl p-2.5 flex-row items-center justify-end gap-1.5"
+                  className="rounded-2xl p-3 flex-row items-center justify-end gap-1.5"
                 >
                   <Text
                     style={{ color: theme.textSecondary }}
-                    className="flex-1 text-[11px] text-right leading-5"
+                    className="flex-1 text-xs text-right leading-5"
                   >
                     المشهد القلبي: {item.sceneIdeaAr}
                   </Text>
-                  <Sparkles size={13} color={theme.gold} />
+                  <Sparkles size={14} color={theme.gold} />
                 </View>
               </View>
             ))}
@@ -368,11 +360,7 @@ export default function DuasEncyclopediaScreen() {
 
         {activeTab === 'adhkar' ? (
           <>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6, paddingBottom: 12 }}
-            >
+            <View className="flex-row flex-wrap gap-2 mb-4 justify-end">
               {[
                 { id: 'all', label: 'الكل' },
                 { id: 'morning', label: 'الصباح' },
@@ -391,20 +379,20 @@ export default function DuasEncyclopediaScreen() {
                       backgroundColor: active ? theme.sage : theme.surface,
                       borderColor: theme.border,
                     }}
-                    className="rounded-full border px-3 py-1.5"
+                    className="rounded-xl border px-3.5 py-2"
                   >
                     <Text
                       style={{
                         color: active ? '#FFFFFF' : theme.textPrimary,
                       }}
-                      className="text-[11px] font-bold"
+                      className="text-xs font-bold"
                     >
                       {g.label}
                     </Text>
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
 
             <View className="gap-3">
               {filteredAdhkar.map((item) => {
@@ -421,11 +409,11 @@ export default function DuasEncyclopediaScreen() {
                     <View className="flex-row items-center justify-between mb-2">
                       <View
                         style={{ backgroundColor: badge.bg }}
-                        className="rounded-full px-2.5 py-0.5"
+                        className="rounded-full px-3 py-1"
                       >
                         <Text
                           style={{ color: badge.color }}
-                          className="text-[10px] font-bold"
+                          className="text-[11px] font-bold"
                         >
                           {badge.labelAr}
                         </Text>
@@ -464,12 +452,12 @@ export default function DuasEncyclopediaScreen() {
                         })
                       }
                       style={{ backgroundColor: theme.surfaceElevated }}
-                      className="self-start flex-row items-center gap-1.5 rounded-xl px-3 py-1.5"
+                      className="self-start flex-row items-center gap-1.5 rounded-xl px-3.5 py-2"
                     >
-                      <BookOpen size={13} color={theme.sage} />
+                      <BookOpen size={14} color={theme.sage} />
                       <Text
                         style={{ color: theme.sage }}
-                        className="text-[11px] font-bold"
+                        className="text-xs font-bold"
                       >
                         التخريج والمصدر
                       </Text>
@@ -493,7 +481,7 @@ export default function DuasEncyclopediaScreen() {
               <View className="flex-row items-center justify-end gap-2 mb-1">
                 <Text
                   style={{ color: theme.coral }}
-                  className="text-sm font-black"
+                  className="text-sm font-bold"
                 >
                   مرصد التنقية (الدرجة الثالثة: الضعيف والموضوع)
                 </Text>
@@ -501,7 +489,7 @@ export default function DuasEncyclopediaScreen() {
               </View>
               <Text
                 style={{ color: theme.textPrimary }}
-                className="text-xs text-right leading-5"
+                className="text-xs text-right leading-6"
               >
                 يستبعد تطبيق «نفسي» الأذكار والأدعية الضعيفة أو الموضوعة من
                 أوراده الأساسية، ويعرضها هنا للتوعية مع بديلها النبوي الصحيح.
@@ -523,7 +511,7 @@ export default function DuasEncyclopediaScreen() {
                 >
                   <Text
                     style={{ color: theme.coral }}
-                    className="text-[10px] font-bold"
+                    className="text-[11px] font-bold"
                   >
                     {alert.rulingLabelAr}
                   </Text>
@@ -538,7 +526,7 @@ export default function DuasEncyclopediaScreen() {
 
                 <Text
                   style={{ color: theme.textSecondary }}
-                  className="text-xs text-right leading-5 mb-3"
+                  className="text-xs text-right leading-6 mb-3"
                 >
                   سبب الاستبعاد: {alert.scholarlyReasonAr}
                 </Text>
@@ -548,7 +536,7 @@ export default function DuasEncyclopediaScreen() {
                     backgroundColor: theme.sageSoftBg,
                     borderColor: theme.sage,
                   }}
-                  className="rounded-2xl border p-3"
+                  className="rounded-2xl border p-3.5"
                 >
                   <Text
                     style={{ color: theme.sage }}
@@ -558,7 +546,7 @@ export default function DuasEncyclopediaScreen() {
                   </Text>
                   <Text
                     style={{ color: theme.textPrimary }}
-                    className="text-xs text-right leading-5 font-semibold"
+                    className="text-xs text-right leading-6 font-semibold"
                   >
                     {alert.authenticAlternativeAr}
                   </Text>
