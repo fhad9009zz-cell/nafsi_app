@@ -12,6 +12,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNafsiTheme } from '@/constants/theme';
 import { getSurahMeta, searchQuranOffline } from '@/lib/quranDb';
+import { useDhikrStore } from '@/store/useDhikrStore';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { QuranSearchHit } from '@/types/quran';
 
@@ -20,6 +21,8 @@ export default function ExploreTab() {
   const router = useRouter();
   const lastPage = useQuranStore((s) => s.lastPage);
   const lastSurah = useQuranStore((s) => s.lastSurah);
+  const totalTasbeehCount = useDhikrStore((s) => s.totalTasbeehCount);
+  const leftForAllahCount = useDhikrStore((s) => s.leftForAllahCount);
 
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<QuranSearchHit[]>([]);
@@ -69,7 +72,6 @@ export default function ExploreTab() {
           </Text>
         </View>
 
-        {/* خانة البحث الذكية الفورية في القرآن الكريم */}
         <View
           style={{
             backgroundColor: theme.surface,
@@ -138,7 +140,7 @@ export default function ExploreTab() {
           </View>
         ) : null}
 
-        {/* بطاقة المصحف الشريف الكامل 604 صفحة */}
+        {/* 1) بطاقة المصحف الشريف الكامل 604 صفحة */}
         <Pressable
           onPress={() => router.push('/quran')}
           style={{
@@ -172,8 +174,7 @@ export default function ExploreTab() {
             className="text-xs text-right leading-5 mb-4"
           >
             نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد الحديث، مع التفسير
-            الميسر الفوري عند لمس أي آية، وشرح علامات الوقف الست، ووضع القراءة
-            الكامل بلا مشتتات.
+            الميسر الفوري، علامات الوقف الست، ووضع القراءة الكامل بلا مشتتات.
           </Text>
 
           <View className="flex-row items-center justify-between gap-2 mb-3">
@@ -223,95 +224,119 @@ export default function ExploreTab() {
           </View>
         </Pressable>
 
-        {/* شبكة الأقسام القادمة في المراحل 4 و 5 */}
+        {/* بطاقات المرحلة 4 التفاعلية */}
         <View className="gap-3">
-          <View
+          {/* 2) التسبيح بالأنامل والمشاهد الكونية */}
+          <Pressable
+            onPress={() => router.push('/tasbih')}
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,
             }}
-            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3"
+            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3 active:opacity-85"
           >
             <View className="flex-1 items-end">
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-sm font-bold"
-              >
-                التسبيح بالأنامل ومشاهد الأذكار (المرحلة 4)
-              </Text>
+              <View className="flex-row items-center gap-2 mb-0.5">
+                <Text
+                  style={{ color: theme.sage }}
+                  className="text-[10px] font-bold"
+                >
+                  {totalTasbeehCount} تسبيحة
+                </Text>
+                <Text
+                  style={{ color: theme.textPrimary }}
+                  className="text-sm font-bold"
+                >
+                  التسبيح بالأنامل والمشاهد الكونية
+                </Text>
+              </View>
               <Text
                 style={{ color: theme.textMuted }}
-                className="text-[11px] text-right mt-0.5"
+                className="text-[11px] text-right leading-5"
               >
-                يد تسبح بالأنامل (بلا سبحة خرز) مع مشاهد زبد البحر وغراس الجنة
-                والشجرة اليابسة
+                يد تسبح بالأنامل (بلا سبحة خرز) + تدوير صيغ دبر الصلاة الأربع +
+                مشاهد زبد البحر وغراس الجنة والميزان
               </Text>
             </View>
             <View
               style={{ backgroundColor: theme.sageSoftBg }}
-              className="w-11 h-11 rounded-2xl items-center justify-center"
+              className="w-12 h-12 rounded-2xl items-center justify-center"
             >
-              <Compass size={20} color={theme.sage} />
+              <Compass size={22} color={theme.sage} />
             </View>
-          </View>
+          </Pressable>
 
-          <View
+          {/* 3) مُرشد الدعاء والأسماء الحسنى وميزان الأحاديث */}
+          <Pressable
+            onPress={() => router.push('/duas')}
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,
             }}
-            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3"
+            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3 active:opacity-85"
           >
             <View className="flex-1 items-end">
               <Text
                 style={{ color: theme.textPrimary }}
-                className="text-sm font-bold"
+                className="text-sm font-bold mb-0.5"
               >
-                مُرشد الدعاء والأسماء الحسنى (المرحلة 4)
+                مُرشد الدعاء والأسماء الحسنى والأنبياء
               </Text>
               <Text
                 style={{ color: theme.textMuted }}
-                className="text-[11px] text-right mt-0.5"
+                className="text-[11px] text-right leading-5"
               >
-                أدعية الأنبياء الاثني عشر في القرآن وفقه التوسل المنقى عقدياً
+                أدعية الأنبياء الاثني عشر، أذكار الصباح والمساء والنوم والصحابة،
+                ومرصد التحذير من الأحاديث الضعيفة
               </Text>
             </View>
             <View
               style={{ backgroundColor: theme.goldSoftBg }}
-              className="w-11 h-11 rounded-2xl items-center justify-center"
+              className="w-12 h-12 rounded-2xl items-center justify-center"
             >
-              <HandHeart size={20} color={theme.gold} />
+              <HandHeart size={22} color={theme.gold} />
             </View>
-          </View>
+          </Pressable>
 
-          <View
+          {/* 4) حراسة الجوارح والعوض الرباني (تركته لله) */}
+          <Pressable
+            onPress={() => router.push('/modesty')}
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,
             }}
-            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3"
+            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3 active:opacity-85"
           >
             <View className="flex-1 items-end">
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-sm font-bold"
-              >
-                حراسة الجوارح وميزان الأحاديث الثلاثي
-              </Text>
+              <View className="flex-row items-center gap-2 mb-0.5">
+                <Text
+                  style={{ color: theme.coral }}
+                  className="text-[10px] font-bold"
+                >
+                  {leftForAllahCount} ثبات
+                </Text>
+                <Text
+                  style={{ color: theme.textPrimary }}
+                  className="text-sm font-bold"
+                >
+                  حراسة الجوارح والعوض («تركتُه لله»)
+                </Text>
+              </View>
               <Text
                 style={{ color: theme.textMuted }}
-                className="text-[11px] text-right mt-0.5"
+                className="text-[11px] text-right leading-5"
               >
-                العوض الرباني «تركتُه لله» ومرصد التحذير من الأذكار الضعيفة
+                ملجأ عملي لغض البصر وحفظ اللسان وتقوى الخلوات مع التذكير بالعوض
+                الرباني الفوري
               </Text>
             </View>
             <View
               style={{ backgroundColor: theme.coralSoftBg }}
-              className="w-11 h-11 rounded-2xl items-center justify-center"
+              className="w-12 h-12 rounded-2xl items-center justify-center"
             >
-              <ShieldCheck size={20} color={theme.coral} />
+              <ShieldCheck size={22} color={theme.coral} />
             </View>
-          </View>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
