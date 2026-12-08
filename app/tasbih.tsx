@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Hand,
+  HandHeart,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -23,6 +24,7 @@ import {
 } from '@/data/tasbihScenesData';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { useDhikrStore } from '@/store/useDhikrStore';
+import { validateAfterPrayerCounts } from '@/store/useEncyclopediaStore';
 import type { TasbihVisualSceneId } from '@/types/phase4';
 
 const ANAMEL_JOINTS = [
@@ -98,6 +100,11 @@ export default function FingerTasbihScreen() {
     };
   }, [mode, activeFormula, stepIdx, activePreset]);
 
+  const formulaGuard = useMemo(() => {
+    const findTarget = (kw: string) => activeFormula.steps.find((s) => s.phraseAr.includes(kw))?.targetCount ?? 0;
+    const hasTahlil = activeFormula.steps.some((s) => s.phraseAr.includes('لا إله إلا الله وحده'));
+    return validateAfterPrayerCounts(findTarget('سبحان'), findTarget('الحمد'), findTarget('أكبر'), hasTahlil);
+  }, [activeFormula]);
   const activeSceneId =
     mode === 'after_prayer' ? activeFormula.sceneId : activePreset.sceneId;
 
@@ -192,6 +199,33 @@ export default function FingerTasbihScreen() {
         </Pressable>
       </View>
 
+      <View className="px-4 pt-2.5 flex-row items-center gap-2">
+        <Pressable
+          onPress={() => router.push('/quran')}
+          style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+          className="flex-1 rounded-2xl border py-2 px-3 flex-row-reverse items-center justify-center gap-1.5"
+        >
+          <BookOpen size={14} color={theme.sage} />
+          <Text style={{ color: theme.sage }} className="text-xs font-bold">
+            المصحف الشريف
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })}
+          style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+          className="flex-1 rounded-2xl border py-2 px-3 flex-row-reverse items-center justify-center gap-1.5"
+        >
+          <HandHeart size={14} color={theme.gold} />
+          <Text style={{ color: theme.gold }} className="text-xs font-bold">
+            الأذكار والموسوعة
+          </Text>
+        </Pressable>
+      </View>
+      {!formulaGuard.valid ? (
+        <View style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="mx-4 mt-2 rounded-2xl border p-2.5">
+          <Text style={{ color: theme.coral }} className="text-xs font-bold text-right">{formulaGuard.reasonAr}</Text>
+        </View>
+      ) : null}
       <View className="px-4 pt-3 pb-2">
         <View
           style={{ backgroundColor: theme.surfaceElevated }}

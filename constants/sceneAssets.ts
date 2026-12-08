@@ -16,7 +16,7 @@ export type SceneAssetKey =
   | 'r6';
 
 export const SCENE_ASSETS: Record<SceneAssetKey, ImageSourcePropType | null> = {
-  hero_oasis: require('../assets/images/scenes/hero_oasis.png'),
+  hero_oasis: null,
   sea_foam: null,
   paradise_plants: null,
   autumn_tree: null,

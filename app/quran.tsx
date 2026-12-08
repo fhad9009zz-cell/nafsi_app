@@ -1,6 +1,10 @@
-import { FlashList } from '@shopify/flash-list';
+import {
+  FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { getAyahPageNumber } from '@/lib/quranDb';
+import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
+import { useLocalSearchParams,
+  useRouter } from 'expo-router';
 import {
   ArrowRight,
   Bookmark,
@@ -19,9 +23,23 @@ import {
   Sparkles,
   Sun,
   X,
-} from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+  Palette,
+  Check,
+  } from 'lucide-react-native';
+import React,
+  { useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState } from 'react';
+import { I18nManager,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  Modal,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -79,6 +97,141 @@ function maskAyahForHifz(text: string, mode: HifzMaskMode): string {
   return `${words.slice(0, 2).join(' ')} • • •`;
 }
 
+
+interface MushafThemePreset {
+  id: import('@/types/quran').MushafThemeMode;
+  label: string;
+  desc: string;
+  isDark: boolean;
+  paperBg: string;
+  frameBg: string;
+  paperSurface: string;
+  inkColor: string;
+  mutedInk: string;
+  borderCol: string;
+  accentSage: string;
+  accentGold: string;
+}
+
+const MUSHAF_THEMES_LIST: MushafThemePreset[] = [
+  {
+    id: 'ivory_day',
+    label: 'عاجي كلاسيكي',
+    desc: 'ورق كريمي دافئ وخط فحمي',
+    isDark: false,
+    paperBg: '#FBF8F1',
+    frameBg: '#FCF9F3',
+    paperSurface: '#F3EDE0',
+    inkColor: '#1C242B',
+    mutedInk: '#64707C',
+    borderCol: '#E3DAC6',
+    accentSage: '#5E8C72',
+    accentGold: '#B8924A',
+  },
+  {
+    id: 'white_blue',
+    label: 'أبيض وخط أزرق',
+    desc: 'ورق أبيض نقي وخط أزرق واضح',
+    isDark: false,
+    paperBg: '#FFFFFF',
+    frameBg: '#FFFFFF',
+    paperSurface: '#EFF6FF',
+    inkColor: '#0F3D7A',
+    mutedInk: '#4B6B94',
+    borderCol: '#CBD5E1',
+    accentSage: '#1D4ED8',
+    accentGold: '#2563EB',
+  },
+  {
+    id: 'madinah_cream',
+    label: 'مصحف المدينة الدافئ',
+    desc: 'ورق صفراء هادئة وخط بني عتيق',
+    isDark: false,
+    paperBg: '#F7EED7',
+    frameBg: '#FAF3E0',
+    paperSurface: '#EDE0C2',
+    inkColor: '#2C1E12',
+    mutedInk: '#78624D',
+    borderCol: '#DECBA4',
+    accentSage: '#7C5D2E',
+    accentGold: '#A67C2E',
+  },
+  {
+    id: 'mint_calm',
+    label: 'ورقي زمردي هادئ',
+    desc: 'خلفية نعناعية لطيفة وخط أخضر داكن',
+    isDark: false,
+    paperBg: '#F1F8F4',
+    frameBg: '#F6FBF8',
+    paperSurface: '#E1EFE7',
+    inkColor: '#133A2A',
+    mutedInk: '#4B6E5E',
+    borderCol: '#C5DDD0',
+    accentSage: '#2E7D5B',
+    accentGold: '#8E7338',
+  },
+  {
+    id: 'sky_soft',
+    label: 'سماوي وخط كحلي',
+    desc: 'صفحة سماوية ناعمة وخط كحلي عميق',
+    isDark: false,
+    paperBg: '#EFF6FF',
+    frameBg: '#F5F9FF',
+    paperSurface: '#DBEAFE',
+    inkColor: '#1E3A8A',
+    mutedInk: '#475569',
+    borderCol: '#BFDBFE',
+    accentSage: '#1D4ED8',
+    accentGold: '#0284C7',
+  },
+  {
+    id: 'slate_night',
+    label: 'ليلي هادئ',
+    desc: 'وضع القراءة الليلية المريح للعين',
+    isDark: true,
+    paperBg: '#14171A',
+    frameBg: '#171B20',
+    paperSurface: '#1D2228',
+    inkColor: '#EDE8DD',
+    mutedInk: '#96A0AA',
+    borderCol: '#2B323A',
+    accentSage: '#6EA888',
+    accentGold: '#C8A45D',
+  },
+  {
+    id: 'emerald_night',
+    label: 'ليلي زمردي ذهبي',
+    desc: 'عمق زمردي ليلي وخط عاجي دافئ',
+    isDark: true,
+    paperBg: '#071611',
+    frameBg: '#0B1F18',
+    paperSurface: '#112B22',
+    inkColor: '#F3E7C9',
+    mutedInk: '#8DB3A4',
+    borderCol: '#1C3D31',
+    accentSage: '#34D399',
+    accentGold: '#EAB308',
+  },
+  {
+    id: 'amoled_gold',
+    label: 'أسود AMOLED وخط أبيض',
+    desc: 'سواد عميق موفر للبطارية وخط ناصع',
+    isDark: true,
+    paperBg: '#05070A',
+    frameBg: '#090C11',
+    paperSurface: '#11161F',
+    inkColor: '#F8FAFC',
+    mutedInk: '#94A3B8',
+    borderCol: '#1E293B',
+    accentSage: '#38BDF8',
+    accentGold: '#F5C451',
+  },
+];
+
+function getMushafThemePreset(id: string): MushafThemePreset {
+  return MUSHAF_THEMES_LIST.find((t) => t.id === id) ?? MUSHAF_THEMES_LIST[0];
+}
+
 export default function QuranMushafScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string }>();
@@ -103,6 +256,7 @@ export default function QuranMushafScreen() {
   const setFontSize = useQuranStore((s) => s.setFontSize);
   const setViewMode = useQuranStore((s) => s.setViewMode);
   const setMushafTheme = useQuranStore((s) => s.setMushafTheme);
+  const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
   const toggleTajweed = useQuranStore((s) => s.toggleTajweed);
   const acknowledgeTajweedNotice = useQuranStore((s) => s.acknowledgeTajweedNotice);
 
@@ -110,6 +264,8 @@ export default function QuranMushafScreen() {
   const playingAyah = useQuranAudioStore((s) => s.activeAyah);
   const hifzMaskMode = useQuranAudioStore((s) => s.hifzMaskMode);
   const setHifzMaskMode = useQuranAudioStore((s) => s.setHifzMaskMode);
+  const quranReturnContext = useEncyclopediaStore((s) => s.quranReturnContext);
+  const setQuranReturnContext = useEncyclopediaStore((s) => s.setQuranReturnContext);
 
   const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
   const completedWindowsByDate = useNafsiStore((s) => s.completedWindowsByDate);
@@ -118,6 +274,13 @@ export default function QuranMushafScreen() {
     if (params.page) {
       const p = parseInt(params.page, 10);
       if (!Number.isNaN(p) && p >= 1 && p <= 604) return p;
+    }
+    if (params.surah && params.ayah) {
+      const sNum = parseInt(params.surah, 10);
+      const aNum = parseInt(params.ayah, 10);
+      if (!Number.isNaN(sNum) && !Number.isNaN(aNum) && sNum >= 1 && sNum <= 114) {
+        return getAyahPageNumber(sNum, aNum);
+      }
     }
     if (params.surah) {
       const sNum = parseInt(params.surah, 10);
@@ -276,14 +439,15 @@ export default function QuranMushafScreen() {
 
   const hasSajdahOnPage = useMemo(() => pageAyahs.some((a) => a.sajda), [pageAyahs]);
 
-  const isNight = mushafTheme === 'slate_night';
-  const paperBg = isNight ? '#14171A' : '#FBF8F1';
-  const paperSurface = isNight ? '#1D2228' : '#F3EDE0';
-  const inkColor = isNight ? '#EDE8DD' : '#1C242B';
-  const mutedInk = isNight ? '#96A0AA' : '#64707C';
-  const borderCol = isNight ? '#2B323A' : '#E3DAC6';
-  const accentSage = isNight ? '#6EA888' : '#5E8C72';
-  const accentGold = isNight ? '#C8A45D' : '#B8924A';
+  const activeTheme = getMushafThemePreset(mushafTheme);
+  const isNight = activeTheme.isDark;
+  const paperBg = activeTheme.paperBg;
+  const paperSurface = activeTheme.paperSurface;
+  const inkColor = activeTheme.inkColor;
+  const mutedInk = activeTheme.mutedInk;
+  const borderCol = activeTheme.borderCol;
+  const accentSage = activeTheme.accentSage;
+  const accentGold = activeTheme.accentGold;
 
   const firstAyah = pageAyahs[0];
   const headerSurah = firstAyah ? getSurahMeta(firstAyah.surah) : getSurahMeta(1);
@@ -508,6 +672,22 @@ export default function QuranMushafScreen() {
         </Pressable>
       )}
 
+        {quranReturnContext ? (
+          <Pressable
+            onPress={() => {
+              const target = quranReturnContext.sourceRoute;
+              setQuranReturnContext(null);
+              router.push(target);
+            }}
+            style={{ backgroundColor: accentGold }}
+            className="mx-3.5 mt-2 rounded-2xl px-3.5 py-2 flex-row items-center justify-between"
+          >
+            <ArrowRight size={14} color="#101413" />
+            <Text style={{ color: '#101413' }} className="text-xs font-bold">
+              عودة إلى: {quranReturnContext.titleAr}
+            </Text>
+          </Pressable>
+        ) : null}
       {showReturnToPlayingBtn && playingAyah ? (
         <Pressable
           onPress={handleJumpToPlayingAyah}
@@ -595,7 +775,7 @@ export default function QuranMushafScreen() {
                   flexGrow: 1,
                   justifyContent: isOpeningFullFrame ? 'center' : 'space-between',
                   borderColor: accentGold,
-                  backgroundColor: isNight ? '#171B20' : '#FCF9F3',
+                  backgroundColor: activeTheme.frameBg,
                 }}
                 className="rounded-3xl border px-4 py-5"
               >
@@ -804,8 +984,9 @@ export default function QuranMushafScreen() {
               <Pressable onPress={() => setFontSize(fontSize + 2)} style={{ backgroundColor: paperSurface }} className="w-8 h-8 rounded-xl items-center justify-center">
                 <Plus size={14} color={inkColor} />
               </Pressable>
-              <Pressable onPress={() => setMushafTheme(isNight ? 'ivory_day' : 'slate_night')} style={{ backgroundColor: paperSurface }} className="w-8 h-8 rounded-xl items-center justify-center">
-                {isNight ? <Sun size={15} color={accentGold} /> : <Moon size={15} color={inkColor} />}
+              <Pressable onPress={() => setIsThemePickerOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="flex-row items-center gap-1 rounded-xl border px-2 h-8 justify-center">
+                <Palette size={14} color={accentGold} />
+                <Text style={{ color: inkColor }} className="text-[10px] font-bold">النمط</Text>
               </Pressable>
             </View>
 
@@ -867,6 +1048,56 @@ export default function QuranMushafScreen() {
       />
 
       <TajweedGuideModal visible={guideOpen} onClose={() => setGuideOpen(false)} />
+    
+      <Modal visible={isThemePickerOpen} transparent animationType="fade" onRequestClose={() => setIsThemePickerOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'flex-end' }} onPress={() => setIsThemePickerOpen(false)}>
+          <Pressable style={{ backgroundColor: paperBg, borderTopColor: borderCol, borderTopWidth: 1.5, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, maxHeight: '76%' }} onPress={() => {}}>
+            <View className="flex-row items-center justify-between mb-3">
+              <Pressable onPress={() => setIsThemePickerOpen(false)} style={{ backgroundColor: paperSurface }} className="rounded-xl px-3 py-1.5">
+                <Text style={{ color: inkColor }} className="text-xs font-bold">إغلاق</Text>
+              </Pressable>
+              <Text style={{ color: inkColor }} className="text-base font-bold">أنماط وألوان المصحف</Text>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 12 }}>
+              {MUSHAF_THEMES_LIST.map((preset) => {
+                const selected = preset.id === activeTheme.id;
+                return (
+                  <Pressable
+                    key={preset.id}
+                    onPress={() => {
+                      setMushafTheme(preset.id);
+                      setIsThemePickerOpen(false);
+                    }}
+                    style={{
+                      backgroundColor: preset.paperBg,
+                      borderColor: selected ? preset.accentGold : preset.borderCol,
+                      borderWidth: selected ? 2 : 1.2,
+                    }}
+                    className="rounded-2xl px-3.5 py-3 flex-row items-center justify-between"
+                  >
+                    <View className="flex-row items-center gap-2">
+                      {selected ? (
+                        <View style={{ backgroundColor: preset.accentGold }} className="w-6 h-6 rounded-full items-center justify-center">
+                          <Check size={14} color={preset.isDark ? '#05070A' : '#FFFFFF'} />
+                        </View>
+                      ) : (
+                        <View style={{ borderColor: preset.borderCol }} className="w-6 h-6 rounded-full border" />
+                      )}
+                      <View style={{ backgroundColor: preset.paperSurface, borderColor: preset.borderCol }} className="rounded-xl border px-2.5 py-1">
+                        <Text style={{ color: preset.inkColor, fontFamily: 'UthmanicHafs' }} className="text-sm">بِسْمِ اللَّهِ</Text>
+                      </View>
+                    </View>
+                    <View className="items-end flex-1 ml-3">
+                      <Text style={{ color: preset.inkColor }} className="text-sm font-bold text-right">{preset.label}</Text>
+                      <Text style={{ color: preset.mutedInk }} className="text-[11px] text-right mt-0.5">{preset.desc}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }

@@ -8,8 +8,9 @@ import {
   Trophy,
 } from 'lucide-react-native';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import type { VisualRiddleItem } from '@/components/majalis/MajalisParts';
+import { SCENE_ASSETS, type SceneAssetKey } from '@/constants/sceneAssets';
 import type { NafsiThemePalette } from '@/constants/theme';
 
 interface VisualRiddleCardProps {
@@ -42,6 +43,8 @@ export function VisualRiddleCard({
             ? Compass
             : Sparkles;
 
+  const riddleImage = SCENE_ASSETS[riddle.id as SceneAssetKey];
+
   return (
     <View
       style={{
@@ -50,7 +53,14 @@ export function VisualRiddleCard({
       }}
       className="rounded-3xl border overflow-hidden mt-3"
     >
-      {/* لوحة المشهد البصري للغز */}
+      {riddleImage ? (
+        <Image
+          source={riddleImage}
+          style={{ width: '100%', height: 155 }}
+          resizeMode="cover"
+        />
+      ) : null}
+
       <View
         style={{ backgroundColor: riddle.gradientColors[0] }}
         className="p-4"
@@ -85,7 +95,6 @@ export function VisualRiddleCard({
         </View>
       </View>
 
-      {/* السؤال والخيارات الفورية بدون شاشة انتظار */}
       <View className="p-4">
         <Text
           style={{ color: theme.textPrimary }}

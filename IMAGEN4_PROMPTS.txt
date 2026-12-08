@@ -1,21 +1,51 @@
 === أوامر توليد الرسومات 3D الاحترافية في موقع Google AI Studio (Imagen 4) ===
 تنبيه: هذه النصوص تُنسخ داخل متصفح Google AI Studio (أداة Imagen 4) وليس داخل Termux!
+تنبيه شرعي: التزم بفحص كل صورة بعد التوليد للتأكد من خلوها من الوجوه والسبحة وتجسيد الذات الإلهية أو العرش أو الملائكة أو الشياطين.
 
-1) الشاشة الرئيسية "نفسي" (3D ثابت بدون ملامح وجه - احفظها باسم hero_oasis.png):
+--- أ) الأساسية (9:16 و Meshy والألغاز) ---
+1) الشاشة الرئيسية "نفسي" (3D ثابت بدون ملامح وجه - hero_oasis.png - 9:16):
 3D Pixar-like stylized render of a serene Arabian oasis garden at golden sunset, calm turquoise river stream, lush date palm trees, warm glowing stone lantern, seen from behind standing peacefully looking toward the horizon is a faceless Arab man wearing a clean white Saudi thobe, dark navy bisht with subtle gold trim, and white ghutra with black iqal (back view, zero facial features, smooth blank head, no fingers visible). Soft volumetric sunlight, peaceful spiritual atmosphere, vertical 9:16 composition, no text.
 
-2) مجسم الشخصية 3D للتحريك في موقع Meshy (توليد صورة A-Pose ثم رفعها في Meshy):
+2) مجسم الشخصية 3D للتحريك في موقع Meshy (A-Pose):
 3D stylized character sheet of an Arab Muslim man wearing a clean white Saudi thobe, dark navy bisht with subtle gold trim, white ghutra and black iqal, standing straight in an A-pose, smooth featureless blank head with zero eyes, zero nose, zero mouth, soft studio lighting on solid light-grey background, no text.
 
-3) مشهد التسبيح - بحر وزبد البحر 3D (sea_foam.png):
-3D stylized render of deep turquoise ocean waves with white sea foam gently dissolving into calm crystal-clear mirror water reflecting golden sunrise light, serene horizon, no people, no creatures, no text, 16:9 widescreen.
-
-4) مشهد التسبيح - غراس الجنة 3D (paradise_palms.png):
-3D stylized render of a glowing golden sand plain shimmering softly with lush green date palm trees and flourishing fruit trees beside clear water under warm golden morning rays, peaceful oasis landscape, no people, no faces, no text, 16:9 widescreen.
-
-5) مشهد التسبيح - الميزان الذهبي العربي الأصيل 3D بدون صليب (heavy_scale.png):
-3D stylized render of an ornate traditional Arabian brass balance scale with a wide stepped circular base and a gracefully curved arched top beam (strictly no cross shape), fine chains holding two hammered brass bowls, the right bowl glowing warmly with soft golden light and resting lower, set in a calm dark slate room, no text, 16:9 widescreen.
-
-6) أمثلة ألغاز مصورة 3D للمجالس (riddle_ark.png / riddle_ocean.png):
+3) أمثلة ألغاز مصورة 3D للمجالس (riddle_ark.png / riddle_ocean.png - 16:9):
 - سفينة نوح: 3D stylized render of an ancient wooden ark resting peacefully atop a misty mountain peak as storm clouds part for golden dawn sunlight, no people, no creatures, no text, 16:9.
 - ظلمات البحر: 3D stylized render of tranquil deep cobalt ocean depths with soft glowing light bubbles rising gently toward the sunlit water surface above, no creatures, no text, 16:9.
+
+--- ب) المشاهد البصرية الشرعية الـ 12 للتسبيح والأذكار (تُولد بنسبة 16:9 وتُحفظ في assets/images/scenes/) ---
+1) sea_foam.png (سبحان الله وبحمده - تلاشي زبد البحر):
+3D stylized digital art, tranquil deep teal ocean at twilight, gentle crystalline wave rolling onto a dark smooth shoreline, thick white sea foam dissolving cleanly into clear mirror-like water under soft moonlight and warm gold rim reflections, serene atmosphere, Unreal Engine 5 render, Octane lighting, dark obsidian and muted gold palette, pure landscape environment, minimalist composition
+
+2) paradise_plants.png (الباقيات الصالحات - غراس الجنة في القيعان):
+3D architectural and botanical render, vast fertile flat emerald-green meadow stretching to the horizon, crystal-clear sweet stream flowing gently through the center, young palm trees and lush fruit trees sprouting gracefully across the plain under soft golden dawn rays, peaceful pure paradise garden aesthetic, dark emerald and warm gold color grading, uninhabited natural landscape, ultra-clean Octane render
+
+3) autumn_tree.png (الكلمات الأربع - نفض الخطايا كأوراق الشجر):
+3D atmospheric nature render, a single majestic ancient tree standing in a calm dark slate valley, golden soft breeze sweeping gently through the branches causing dry withered autumn leaves to detach and drift away while fresh vibrant emerald buds remain on the branches, dramatic warm gold backlight against deep charcoal sky, symbolic stillness, Unreal Engine 5 photorealistic stylized look, pure uninhabited scenery
+
+4) heavy_scale.png (سبحان الله وبحمده سبحان الله العظيم - الميزان الذهبي):
+3D luxury studio still-life render, an ornate balanced antique brass and brushed gold weighing scale resting on a dark matte obsidian pedestal, the right pan gently tilting downward weighted by a subtle soft warm golden glow representing immense spiritual weight, dramatic volumetric spotlighting in a deep charcoal void, ultra-sharp metallic textures, clean minimalist object-only composition
+
+5) heaven_treasure.png (لا حول ولا قوة إلا بالله - كنز من كنوز الجنة):
+3D stylized still life, a finely crafted antique wooden and carved brass treasure chest slightly ajar resting in a lush dark green mossy glade, soft emerald and warm gold light radiating softly upward from inside the chest illuminating surrounding ferns and smooth stones, peaceful twilight garden backdrop, Octane render, dark green and gold palette, pure object and foliage scene
+
+6) broken_chain.png (تهليل المئة - عتق الرقاب والحرز والحصن):
+3D symbolic studio render, a heavy dark wrought-iron shackle snapping cleanly apart in mid-air at the center, surrounded by a translucent glowing geometric Islamic star-lattice dome barrier made of frosted crystal and fine gold filigree, dark obsidian studio background, high-contrast warm gold and emerald rim lighting, symbol of liberation and sanctuary, pure object art
+
+7) rain_bloom.png (سيد الاستغفار - الغيث والأرض الجدباء):
+3D cinematic nature render, cracked dry desert earth transitioning seamlessly as crystal-clear silver raindrops fall steadily from soft dark slate clouds, forming a pure flowing stream that brings fresh tiny emerald grass shoots out of the soil, soft golden horizon light breaking through, high-detail atmospheric render, uninhabited natural landscape
+
+8) salawat_lanterns.png (الصلاة على النبي ﷺ - تضاعف النور عشراً):
+3D minimalist geometric luxury render, a central warm golden lantern node surrounded harmoniously by ten softly glowing golden geometric floral light petals arranged in Islamic radial symmetry over a dark obsidian background, calm ambient volumetric glow, ultra-clean architectural aesthetic
+
+9) dawn_horizon.png (أذكار الصباح - انبلاج الفجر):
+3D minimalist landscape render, dark rugged desert mountain silhouettes at true dawn Fajr, a crisp horizontal ribbon of warm amber and rose-gold light spreading smoothly across the deep indigo sky, tranquil morning mist in the valley below, pure scenery, Unreal Engine 5
+
+10) dusk_sanctuary.png (أذكار المساء - حصن السكينة):
+3D architectural render, a serene geometric sandstone Islamic courtyard archway and protective stone wall at sunset dusk, soft warm lantern glow inside casting calm patterns across a dark floor while deep violet twilight settles peacefully outside, uninhabited architectural space
+
+11) still_lake.png (أذكار النوم - سكون البحيرة):
+3D tranquil nightscape, a completely still glass-like mountain lake reflecting a clear deep midnight-blue sky sprinkled with sharp distant stars and a thin crescent moon, absolute stillness and serenity, dark obsidian and muted gold accents
+
+12) card_scale.png (حديث البطاقة - رجحان لا إله إلا الله في الميزان):
+3D dramatic still-life render, a grand antique golden balance scale in a dark obsidian hall; on the left pan rests a tall stack of ninety-nine rolled aged parchment scrolls, while the right pan holds a single small luminous parchment card glowing warmly and outweighing the left pan firmly to the floor, clean symbolic still-life render, soft golden dust motes

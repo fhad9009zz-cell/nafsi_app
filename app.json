@@ -71,7 +71,13 @@
         }
       ],
       "expo-web-browser",
-      "expo-sqlite",
+      [
+        "expo-sqlite",
+        {
+          "enableFTS": true,
+          "useSQLCipher": false
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {

@@ -791,3 +791,20 @@ export function getSurahPageRange(surahNumber: number): { startPage: number; end
   const endPage = next ? Math.max(startPage, next.startPage) : 604;
   return { startPage, endPage };
 }
+
+let ayahPageLookupCache: Map<string, number> | null = null;
+
+export function getAyahPageNumber(surahNumber: number, ayahNumber: number): number {
+  if (!ayahPageLookupCache) {
+    const map = new Map<string, number>();
+    const bundle = getBundle();
+    for (const item of bundle.ayahs) {
+      map.set(`${item[0]}:${item[1]}`, item[2]);
+    }
+    ayahPageLookupCache = map;
+  }
+  return (
+    ayahPageLookupCache.get(`${surahNumber}:${ayahNumber}`) ??
+    getSurahMeta(surahNumber).startPage
+  );
+}

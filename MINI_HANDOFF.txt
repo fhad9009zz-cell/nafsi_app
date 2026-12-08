@@ -1,13 +1,20 @@
-[مرجع تسليم تطبيق نفسي Nafsi — محدّث]
-- البيئة: Expo SDK 58 (~58.1.1), React 19.3, RN 0.88.1, TS ~6.0, NativeWind 4 (withNativeWind محفوظ في metro.config.js).
-- القواعد: كل أمر يبدأ بـ cd ~/nafsi_app، بدون # في zsh، تقسيم الملفات > 130 سطر، بدون // ...، ميزانية 0$.
-- الشرع والرسومات: منع التجسيد، طمس الوجه والأصابع، منع السبحة، إلغاء وضع الأشبال، تدوير 4 صيغ، تصنيف الأحاديث الثلاثي، الأسماء التوقيفية. يُمنع رسم الشخصيات أو البحر أو اليد بالكود البدائي.
-- المنجز (0 أخطاء TS):
-  1) القرآن V2.2: دائرة آية واحدة فقط (حذف \u06DD)، ملء الفاتحة والبقرة، وضع سورة مستقلة، ومشغل تلاوة متواصل لـ 7 قراء (QuranPagePlayerBar.tsx).
-  2) التسبيح: عقد الأنامل الـ 12 وشرح مبسط بالعامية (بدون يد كرتونية).
-  3) المجالس: شات حي (Broadcast)، قفل المقاعد، 6 ألغاز مصورة تبدأ فوراً، وإلغاء المايك نهائياً.
-  4) الدعم والإدارة الحصرية (support.tsx)، ونظام الأذان في الخلفية وتجربة الصوت (lib/adhanNotifications.ts + profile.tsx)، وأوامر Imagen 4 في IMAGEN4_PROMPTS.txt.
-  5) فحص كل الأزرار في duas.tsx, modesty.tsx, auth.tsx, NafsiBottomDock.tsx مؤكّد 100%.
-- المتبقي عند التوسع:
-  1) بعد أن يولّد المستخدم صور Imagen 4 أو ملف GLB من Meshy ويضعها في assets/images/scenes/ أو assets/models/، اربطها بشاشة ثابتة 3D في الشاشة الرئيسية والتسبيح والألغاز.
-  2) إرشاد المستخدم خطوة بخطوة على Supabase SQL (phase1 + phase5_6) وGitHub Actions لبناء APK مجاني والنشر على Samsung Galaxy Store.
+[مرجع تسليم تطبيق نفسي Nafsi — محدّث ديسمبر 2026]
+- البيئة: Expo SDK ~58.1.1، React 19.3.0، RN 0.88.1، TypeScript ~6.0.3 Strict، NativeWind ^4.2.7 (withNativeWind محفوظ في metro.config.js)، Reanimated 4.7.1، Skia 2.14.0، FlashList ~2.3.2، expo-sqlite ~58.0.18 (enableFTS: true).
+- النشر المستهدف (ميزانية 0$): Samsung Galaxy Store (API 35+, 64-bit, 16KB)، Huawei AppGallery، Uptodown (تجنب Amazon Appstore).
+- قوانين Termux/zsh: يبدأ بـ cd ~/nafsi_app && ...، بلا تعليقات #، تنصيص حول الأقواس، تقسيم الملفات > 115 سطراً بـ > ثم >>، وختم المهام بـ npx tsc --noEmit.
+- الضوابط الشرعية الصارمة:
+  1) منع التجسيد المحرم للذات الإلهية أو الصفات أو العرش («كنز من كنوز الجنة» لا «تحت العرش») أو الملائكة أو الأنبياء أو الشيطان.
+  2) طمس ملامح الوجه ومنع رسم الشخصيات/البحر/اليد بالكود البدائي.
+  3) منع أيقونة/صورة سبحة الخرز نهائياً: التسبيح بعقد الأنامل الـ 12 فقط.
+  4) إلغاء «وضع الأشبال» بالكامل.
+  5) التصنيف الحديثي الثلاثي: sahih (#4E926E) / hasan_disputed (#C5A059) / weak_rejected (#C26D5B) في مرصد التحذير مع البديل الصحيح.
+  6) تدوير سنن التسبيح دبر الصلاة الأربع: (10×3، 25×4، 33+33+33+1، 33+33+34) مع المنع البرمجي validateAfterPrayerCounts لجمع 34 مع التهليل واستبعاد 11×3.
+  7) الأسماء التوقيفية: ASMA_ALLAH_99 (99 اسماً متعارفاً عليها بالضبط)، السِّتِّير لا الستار، المُعطي لا العاطي، النَّصير لا الناصر، الشَّافي اسم والمعافي صفة فعل، واقتران المتقابلات تلقائياً، ولفظ العوض الصحيح: «إنك لن تدع شيئاً لله عز وجل إلا بدلك الله به ما هو خير لك منه».
+  8) وحدة النفس: ثلاث حالات (الأمارة بالسوء، اللوامة، المطمئنة).
+- المنجز 100% (0 أخطاء TS):
+  1) القرآن V2.2 كاملاً + التجويد بـ Skia + التفسير + 7 قراء + الوقف + الربط الثنائي من وإلى الموسوعة (getAyahPageNumber + شارة العودة في app/quran.tsx + QuranEncyclopediaLinkCard في TafsirBottomSheet).
+  2) موسوعة الأسماء الحسنى الـ 99 والدعاء والأذكار (100%): app.json (enableFTS)، types/adhkar.ts، lib/arabicNormalize.ts، lib/encyclopediaDb.ts (SQLite + FTS5 + بديل للويب)، data/asmaAllah.ts (99 اسماً)، data/duasEncyclopedia.ts (الثناء الأربع + الإبراهيمية + 24 قرآنية بالسور + 16 نبياً + الجوامع + 10 صحابة)، data/adhkarDaily.ts (38 ذكراً يومياً)، data/warningObserver.ts (11 بند تحذير + آداب الدعاء + 12 وقت إجابة)، data/tasbihScenesData.ts (12 مشهداً)، store/useEncyclopediaStore.ts، البوابة الموحدة app/duas.tsx (بحث FTS5 + منشئ الدعاء التفاعلي 6 خطوات + القفز المباشر للمصحف)، ربط app/tasbih.tsx وexplore.tsx، وIMAGEN4_PROMPTS.txt.
+  3) المحفوظة والمجالس والدعم والملف الشخصي والعفة (modesty.tsx) بدون تغيير سلبي.
+- المتبقي لاحقاً:
+  1) توليد صور Imagen 4 الـ 12 من IMAGEN4_PROMPTS.txt ووضعها في assets/images/scenes/ وربطها في constants/sceneAssets.ts.
+  2) إعداد Supabase SQL وGitHub Actions للرفع النهائي على Samsung Galaxy Store وHuawei AppGallery.

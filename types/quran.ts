@@ -9,7 +9,15 @@ export type QuranThemeCategory =
 
 export type MushafViewMode = 'mushaf_page' | 'verse_cards' | 'compact_flow';
 
-export type MushafThemeMode = 'ivory_day' | 'slate_night';
+export type MushafThemeMode =
+  | 'ivory_day'
+  | 'white_blue'
+  | 'madinah_cream'
+  | 'mint_calm'
+  | 'sky_soft'
+  | 'slate_night'
+  | 'emerald_night'
+  | 'amoled_gold';
 
 export type TajweedPaletteId = 'calm_nafsi' | 'open_arabic' | 'easy_quran';
 

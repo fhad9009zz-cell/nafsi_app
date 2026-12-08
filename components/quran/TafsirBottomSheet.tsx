@@ -21,6 +21,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { QuranEncyclopediaLinkCard } from '@/components/quran/QuranEncyclopediaLinkCard';
 import { TajweedSkiaText } from '@/components/quran/TajweedSkiaText';
 import { useNafsiTheme } from '@/constants/theme';
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
@@ -357,6 +358,11 @@ export function TafsirBottomSheet({
               ) : null}
             </View>
 
+            <QuranEncyclopediaLinkCard
+              surah={ayah.surah}
+              ayah={ayah.ayah}
+              onCloseSheet={onClose}
+            />
             <View className="flex-row items-center gap-2">
               <Pressable onPress={() => { void handleShareAyah(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl border py-2">
                 <Share2 size={14} color={theme.textPrimary} />

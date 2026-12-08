@@ -13,7 +13,9 @@ import {
   type WebViewMessageEvent,
   type WebViewProps,
 } from 'react-native-webview';
+import { Hero3DBackdrop } from '@/components/stage/Hero3DBackdrop.native';
 import { SkiaHeroStage } from '@/components/stage/SkiaHeroStage.native';
+import { SCENE_ASSETS } from '@/constants/sceneAssets';
 import {
   buildNafsiThreeHtml,
   type CameraPresetMode,
@@ -196,6 +198,21 @@ export const Nafsi3DStage = React.forwardRef<
   };
 
   if (!shouldRenderWebView) {
+    if (SCENE_ASSETS.hero_oasis) {
+      return (
+        <Hero3DBackdrop
+          gender={gender}
+          phase={phase}
+          posture={posture}
+          evolutionLevel={evolutionLevel}
+          auraBoost={auraBoost}
+          transitiveStarsCount={transitiveStarsCount}
+          cameraPreset={cameraPreset}
+          actionTrigger={actionTrigger}
+          onSceneTap={onSceneTap}
+        />
+      );
+    }
     return (
       <SkiaHeroStage
         gender={gender}

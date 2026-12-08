@@ -295,8 +295,7 @@ export default function ExploreTab() {
                 style={{ color: theme.textMuted }}
                 className="text-[11px] text-right leading-5"
               >
-                يد تسبح بالأنامل (بلا سبحة خرز) + تدوير صيغ دبر الصلاة الأربع +
-                مشاهد زبد البحر وغراس الجنة والميزان
+                عقد الأنامل الـ 12 (بلا سبحة خرز) + تدوير صيغ دبر الصلاة الأربع + 12 مشهداً بصرياً شرعياً
               </Text>
             </View>
             <View
@@ -320,14 +319,13 @@ export default function ExploreTab() {
                 style={{ color: theme.textPrimary }}
                 className="text-sm font-bold mb-0.5"
               >
-                مُرشد الدعاء والأسماء الحسنى والأنبياء
+                موسوعة الدعاء والأسماء الـ 99 ومُنشئ الدعاء
               </Text>
               <Text
                 style={{ color: theme.textMuted }}
                 className="text-[11px] text-right leading-5"
               >
-                أدعية الأنبياء الاثني عشر، أذكار الصباح والمساء والنوم والصحابة،
-                ومرصد التحذير من الأحاديث الضعيفة
+                99 اسماً توقيفياً، مُنشئ الدعاء (6 خطوات)، القرآن والأنبياء 16 والصحابة، الأذكار اليومية، ومرصد التحذير مرتبطة بالمصحف
               </Text>
             </View>
             <View
