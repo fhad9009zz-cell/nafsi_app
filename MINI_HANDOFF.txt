@@ -1,7 +1,6 @@
 [مرجع تسليم تطبيق نفسي Nafsi — محدّث ديسمبر 2026]
 - البيئة: Expo SDK ~58.1.1، React 19.3.0، RN 0.88.1، TypeScript ~6.0.3 Strict، NativeWind ^4.2.7 (withNativeWind محفوظ في metro.config.js)، Reanimated 4.7.1، Skia 2.14.0، FlashList ~2.3.2، expo-sqlite ~58.0.18 (enableFTS: true).
 - النشر المستهدف (ميزانية 0$): Samsung Galaxy Store (API 35+, 64-bit, 16KB)، Huawei AppGallery، Uptodown (تجنب Amazon Appstore).
-- قوانين Termux/zsh: يبدأ بـ cd ~/nafsi_app && ...، بلا تعليقات #، تنصيص حول الأقواس، تقسيم الملفات > 115 سطراً بـ > ثم >>، وختم المهام بـ npx tsc --noEmit.
 - الضوابط الشرعية الصارمة:
   1) منع التجسيد المحرم للذات الإلهية أو الصفات أو العرش («كنز من كنوز الجنة» لا «تحت العرش») أو الملائكة أو الأنبياء أو الشيطان.
   2) طمس ملامح الوجه ومنع رسم الشخصيات/البحر/اليد بالكود البدائي.
@@ -13,8 +12,7 @@
   8) وحدة النفس: ثلاث حالات (الأمارة بالسوء، اللوامة، المطمئنة).
 - المنجز 100% (0 أخطاء TS):
   1) القرآن V2.2 كاملاً + التجويد بـ Skia + التفسير + 7 قراء + الوقف + الربط الثنائي من وإلى الموسوعة (getAyahPageNumber + شارة العودة في app/quran.tsx + QuranEncyclopediaLinkCard في TafsirBottomSheet).
-  2) موسوعة الأسماء الحسنى الـ 99 والدعاء والأذكار (100%): app.json (enableFTS)، types/adhkar.ts، lib/arabicNormalize.ts، lib/encyclopediaDb.ts (SQLite + FTS5 + بديل للويب)، data/asmaAllah.ts (99 اسماً)، data/duasEncyclopedia.ts (الثناء الأربع + الإبراهيمية + 24 قرآنية بالسور + 16 نبياً + الجوامع + 10 صحابة)، data/adhkarDaily.ts (38 ذكراً يومياً)، data/warningObserver.ts (11 بند تحذير + آداب الدعاء + 12 وقت إجابة)، data/tasbihScenesData.ts (12 مشهداً)، store/useEncyclopediaStore.ts، البوابة الموحدة app/duas.tsx (بحث FTS5 + منشئ الدعاء التفاعلي 6 خطوات + القفز المباشر للمصحف)، ربط app/tasbih.tsx وexplore.tsx، وIMAGEN4_PROMPTS.txt.
-  3) المحفوظة والمجالس والدعم والملف الشخصي والعفة (modesty.tsx) بدون تغيير سلبي.
+  2) موسوعة الأسماء الحسنى الـ 99 + 12 حاجةً حياتيةً + 20 صيغة ثناء قرآنية ونبوية + مُنشئ الدعاء 6 خطوات + 24 قرآنية بالسور + 16 نبياً + جوامع النبي ﷺ + 10 صحابة (مرفوع/موقوف) + 38 ذكراً + 11 بند تحذير + 12 وقت إجابة + SQLite FTS5 (v2) + محرك البحث الشامل في app/(tabs)/explore.tsx + ربط app/tasbih.tsx و IMAGEN4_PROMPTS.txt.
 - المتبقي لاحقاً:
-  1) توليد صور Imagen 4 الـ 12 من IMAGEN4_PROMPTS.txt ووضعها في assets/images/scenes/ وربطها في constants/sceneAssets.ts.
-  2) إعداد Supabase SQL وGitHub Actions للرفع النهائي على Samsung Galaxy Store وHuawei AppGallery.
+  1) بعد توليد صور Imagen 4 الـ 12 من IMAGEN4_PROMPTS.txt ومراجعة ملفات الـ 3D (VisualRiddleCard.tsx، Nafsi3DStage.native.tsx، Hero3DBackdrop.native.tsx، scripts/sync_scene_assets.mjs) وربط الصور في constants/sceneAssets.ts.
+  2) إعداد Supabase SQL وGitHub Actions للرفع النهائي على Samsung Galaxy Store وHuawei AppGallery وUptodown.

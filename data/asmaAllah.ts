@@ -58,11 +58,17 @@ export const ASMA_LIFE_NEED_LABELS: Record<
   { labelAr: string; hintAr: string }
 > = {
   distress: { labelAr: 'تفريج الكرب والهم', hintAr: 'عند الضيق والخوف والشدة' },
-  provision: { labelAr: 'طلب الرزق والبركة', hintAr: 'للغنى الحلال والفتح' },
+  provision: { labelAr: 'الرزق وقضاء الدين', hintAr: 'للغنى الحلال والفتح والبركة' },
+  marriage_family: { labelAr: 'الزواج والذرية والبيت', hintAr: 'لقرة العين والمودة والاستقرار' },
   guidance: { labelAr: 'الهداية والثبات', hintAr: 'للطمأنينة واليقين والرشد' },
   concealment: { labelAr: 'الستر والحفظ', hintAr: 'لصيانة العرض والدين والأهل' },
   healing: { labelAr: 'الشفاء والعافية', hintAr: 'لأسقام البدن وأدواء القلب' },
   repentance: { labelAr: 'التوبة والمغفرة', hintAr: 'لمحو الذنوب وتجديد العهد' },
+  parents_kin: { labelAr: 'بر الوالدين وصلة الرحم', hintAr: 'للمغفرة والبر وجمع الشمل' },
+  knowledge_work: { labelAr: 'العلم النافع وتيسير العمل', hintAr: 'لشرح الصدر والإتقان والحكمة' },
+  victory_justice: { labelAr: 'النصر ورفع الظلم', hintAr: 'للاستعانة عند البغي والتعدي' },
+  travel_safety: { labelAr: 'السفر والمداخل والمخارج', hintAr: 'للحفظ والسلامة في المسير' },
+  gratitude: { labelAr: 'شكر النعم ودوامها', hintAr: 'لتقييد النعم وزيادة التوفيق' },
 };
 
 interface RawAsmaSpec {
@@ -85,11 +91,17 @@ interface RawAsmaSpec {
 function makeAsma(x: RawAsmaSpec): AsmaAllahEntry {
   const needs: Record<AsmaLifeNeedKey, string> = {
     distress: `${x.voc}، فرّج همّي وكربي واجعل لي من كل ضيق مخرجاً.`,
-    provision: `${x.voc}، ارزقني رزقاً حلالاً طيباً مباركاً فيه.`,
+    provision: `${x.voc}، ارزقني رزقاً حلالاً طيباً مباركاً فيه واقضِ ديني.`,
+    marriage_family: `${x.voc}، هب لي زواجاً صالحاً وذريةً طيبةً تقرّ بها عيني.`,
     guidance: `${x.voc}، اهدِ قلبي إلى الحق وثبّتني على صراطك المستقيم.`,
     concealment: `${x.voc}، استر عيبي وآمن روعتي واحفظني من الفتن.`,
     healing: `${x.voc}، اشفِ بدني وقلبي وعافني من كل سقم وبلاء.`,
     repentance: `${x.voc}، اغفر ذنوبي كلها وتُب عليّ توبةً نصوحاً.`,
+    parents_kin: `${x.voc}، اغفر لي ولوالديّ وارزقني برّهما وصلة رحمي.`,
+    knowledge_work: `${x.voc}، علّمني ما ينفعني واشرح صدري ويسّر لي أمري.`,
+    victory_justice: `${x.voc}، انصرني على من ظلمني واكفني شر كل معتدٍ.`,
+    travel_safety: `${x.voc}، احفظني في سفري ومدخلي ومخرجي وبارك مسيري.`,
+    gratitude: `${x.voc}، أوزعني أن أشكر نعمتك وأعنّي على ذكرك وحسن عبادتك.`,
   };
   needs[x.need] = x.dua;
   return {
@@ -223,10 +235,16 @@ export function getRecommendedAsmaForNeed(need: AsmaLifeNeedKey): readonly AsmaA
   const priorityIdsByNeed: Record<AsmaLifeNeedKey, readonly string[]> = {
     distress: ['al_hayy', 'al_qayyum', 'al_latif', 'al_hasib', 'al_wakil', 'al_mujib'],
     provision: ['ar_razzaq', 'al_wahhab', 'al_fattah', 'al_ghaniyy', 'al_muti', 'al_jawad'],
+    marriage_family: ['al_wahhab', 'al_wadud', 'al_karim', 'ar_razzaq', 'al_latif'],
     guidance: ['al_hadi', 'an_nur', 'al_hakim', 'al_alim', 'al_wadud', 'al_waliyy'],
     concealment: ['as_sittir', 'al_hafiz_h', 'al_ghafur', 'al_muhaymin', 'al_hayiyy'],
     healing: ['ash_shafi', 'as_salam', 'al_qadir', 'al_qawiyy', 'al_latif'],
     repentance: ['at_tawwab', 'al_ghaffar', 'al_afuww', 'al_ghafur', 'al_halim'],
+    parents_kin: ['al_barr', 'ar_rahim', 'ar_rauf', 'al_ghafur', 'ash_shakur'],
+    knowledge_work: ['al_alim', 'al_hakim', 'al_fattah', 'al_mubin', 'an_nur'],
+    victory_justice: ['an_nasir', 'al_aziz', 'al_qawiyy', 'al_jabbar', 'al_hakam'],
+    travel_safety: ['al_hafiz_h', 'as_salam', 'al_wakil', 'ar_rafiq', 'al_mawla'],
+    gratitude: ['ash_shakur', 'al_hamid', 'al_mannan', 'al_muti', 'al_jawad'],
   };
   const prioritySet = new Set(priorityIdsByNeed[need]);
   return ASMA_ALLAH_99.filter((a) => prioritySet.has(a.id));

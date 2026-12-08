@@ -8,6 +8,7 @@ import { useNafsiTheme } from '@/constants/theme';
 import { ADHKAR_DAILY_ENTRIES } from '@/data/adhkarDaily';
 import {
   PROPHETIC_JAWAMI_DUAS,
+  PROPHETIC_THANA_FORMULAS,
   PROPHETS_16_DUAS,
   QURANIC_DUAS,
   SAHABA_DUAS,
@@ -23,7 +24,7 @@ import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import type { DhikrEntry, DhikrPeriod, DuaEntry, WarningItem } from '@/types/adhkar';
 
-type DuasSubTab = 'quranic' | 'prophets' | 'jawami' | 'sahaba' | 'times';
+type DuasSubTab = 'thana' | 'quranic' | 'prophets' | 'jawami' | 'sahaba' | 'times';
 
 export function DuasEncyclopediaSection({
   onOpenEvidence,
@@ -36,6 +37,7 @@ export function DuasEncyclopediaSection({
   const toggleFavoriteDua = useEncyclopediaStore((s) => s.toggleFavoriteDua);
 
   const subTabs: { id: DuasSubTab; label: string }[] = [
+    { id: 'thana', label: 'الثناء والتعظيم (20)' },
     { id: 'quranic', label: 'القرآن (24)' },
     { id: 'prophets', label: 'الأنبياء (16)' },
     { id: 'jawami', label: 'جوامع النبي ﷺ' },
@@ -44,6 +46,7 @@ export function DuasEncyclopediaSection({
   ];
 
   const activeDuas = useMemo<readonly DuaEntry[]>(() => {
+    if (subTab === 'thana') return PROPHETIC_THANA_FORMULAS;
     if (subTab === 'quranic') return QURANIC_DUAS;
     if (subTab === 'prophets') return PROPHETS_16_DUAS;
     if (subTab === 'jawami') return PROPHETIC_JAWAMI_DUAS;

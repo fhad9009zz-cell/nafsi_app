@@ -80,7 +80,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
   makeDhikr({ id: 'abs_nakhla', period: 'ABSOLUTE', title: 'غرس نخلة في الجنة', text: 'سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ', repeat: 33, grade: 'SAHIH_THABIT', gNote: 'سنن الترمذي (3464) وحسنه الألباني.', src: 'الترمذي', scene: 'vs_paradise_plants' }),
 ];
 
-export const ENCYCLOPEDIA_SEED_VERSION = 'nafsi_enc_2026_12_v1';
+export const ENCYCLOPEDIA_SEED_VERSION = 'nafsi_enc_2026_12_v2';
 
 export function buildEncyclopediaSeedBundle(): EncyclopediaSeedBundle {
   return {

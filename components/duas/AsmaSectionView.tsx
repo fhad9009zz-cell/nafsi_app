@@ -21,10 +21,16 @@ interface AsmaSectionViewProps {
 const NEED_FILTERS: readonly AsmaLifeNeedKey[] = [
   'distress',
   'provision',
+  'marriage_family',
   'guidance',
   'concealment',
   'healing',
   'repentance',
+  'parents_kin',
+  'knowledge_work',
+  'victory_justice',
+  'travel_safety',
+  'gratitude',
 ];
 
 export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
@@ -95,7 +101,7 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
             backgroundColor: selectedNeed === 'all' ? theme.sage : theme.surface,
             borderColor: selectedNeed === 'all' ? theme.sage : theme.border,
           }}
-          className="rounded-2xl border px-3 py-1.5"
+          className="rounded-2xl border px-2.5 py-1"
         >
           <Text
             style={{ color: selectedNeed === 'all' ? '#FFFFFF' : theme.textPrimary }}

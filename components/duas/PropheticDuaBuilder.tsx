@@ -1,5 +1,6 @@
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw, Share2, Sparkles } from 'lucide-react-native';
-import React, { useMemo } from 'react';
+import { useRouter } from 'expo-router';
+import { BookOpen, Check, CheckCircle2, ChevronLeft, ChevronRight, RotateCcw, Share2, Sparkles } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
 import { Pressable, Share, Text, TextInput, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 import { ASMA_LIFE_NEED_LABELS, getAsmaById, getRecommendedAsmaForNeed } from '@/data/asmaAllah';
@@ -9,6 +10,8 @@ import {
   getDuasForNeedKey,
 } from '@/data/duasEncyclopedia';
 import { DUA_ETIQUETTE_GUIDE } from '@/data/warningObserver';
+import { getAyahPageNumber } from '@/lib/quranDb';
+import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import { useEncyclopediaStore, type DuaBuilderStep } from '@/store/useEncyclopediaStore';
 import type { AsmaLifeNeedKey } from '@/types/adhkar';
 
@@ -24,14 +27,22 @@ const STEP_TITLES: readonly { step: DuaBuilderStep; shortAr: string; fullAr: str
 const NEED_KEYS: readonly AsmaLifeNeedKey[] = [
   'distress',
   'provision',
+  'marriage_family',
   'guidance',
   'concealment',
   'healing',
   'repentance',
+  'parents_kin',
+  'knowledge_work',
+  'victory_justice',
+  'travel_safety',
+  'gratitude',
 ];
 
 export function PropheticDuaBuilder() {
   const theme = useNafsiTheme();
+  const router = useRouter();
+  const [thanaFilter, setThanaFilter] = useState<'all' | 'quran' | 'sunnah'>('all');
   const builder = useEncyclopediaStore((s) => s.builder);
   const setStep = useEncyclopediaStore((s) => s.setBuilderStep);
   const togglePrep = useEncyclopediaStore((s) => s.toggleBuilderPrep);
@@ -43,6 +54,16 @@ export function PropheticDuaBuilder() {
   const setPetition = useEncyclopediaStore((s) => s.setPersonalPetition);
   const advanceRep = useEncyclopediaStore((s) => s.advanceBuilderRepetition);
   const resetDraft = useEncyclopediaStore((s) => s.resetBuilderDraft);
+
+  const filteredThana = useMemo(() => {
+    if (thanaFilter === 'quran') {
+      return PROPHETIC_THANA_FORMULAS.filter((t) => t.attributionStatus === 'QURAN');
+    }
+    if (thanaFilter === 'sunnah') {
+      return PROPHETIC_THANA_FORMULAS.filter((t) => t.attributionStatus !== 'QURAN');
+    }
+    return PROPHETIC_THANA_FORMULAS;
+  }, [thanaFilter]);
 
   const activeThana = useMemo(
     () => PROPHETIC_THANA_FORMULAS.find((t) => t.id === builder.thanaId) ?? PROPHETIC_THANA_FORMULAS[0],
@@ -209,12 +230,44 @@ export function PropheticDuaBuilder() {
               </Text>
             ))}
           </View>
+          <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-3 gap-1">
+            <Text style={{ color: theme.sage }} className="text-xs font-bold text-right">
+              خلاصة طريقة الدعاء الصحيحة (حديث فضالة بن عبيد):
+            </Text>
+            <Text style={{ color: theme.textPrimary }} className="text-[11px] text-right leading-5">
+              ابدأ بتحميد الله والثناء عليه (بآيات القرآن أو الثناء النبوي) ثم صلِّ على النبي ﷺ، ثم اعترف بذنبك وتوسّل بأسماء الله الحسنى المناسبة، ثم ادعُ بجوامع الدعاء وحاجتك الخاصة بقلب موقن وكرّرها ثلاثاً، واختم بالصلاة على النبي ﷺ وقول «آمين».
+            </Text>
+          </View>
         </View>
       ) : null}
 
       {builder.step === 1 ? (
         <View className="gap-2.5">
-          {PROPHETIC_THANA_FORMULAS.map((f) => {
+          <View className="flex-row-reverse flex-wrap gap-1.5">
+            {[
+              { id: 'all' as const, label: 'الكل (20)' },
+              { id: 'quran' as const, label: 'ثناء قرآني (14)' },
+              { id: 'sunnah' as const, label: 'ثناء نبوي (6)' },
+            ].map((tf) => {
+              const on = thanaFilter === tf.id;
+              return (
+                <Pressable
+                  key={tf.id}
+                  onPress={() => setThanaFilter(tf.id)}
+                  style={{
+                    backgroundColor: on ? theme.gold : theme.surface,
+                    borderColor: on ? theme.gold : theme.border,
+                  }}
+                  className="rounded-2xl border px-3 py-1.5"
+                >
+                  <Text style={{ color: on ? '#101413' : theme.textPrimary }} className="text-xs font-bold">
+                    {tf.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {filteredThana.map((f) => {
             const active = builder.thanaId === f.id;
             return (
               <Pressable
@@ -237,6 +290,24 @@ export function PropheticDuaBuilder() {
                 <Text style={{ color: theme.textPrimary }} className="text-sm leading-7 text-right font-semibold">
                   {f.textDiacritized}
                 </Text>
+                {f.quranRef ? (
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      const q = f.quranRef!;
+                      const page = getAyahPageNumber(q.surah, q.ayah);
+                      const jump = prepareQuranJumpAndReturn({ ...q, page }, f.title, '/duas');
+                      router.push({ pathname: '/quran', params: jump });
+                    }}
+                    style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                    className="self-end rounded-xl border px-2.5 py-1 flex-row-reverse items-center gap-1 mt-2"
+                  >
+                    <BookOpen size={12} color={theme.sage} />
+                    <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
+                      اقرأ في المصحف
+                    </Text>
+                  </Pressable>
+                ) : null}
               </Pressable>
             );
           })}

@@ -181,10 +181,16 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
         const defaultsByNeed: Record<AsmaLifeNeedKey, { asma: string[]; dua: string }> = {
           distress: { asma: ['al_hayy', 'al_qayyum'], dua: 'pj_karb_azim' },
           provision: { asma: ['ar_razzaq', 'al_wahhab'], dua: 'pj_dayn_ali' },
+          marriage_family: { asma: ['al_wahhab', 'al_wadud'], dua: 'qd_furqan_74' },
           guidance: { asma: ['al_hadi', 'an_nur'], dua: 'qd_fatiha_6' },
           concealment: { asma: ['as_sittir', 'al_hafiz_h'], dua: 'pj_thabat_qalb' },
           healing: { asma: ['ash_shafi', 'as_salam'], dua: 'p_ayyub' },
           repentance: { asma: ['at_tawwab', 'al_ghaffar'], dua: 'pj_sayyid_istighfar' },
+          parents_kin: { asma: ['al_barr', 'ar_rahim'], dua: 'qd_ibrahim_40' },
+          knowledge_work: { asma: ['al_alim', 'al_hakim'], dua: 'qd_taha_25' },
+          victory_justice: { asma: ['an_nasir', 'al_aziz'], dua: 'qd_baqara_250' },
+          travel_safety: { asma: ['al_hafiz_h', 'al_wakil'], dua: 'qd_isra_80' },
+          gratitude: { asma: ['ash_shakur', 'al_hamid'], dua: 'qd_naml_19' },
         };
         const preset = defaultsByNeed[needKey];
         set({

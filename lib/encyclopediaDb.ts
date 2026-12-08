@@ -404,10 +404,16 @@ interface SceneRow {
 const EMPTY_LIFE_DUAS: Record<AsmaLifeNeedKey, string> = {
   distress: '',
   provision: '',
+  marriage_family: '',
   guidance: '',
   concealment: '',
   healing: '',
   repentance: '',
+  parents_kin: '',
+  knowledge_work: '',
+  victory_justice: '',
+  travel_safety: '',
+  gratitude: '',
 };
 
 export async function getAllAsmaFromDb(): Promise<AsmaAllahEntry[]> {

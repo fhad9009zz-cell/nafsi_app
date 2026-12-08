@@ -19,10 +19,16 @@ export type DualNamePairing = {
 export type AsmaLifeNeedKey =
   | 'distress'
   | 'provision'
+  | 'marriage_family'
   | 'guidance'
   | 'concealment'
   | 'healing'
-  | 'repentance';
+  | 'repentance'
+  | 'parents_kin'
+  | 'knowledge_work'
+  | 'victory_justice'
+  | 'travel_safety'
+  | 'gratitude';
 
 export interface AsmaAllahEntry {
   id: string;
