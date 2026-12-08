@@ -12,26 +12,59 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const MUEZZIN_CHANNEL_MAP: Record<
+export const MUEZZIN_CHANNEL_MAP: Record<
   MuezzinChoice,
   { channelId: string; soundFile: string; labelAr: string }
 > = {
+  makkah: {
+    channelId: 'nafsi_adhan_makkah_v2',
+    soundFile: 'adhan_makkah_haram.mp3',
+    labelAr: 'أذان الحرم المكي (علي ملا)',
+  },
+  madinah: {
+    channelId: 'nafsi_adhan_madinah_v2',
+    soundFile: 'adhan_madinah_haram.mp3',
+    labelAr: 'أذان المسجد النبوي',
+  },
+  dosari: {
+    channelId: 'nafsi_adhan_dosari_v2',
+    soundFile: 'adhan_yasser_dosari.mp3',
+    labelAr: 'أذان ياسر الدوسري',
+  },
+  zahrani: {
+    channelId: 'nafsi_adhan_zahrani_v2',
+    soundFile: 'adhan_mansour_zahrani.mp3',
+    labelAr: 'أذان منصور الزهراني',
+  },
   raad: {
-    channelId: 'nafsi_adhan_raad_v1',
+    channelId: 'nafsi_adhan_raad_v2',
     soundFile: 'adhan_raad_kurdi.mp3',
     labelAr: 'أذان رعد الكردي',
   },
   marwan: {
-    channelId: 'nafsi_adhan_marwan_v1',
+    channelId: 'nafsi_adhan_marwan_v2',
     soundFile: 'adhan_muhammad_marwan.mp3',
     labelAr: 'أذان محمد مروان',
   },
   chime: {
-    channelId: 'nafsi_adhan_chime_v1',
+    channelId: 'nafsi_adhan_chime_v2',
     soundFile: 'nafsi_adhan_chime.wav',
     labelAr: 'تنبيه هادئ للصلاة',
   },
 };
+
+async function createAndroidChannel(choice: MuezzinChoice): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  const meta = MUEZZIN_CHANNEL_MAP[choice];
+  await Notifications.setNotificationChannelAsync(meta.channelId, {
+    name: meta.labelAr,
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: meta.soundFile,
+    vibrationPattern: [0, 300, 200, 300],
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    enableVibrate: true,
+  });
+}
 
 export async function ensureAdhanPermissionsAndChannel(
   muezzin: MuezzinChoice
@@ -39,16 +72,9 @@ export async function ensureAdhanPermissionsAndChannel(
   if (Platform.OS === 'web') return false;
 
   try {
-    const meta = MUEZZIN_CHANNEL_MAP[muezzin];
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(meta.channelId, {
-        name: meta.labelAr,
-        importance: Notifications.AndroidImportance.HIGH,
-        sound: meta.soundFile,
-        vibrationPattern: [0, 300, 200, 300],
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-        enableVibrate: true,
-      });
+    await createAndroidChannel(muezzin);
+    if (muezzin !== 'chime') {
+      await createAndroidChannel('chime');
     }
 
     const { status: existing } = await Notifications.getPermissionsAsync();
@@ -118,7 +144,7 @@ export async function rescheduleAdhanNotifications(params: {
             content: {
               title: `تبقى 5 دقائق على صلاة ${p.name}`,
               body: 'تهيأ للوضوء والاستعداد للصلاة في وقتها.',
-              sound: 'nafsi_adhan_chime.wav',
+              sound: MUEZZIN_CHANNEL_MAP.chime.soundFile,
             },
             trigger: {
               type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -146,7 +172,7 @@ export async function triggerTestAdhanNotification(
   await Notifications.scheduleNotificationAsync({
     content: {
       title: `تجربة ${meta.labelAr} — نفسي`,
-      body: 'سيعمل صوت الأذان كاملاً في الخلفية عند بناء APK وتثبيته على جهازك.',
+      body: 'سيعمل صوت الأذان في الخلفية عند بناء APK وتثبيته على جهازك.',
       sound: meta.soundFile,
     },
     trigger: {

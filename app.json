@@ -60,6 +60,10 @@
         "expo-notifications",
         {
           "sounds": [
+            "./assets/sounds/adhan_makkah_haram.mp3",
+            "./assets/sounds/adhan_madinah_haram.mp3",
+            "./assets/sounds/adhan_yasser_dosari.mp3",
+            "./assets/sounds/adhan_mansour_zahrani.mp3",
             "./assets/sounds/adhan_raad_kurdi.mp3",
             "./assets/sounds/adhan_muhammad_marwan.mp3",
             "./assets/sounds/nafsi_adhan_chime.wav"

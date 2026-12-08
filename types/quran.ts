@@ -22,7 +22,10 @@ export type QuranReciterId =
   | 'Abdul_Basit_Murattal_192kbps'
   | 'Minshawy_Murattal_128kbps'
   | 'Husary_128kbps'
-  | 'Hudhaify_128kbps';
+  | 'Hudhaify_128kbps'
+  | 'Saood_ash-Shuraym_128kbps'
+  | 'mp3q_khalid_jalil'
+  | 'mp3q_badr_turki';
 
 export type TajweedRuleKey =
   | 'ghunnah'

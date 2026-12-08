@@ -3,11 +3,11 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Bookmark, ChevronLeft, ChevronRight, Heart, Pause, Play, Share2, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
-import { QURAN_RECITERS } from '@/components/quran/QuranPagePlayerBar';
 import { TajweedSkiaText } from '@/components/quran/TajweedSkiaText';
 import { useNafsiTheme } from '@/constants/theme';
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
 import { detectWaqfMarksInText, getQuranThemeMeta } from '@/data/waqfGlossary';
+import { getReciterMeta, resolveAyahAudioTarget, type ResolvedAyahAudio } from '@/lib/quranAudioTimings';
 import { getSurahMeta, getTafsirBySource } from '@/lib/quranDb';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { QuranAyahRecord, SelectedTafsirSource, TajweedSpan, WaqfMarkInfo } from '@/types/quran';
@@ -50,6 +50,8 @@ export function TafsirBottomSheet({
   const player = useAudioPlayer(null);
   const audioStatus = useAudioPlayerStatus(player);
   const loadedUrlRef = useRef<string | null>(null);
+  const pendingSeekSecRef = useRef<number | null>(null);
+  const resolvedRef = useRef<ResolvedAyahAudio | null>(null);
 
   const reciterId = useQuranStore((s) => s.reciterId ?? 'Alafasy_128kbps');
   const tafsirSource = useQuranStore((s) => s.tafsirSource ?? 'muyassar');
@@ -78,12 +80,37 @@ export function TafsirBottomSheet({
     setFocusedTajweed(initialTajweedSpan ?? null);
     setAudioNotice(null);
     loadedUrlRef.current = null;
+    pendingSeekSecRef.current = null;
+    resolvedRef.current = null;
     try {
       player.pause();
     } catch {
       // ignore
     }
   }, [ayah?.surah, ayah?.ayah, visible, player, waqfMarks, initialTajweedSpan]);
+
+  useEffect(() => {
+    if (pendingSeekSecRef.current !== null && audioStatus.duration > 0) {
+      const target = pendingSeekSecRef.current;
+      pendingSeekSecRef.current = null;
+      void player.seekTo(target);
+      return;
+    }
+    const r = resolvedRef.current;
+    if (
+      r?.mode === 'timed_surah' &&
+      r.endSec !== null &&
+      audioStatus.playing &&
+      audioStatus.duration > 0 &&
+      audioStatus.currentTime >= r.endSec - 0.1
+    ) {
+      try {
+        player.pause();
+      } catch {
+        // ignore
+      }
+    }
+  }, [audioStatus.currentTime, audioStatus.duration, audioStatus.playing, player]);
 
   useEffect(() => {
     if (!visible || !ayah) return;
@@ -111,7 +138,7 @@ export function TafsirBottomSheet({
 
   const isAyahBookmarked = ayahBookmarks.some((b) => b.surah === ayah.surah && b.ayah === ayah.ayah);
   const themeMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, theme.isDark) : null;
-  const reciterLabel = QURAN_RECITERS.find((r) => r.id === reciterId)?.label ?? 'العفاسي';
+  const reciterMeta = getReciterMeta(reciterId);
   const focusedTajweedMeta = focusedTajweed ? getTajweedRuleMeta(focusedTajweed.rule) : null;
 
   const handleToggleAudio = async () => {
@@ -122,12 +149,20 @@ export function TafsirBottomSheet({
         return;
       }
       onRequestPausePagePlayer?.();
-      const sPad = String(ayah.surah).padStart(3, '0');
-      const aPad = String(ayah.ayah).padStart(3, '0');
-      const streamUrl = `https://everyayah.com/data/${reciterId}/${sPad}${aPad}.mp3`;
-      if (loadedUrlRef.current !== streamUrl) {
-        player.replace({ uri: streamUrl });
-        loadedUrlRef.current = streamUrl;
+      const target = await resolveAyahAudioTarget(reciterId, ayah.surah, ayah.ayah);
+      resolvedRef.current = target;
+      if (target.mode === 'full_surah') {
+        setAudioNotice(`${reciterMeta.label}: يتم تشغيل تلاوة السورة كاملةً لعدم توفر تقسيم آيات لهذا القارئ.`);
+      }
+      if (loadedUrlRef.current !== target.url) {
+        pendingSeekSecRef.current =
+          target.mode === 'timed_surah' && target.startSec !== null && target.startSec > 0.25
+            ? target.startSec
+            : null;
+        player.replace({ uri: target.url });
+        loadedUrlRef.current = target.url;
+      } else if (target.mode === 'timed_surah' && target.startSec !== null) {
+        await player.seekTo(target.startSec);
       } else if (audioStatus.duration > 0 && audioStatus.currentTime >= audioStatus.duration - 0.25) {
         await player.seekTo(0);
       }
@@ -278,7 +313,7 @@ export function TafsirBottomSheet({
               </View>
             ) : null}
 
-            {audioNotice ? <Text style={{ color: theme.coral }} className="text-[11px] font-semibold text-right mb-3">{audioNotice}</Text> : null}
+            {audioNotice ? <Text style={{ color: theme.gold }} className="text-[11px] font-semibold text-right mb-3">{audioNotice}</Text> : null}
 
             <View className="flex-row items-center gap-1.5">
               <Pressable onPress={() => { void handleShareAyah(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2.5 items-center justify-center">
@@ -302,7 +337,7 @@ export function TafsirBottomSheet({
               </Pressable>
               <Pressable onPress={() => { void handleToggleAudio(); }} style={{ backgroundColor: theme.sage }} className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl py-2.5 px-2">
                 {audioStatus.playing ? <Pause size={15} color="#FFFFFF" /> : <Play size={15} color="#FFFFFF" />}
-                <Text numberOfLines={1} className="text-white text-[11px] font-bold">{audioStatus.playing ? 'إيقاف' : `استماع (${reciterLabel})`}</Text>
+                <Text numberOfLines={1} className="text-white text-[11px] font-bold">{audioStatus.playing ? 'إيقاف' : `استماع (${reciterMeta.label})`}</Text>
               </Pressable>
             </View>
           </ScrollView>

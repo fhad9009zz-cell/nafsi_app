@@ -2,7 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-export type MuezzinChoice = 'raad' | 'marwan' | 'chime';
+export type MuezzinChoice =
+  | 'makkah'
+  | 'madinah'
+  | 'dosari'
+  | 'zahrani'
+  | 'raad'
+  | 'marwan'
+  | 'chime';
 
 export interface AppPrefsState {
   preferredSoundEnabled: boolean;
@@ -21,7 +28,7 @@ export const useAppPrefsStore = create<AppPrefsState>()(
       preferredSoundEnabled: true,
       adhanEnabled: false,
       preReminderEnabled: true,
-      muezzin: 'raad',
+      muezzin: 'makkah',
       togglePreferredSound: () =>
         set((state) => ({
           preferredSoundEnabled: !state.preferredSoundEnabled,
