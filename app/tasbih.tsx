@@ -299,7 +299,6 @@ export default function FingerTasbihScreen() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* بطاقة المعنى المبسط بالعامية الواضحة بدلاً من الرسومات السيئة */}
         <View
           style={{
             backgroundColor: theme.sageSoftBg,
@@ -321,7 +320,6 @@ export default function FingerTasbihScreen() {
           </Text>
         </View>
 
-        {/* بطاقة التسبيح بالأنامل الـ 12 (بدون سبحة خرز ولا رسم يد كرتوني) */}
         <Pressable
           onPress={handleTasbihTap}
           style={{
@@ -352,7 +350,6 @@ export default function FingerTasbihScreen() {
             ) : null}
           </View>
 
-          {/* شريط التقدم */}
           <View
             style={{ backgroundColor: theme.surfaceElevated }}
             className="h-2.5 w-full rounded-full overflow-hidden mb-4"
@@ -366,7 +363,6 @@ export default function FingerTasbihScreen() {
             />
           </View>
 
-          {/* عقد الأنامل الـ 12 بدون رسم كرتوني */}
           <View
             style={{ backgroundColor: theme.surfaceElevated }}
             className="rounded-2xl p-3.5"
