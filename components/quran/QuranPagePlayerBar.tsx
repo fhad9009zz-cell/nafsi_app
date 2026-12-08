@@ -1,14 +1,24 @@
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { ChevronDown, Pause, Play, Square, Volume2, X } from 'lucide-react-native';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import {
-  getReciterMeta,
-  QURAN_RECITERS,
-  resolveAyahAudioTarget,
-  type ResolvedAyahAudio,
-} from '@/lib/quranAudioTimings';
+  ChevronDown,
+  Pause,
+  Play,
+  Repeat,
+  Square,
+  Volume2,
+  X,
+} from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+import { getReciterMeta, QURAN_RECITERS } from '@/lib/quranAudioTimings';
 import { getSurahMeta } from '@/lib/quranDb';
+import { useQuranAudioStore } from '@/store/useQuranAudioStore';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { QuranAyahRecord } from '@/types/quran';
 
@@ -16,12 +26,7 @@ export { QURAN_RECITERS };
 
 interface QuranPagePlayerBarProps {
   ayahs: QuranAyahRecord[];
-  currentStepKey: number;
   selectedAyah: QuranAyahRecord | null;
-  stopSignal?: number;
-  onActiveAyahChange: (ayah: QuranAyahRecord | null) => void;
-  onPlaybackStarted?: () => void;
-  onRequestNextSection: () => boolean;
   paperSurface: string;
   inkColor: string;
   mutedInk: string;
@@ -36,325 +41,274 @@ function formatClock(sec: number): string {
   return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
+const REPEAT_CHOICES = [
+  { val: 1, label: 'مرة' },
+  { val: 3, label: '3×' },
+  { val: 5, label: '5×' },
+  { val: 7, label: '7×' },
+  { val: 0, label: '∞' },
+] as const;
+
 export function QuranPagePlayerBar({
   ayahs,
-  currentStepKey,
   selectedAyah,
-  stopSignal = 0,
-  onActiveAyahChange,
-  onPlaybackStarted,
-  onRequestNextSection,
   paperSurface,
   inkColor,
   mutedInk,
   accentSage,
   accentGold,
 }: QuranPagePlayerBarProps) {
-  const player = useAudioPlayer(null);
-  const status = useAudioPlayerStatus(player);
+  const storedReciterId = useQuranStore((s) => s.reciterId ?? 'Alafasy_128kbps');
+  const setStoredReciterId = useQuranStore((s) => s.setReciterId);
 
-  const reciterId = useQuranStore((s) => s.reciterId ?? 'Alafasy_128kbps');
-  const setReciterId = useQuranStore((s) => s.setReciterId);
+  const isActive = useQuranAudioStore((s) => s.isActive);
+  const isPlaying = useQuranAudioStore((s) => s.isPlaying);
+  const isLoading = useQuranAudioStore((s) => s.isLoading);
+  const isFullSurahMode = useQuranAudioStore((s) => s.isFullSurahMode);
+  const errorMsg = useQuranAudioStore((s) => s.errorMsg);
+  const activeAyah = useQuranAudioStore((s) => s.activeAyah);
+  const mode = useQuranAudioStore((s) => s.mode);
+  const gapStyle = useQuranAudioStore((s) => s.gapStyle);
+  const repeatTarget = useQuranAudioStore((s) => s.repeatTarget);
+  const repeatDone = useQuranAudioStore((s) => s.repeatDone);
+  const currentTimeSec = useQuranAudioStore((s) => s.currentTimeSec);
 
-  const [isPlayingSeq, setIsPlayingSeq] = useState(false);
-  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
-  const [activeIdx, setActiveIdx] = useState(0);
+  const startContinuousFrom = useQuranAudioStore((s) => s.startContinuousFrom);
+  const startHifzLoop = useQuranAudioStore((s) => s.startHifzLoop);
+  const togglePlayPause = useQuranAudioStore((s) => s.togglePlayPause);
+  const stopAudio = useQuranAudioStore((s) => s.stopAudio);
+  const switchReciterLive = useQuranAudioStore((s) => s.switchReciterLive);
+  const setGapStyle = useQuranAudioStore((s) => s.setGapStyle);
+  const setRepeatTarget = useQuranAudioStore((s) => s.setRepeatTarget);
+
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-  const [activeTarget, setActiveTarget] = useState<ResolvedAyahAudio | null>(null);
+  const [hifzOpen, setHifzOpen] = useState(false);
+  const [rangeStart, setRangeStart] = useState<number>(1);
+  const [rangeEnd, setRangeEnd] = useState<number>(1);
 
-  const wasPlayingRef = useRef(false);
-  const loadedUrlRef = useRef<string | null>(null);
-  const pendingSeekSecRef = useRef<number | null>(null);
-  const advancingRef = useRef(false);
-  const autoNextRef = useRef(false);
-  const prevStepKeyRef = useRef(currentStepKey);
-
-  const reciter = getReciterMeta(reciterId);
-
-  useEffect(() => {
-    if (stopSignal > 0 && isPlayingSeq) {
-      setIsPlayingSeq(false);
-      pendingSeekSecRef.current = null;
-      try {
-        player.pause();
-      } catch {
-        // ignore
-      }
-      onActiveAyahChange(null);
-    }
-  }, [stopSignal, isPlayingSeq, player, onActiveAyahChange]);
+  const reciter = getReciterMeta(storedReciterId);
+  const firstPageAyah = ayahs[0];
+  const firstSurahAyahs = firstPageAyah
+    ? ayahs.filter((a) => a.surah === firstPageAyah.surah)
+    : [];
+  const minPageAyah = firstSurahAyahs[0]?.ayah ?? 1;
+  const maxPageAyah =
+    firstSurahAyahs[firstSurahAyahs.length - 1]?.ayah ?? minPageAyah;
 
   useEffect(() => {
-    if (prevStepKeyRef.current !== currentStepKey) {
-      prevStepKeyRef.current = currentStepKey;
-      if (isPlayingSeq) {
-        autoNextRef.current = false;
-        setActiveIdx(0);
-      }
-    }
-  }, [currentStepKey, isPlayingSeq]);
+    setRangeStart(selectedAyah?.ayah ?? minPageAyah);
+    setRangeEnd(maxPageAyah);
+  }, [minPageAyah, maxPageAyah, selectedAyah?.surah, selectedAyah?.ayah]);
 
-  useEffect(() => {
-    if (autoNextRef.current && ayahs.length > 0 && isPlayingSeq) {
-      autoNextRef.current = false;
-      setActiveIdx(0);
-    }
-  }, [ayahs, currentStepKey, isPlayingSeq]);
-
-  useEffect(() => {
-    if (!isPlayingSeq) return;
-    const safeIdx = activeIdx < ayahs.length ? activeIdx : 0;
-    const targetAyah = ayahs[safeIdx];
-    if (!targetAyah) return;
-
-    let cancelled = false;
-    advancingRef.current = false;
-
-    const loadAndPlay = async () => {
-      setIsLoadingAudio(true);
-      setAudioError(null);
-      const resolved = await resolveAyahAudioTarget(
-        reciter.id,
-        targetAyah.surah,
-        targetAyah.ayah
-      );
-      if (cancelled) return;
-      setActiveTarget(resolved);
-
-      try {
-        const isSameUrl = loadedUrlRef.current === resolved.url;
-        if (!isSameUrl) {
-          loadedUrlRef.current = resolved.url;
-          wasPlayingRef.current = false;
-          pendingSeekSecRef.current =
-            resolved.mode === 'timed_surah' && resolved.startSec !== null && resolved.startSec > 0.25
-              ? resolved.startSec
-              : null;
-          player.replace({ uri: resolved.url });
-        } else if (
-          resolved.mode === 'timed_surah' &&
-          resolved.startSec !== null &&
-          Math.abs(status.currentTime - resolved.startSec) > 1.5
-        ) {
-          pendingSeekSecRef.current = resolved.startSec;
-        } else {
-          pendingSeekSecRef.current = null;
-        }
-
-        player.play();
-        onActiveAyahChange(resolved.mode === 'full_surah' ? null : targetAyah);
-      } catch {
-        setIsPlayingSeq(false);
-        setAudioError('تعذر تشغيل التلاوة — تأكد من توفر الإنترنت.');
-      } finally {
-        if (!cancelled) setIsLoadingAudio(false);
-      }
-    };
-
-    void loadAndPlay();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIdx, ayahs, isPlayingSeq, player, reciter.id]);
-
-  useEffect(() => {
-    if (!isPlayingSeq) return;
-    if (
-      pendingSeekSecRef.current !== null &&
-      status.duration > 0
-    ) {
-      const targetSec = pendingSeekSecRef.current;
-      pendingSeekSecRef.current = null;
-      void player.seekTo(targetSec);
+  const handleMainButton = () => {
+    if (isActive) {
+      togglePlayPause();
       return;
     }
-
-    if (status.playing) {
-      wasPlayingRef.current = true;
-      setAudioError(null);
-    }
-
-    if (!activeTarget || advancingRef.current || pendingSeekSecRef.current !== null) return;
-
-    const advanceAyahOrPage = () => {
-      advancingRef.current = true;
-      if (activeTarget.mode === 'full_surah') {
-        const currSurah = ayahs[activeIdx]?.surah;
-        const nextSurahIdx = ayahs.findIndex((a, idx) => idx > activeIdx && a.surah !== currSurah);
-        if (nextSurahIdx >= 0) {
-          setActiveIdx(nextSurahIdx);
-        } else if (onRequestNextSection()) {
-          autoNextRef.current = true;
-        } else {
-          setIsPlayingSeq(false);
-          onActiveAyahChange(null);
-        }
-        return;
-      }
-
-      if (activeIdx + 1 < ayahs.length) {
-        setActiveIdx((i) => i + 1);
-      } else if (onRequestNextSection()) {
-        autoNextRef.current = true;
-      } else {
-        setIsPlayingSeq(false);
-        onActiveAyahChange(null);
-      }
-    };
-
-    if (
-      activeTarget.mode === 'timed_surah' &&
-      activeTarget.endSec !== null &&
-      wasPlayingRef.current &&
-      status.duration > 0 &&
-      status.currentTime >= activeTarget.endSec - 0.12
-    ) {
-      advanceAyahOrPage();
-      return;
-    }
-
-    if (
-      wasPlayingRef.current &&
-      !status.playing &&
-      status.duration > 0 &&
-      status.currentTime >= status.duration - 0.35
-    ) {
-      wasPlayingRef.current = false;
-      advanceAyahOrPage();
-    }
-  }, [
-    activeIdx,
-    activeTarget,
-    ayahs,
-    isPlayingSeq,
-    onActiveAyahChange,
-    onRequestNextSection,
-    player,
-    status.currentTime,
-    status.duration,
-    status.playing,
-  ]);
-
-  const handleTogglePlay = () => {
-    setAudioError(null);
-    if (isPlayingSeq) {
-      setIsPlayingSeq(false);
-      pendingSeekSecRef.current = null;
-      try {
-        player.pause();
-      } catch {
-        // ignore
-      }
-      return;
-    }
-    if (ayahs.length === 0) return;
-    onPlaybackStarted?.();
-    const foundIdx = selectedAyah
-      ? ayahs.findIndex((a) => a.surah === selectedAyah.surah && a.ayah === selectedAyah.ayah)
-      : 0;
-    setActiveIdx(foundIdx >= 0 ? foundIdx : 0);
-    setIsPlayingSeq(true);
+    const target = selectedAyah ?? ayahs[0];
+    if (!target) return;
+    startContinuousFrom(target, storedReciterId);
   };
 
-  const handleStop = () => {
-    setIsPlayingSeq(false);
-    setAudioError(null);
-    autoNextRef.current = false;
-    wasPlayingRef.current = false;
-    loadedUrlRef.current = null;
-    pendingSeekSecRef.current = null;
-    setActiveTarget(null);
-    try {
-      player.pause();
-    } catch {
-      // ignore
-    }
-    onActiveAyahChange(null);
+  const handleStartLoop = () => {
+    if (!firstPageAyah) return;
+    const surahTarget = selectedAyah?.surah ?? firstPageAyah.surah;
+    startHifzLoop({
+      surah: surahTarget,
+      page: selectedAyah?.page ?? firstPageAyah.page,
+      startAyah: rangeStart,
+      endAyah: rangeEnd,
+      repeatTarget,
+      reciterId: storedReciterId,
+    });
+    setHifzOpen(false);
   };
 
-  const currentAyah = isPlayingSeq ? ayahs[activeIdx] : null;
-  const activeSurahName = currentAyah ? getSurahMeta(currentAyah.surah).name : '';
+  const activeSurahName = activeAyah ? getSurahMeta(activeAyah.surah).name : '';
 
   return (
     <View>
-      <View style={{ backgroundColor: paperSurface }} className="flex-row items-center justify-between rounded-2xl px-3 py-1.5">
-        <View className="flex-row items-center gap-1.5">
-          <Pressable onPress={handleTogglePlay} style={{ backgroundColor: accentSage }} className="flex-row items-center gap-1 rounded-xl px-3 py-1.5">
-            {isLoadingAudio ? (
+      <View
+        style={{ backgroundColor: paperSurface }}
+        className="flex-row items-center justify-between rounded-2xl px-2.5 py-1.5 gap-1.5"
+      >
+        <View className="flex-row items-center gap-1">
+          <Pressable
+            onPress={handleMainButton}
+            style={{ backgroundColor: accentSage }}
+            className="flex-row items-center gap-1 rounded-xl px-2.5 py-1.5"
+          >
+            {isLoading ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : isPlayingSeq ? (
+            ) : isPlaying ? (
               <Pause size={13} color="#FFFFFF" />
             ) : (
               <Play size={13} color="#FFFFFF" />
             )}
-            <Text className="text-white text-[11px] font-bold">{isPlayingSeq ? 'إيقاف مؤقت' : 'تشغيل متواصل'}</Text>
+            <Text className="text-white text-[11px] font-bold">
+              {!isActive
+                ? 'تشغيل متواصل'
+                : isPlaying
+                  ? 'إيقاف مؤقت'
+                  : 'استئناف'}
+            </Text>
           </Pressable>
-          {isPlayingSeq ? (
-            <Pressable onPress={handleStop} className="w-7 h-7 rounded-xl items-center justify-center bg-black/10">
-              <Square size={12} color={inkColor} />
+
+          {isActive ? (
+            <Pressable
+              onPress={stopAudio}
+              style={{ backgroundColor: 'rgba(194, 109, 91, 0.16)' }}
+              className="flex-row items-center gap-1 rounded-xl px-2 py-1.5"
+            >
+              <Square size={11} color="#C26D5B" />
+              <Text style={{ color: '#C26D5B' }} className="text-[10px] font-bold">
+                إيقاف
+              </Text>
             </Pressable>
-          ) : null}
+          ) : (
+            <Pressable
+              onPress={() => setHifzOpen(true)}
+              style={{ backgroundColor: 'rgba(184, 146, 74, 0.16)' }}
+              className="flex-row items-center gap-1 rounded-xl px-2 py-1.5"
+            >
+              <Repeat size={12} color={accentGold} />
+              <Text style={{ color: accentGold }} className="text-[10px] font-bold">
+                تكرار
+              </Text>
+            </Pressable>
+          )}
         </View>
 
-        <View className="flex-row items-center gap-2">
-          {currentAyah ? (
-            activeTarget?.mode === 'full_surah' ? (
-              <Text style={{ color: accentGold }} className="text-[10px] font-bold">
-                {activeSurahName} • {formatClock(status.currentTime)}
-              </Text>
-            ) : (
-              <Text style={{ color: accentGold }} className="text-[11px] font-bold">
-                آية {currentAyah.ayah}
-              </Text>
-            )
-          ) : (
-            <Text style={{ color: mutedInk }} className="text-[10px]">
-              {QURAN_RECITERS.length} قراء
+        <View className="flex-row items-center gap-1.5 flex-1 justify-end">
+          {isActive && activeAyah ? (
+            <Text
+              numberOfLines={1}
+              style={{ color: accentGold }}
+              className="text-[10px] font-bold"
+            >
+              {isFullSurahMode
+                ? `${activeSurahName} • ${formatClock(currentTimeSec)}`
+                : mode === 'hifz_loop'
+                  ? `آية ${activeAyah.ayah} (${repeatDone + 1}/${repeatTarget === 0 ? '∞' : repeatTarget})`
+                  : `آية ${activeAyah.ayah}`}
             </Text>
-          )}
+          ) : null}
 
-          <Pressable onPress={() => setPickerOpen(true)} className="flex-row items-center gap-1 rounded-lg px-2 py-1 bg-black/5">
-            <ChevronDown size={12} color={mutedInk} />
-            <Text style={{ color: inkColor }} className="text-[11px] font-bold">{reciter.label}</Text>
-            <Volume2 size={12} color={accentGold} />
+          <Pressable
+            onPress={() => setPickerOpen(true)}
+            className="flex-row items-center gap-1 rounded-lg px-2 py-1 bg-black/5"
+          >
+            <ChevronDown size={11} color={mutedInk} />
+            <Text
+              numberOfLines={1}
+              style={{ color: inkColor }}
+              className="text-[11px] font-bold max-w-[96px]"
+            >
+              {reciter.label}
+            </Text>
+            <Volume2 size={11} color={accentGold} />
           </Pressable>
         </View>
       </View>
 
-      {audioError ? (
-        <Text style={{ color: '#C26D5B' }} className="text-[10px] font-semibold text-right mt-1 px-1">{audioError}</Text>
+      {errorMsg ? (
+        <Text
+          style={{ color: '#C26D5B' }}
+          className="text-[10px] font-semibold text-right mt-1 px-1"
+        >
+          {errorMsg}
+        </Text>
       ) : null}
 
-      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
-        <Pressable onPress={() => setPickerOpen(false)} className="flex-1 bg-black/50 justify-center px-6">
-          <View style={{ backgroundColor: paperSurface }} className="rounded-3xl p-4 gap-2">
+      <Modal
+        visible={pickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPickerOpen(false)}
+      >
+        <Pressable
+          onPress={() => setPickerOpen(false)}
+          className="flex-1 bg-black/50 justify-center px-6"
+        >
+          <View
+            style={{ backgroundColor: paperSurface }}
+            className="rounded-3xl p-4 gap-2"
+          >
             <View className="flex-row items-center justify-between mb-1">
               <Pressable onPress={() => setPickerOpen(false)}>
                 <X size={18} color={inkColor} />
               </Pressable>
-              <Text style={{ color: inkColor }} className="text-sm font-black">اختر القارئ ({QURAN_RECITERS.length})</Text>
+              <Text style={{ color: inkColor }} className="text-sm font-black">
+                اختر القارئ ({QURAN_RECITERS.length})
+              </Text>
             </View>
-            <ScrollView style={{ maxHeight: 360 }}>
+
+            <View className="flex-row-reverse gap-1.5 mb-2">
+              <Pressable
+                onPress={() => setGapStyle('gapless')}
+                style={{
+                  backgroundColor:
+                    gapStyle === 'gapless' ? accentSage : 'rgba(0,0,0,0.06)',
+                }}
+                className="flex-1 rounded-xl py-2 items-center"
+              >
+                <Text
+                  style={{
+                    color: gapStyle === 'gapless' ? '#FFFFFF' : inkColor,
+                  }}
+                  className="text-[11px] font-bold"
+                >
+                  متصل بلا توقف
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setGapStyle('pause_after_ayah')}
+                style={{
+                  backgroundColor:
+                    gapStyle === 'pause_after_ayah'
+                      ? accentGold
+                      : 'rgba(0,0,0,0.06)',
+                }}
+                className="flex-1 rounded-xl py-2 items-center"
+              >
+                <Text
+                  style={{
+                    color:
+                      gapStyle === 'pause_after_ayah' ? '#FFFFFF' : inkColor,
+                  }}
+                  className="text-[11px] font-bold"
+                >
+                  وقفة للترديد (1ث)
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 340 }}>
               {QURAN_RECITERS.map((r) => {
                 const selected = r.id === reciter.id;
                 return (
                   <Pressable
                     key={r.id}
                     onPress={() => {
-                      loadedUrlRef.current = null;
-                      pendingSeekSecRef.current = null;
-                      setReciterId(r.id);
+                      setStoredReciterId(r.id);
+                      switchReciterLive(r.id);
                       setPickerOpen(false);
                     }}
-                    style={{ backgroundColor: selected ? accentSage : 'transparent' }}
+                    style={{
+                      backgroundColor: selected ? accentSage : 'transparent',
+                    }}
                     className="flex-row items-center justify-between rounded-2xl px-3.5 py-2.5 mb-1"
                   >
-                    <Text style={{ color: selected ? '#E2F2E9' : mutedInk }} className="text-[10px] font-semibold">
+                    <Text
+                      style={{ color: selected ? '#E2F2E9' : mutedInk }}
+                      className="text-[10px] font-semibold"
+                    >
                       {r.badge}
                     </Text>
-                    <Text style={{ color: selected ? '#FFFFFF' : inkColor }} className="text-xs font-bold text-right">
+                    <Text
+                      style={{ color: selected ? '#FFFFFF' : inkColor }}
+                      className="text-xs font-bold text-right"
+                    >
                       {r.label}
                     </Text>
                   </Pressable>
@@ -362,6 +316,133 @@ export function QuranPagePlayerBar({
               })}
             </ScrollView>
           </View>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={hifzOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHifzOpen(false)}
+      >
+        <Pressable
+          onPress={() => setHifzOpen(false)}
+          className="flex-1 bg-black/50 justify-center px-6"
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{ backgroundColor: paperSurface }}
+            className="rounded-3xl p-4 gap-3"
+          >
+            <View className="flex-row items-center justify-between">
+              <Pressable onPress={() => setHifzOpen(false)}>
+                <X size={18} color={inkColor} />
+              </Pressable>
+              <Text style={{ color: inkColor }} className="text-sm font-black">
+                التكرار والتسميع للحفظ
+              </Text>
+            </View>
+
+            <View className="flex-row-reverse items-center justify-between gap-2">
+              <View className="flex-1 items-center gap-1">
+                <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
+                  من آية
+                </Text>
+                <View className="flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() =>
+                      setRangeStart((v) => Math.max(minPageAyah, v - 1))
+                    }
+                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="font-bold">-</Text>
+                  </Pressable>
+                  <Text style={{ color: accentGold }} className="text-base font-black">
+                    {rangeStart}
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      setRangeStart((v) => Math.min(maxPageAyah, v + 1))
+                    }
+                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="font-bold">+</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View className="flex-1 items-center gap-1">
+                <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
+                  إلى آية
+                </Text>
+                <View className="flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() =>
+                      setRangeEnd((v) => Math.max(minPageAyah, v - 1))
+                    }
+                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="font-bold">-</Text>
+                  </Pressable>
+                  <Text style={{ color: accentGold }} className="text-base font-black">
+                    {rangeEnd}
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      setRangeEnd((v) => Math.min(maxPageAyah, v + 1))
+                    }
+                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="font-bold">+</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            <View>
+              <Text
+                style={{ color: mutedInk }}
+                className="text-[11px] font-bold text-right mb-1.5"
+              >
+                عدد التكرارات:
+              </Text>
+              <View className="flex-row-reverse gap-1.5">
+                {REPEAT_CHOICES.map((c) => {
+                  const active = repeatTarget === c.val;
+                  return (
+                    <Pressable
+                      key={c.val}
+                      onPress={() => setRepeatTarget(c.val)}
+                      style={{
+                        backgroundColor: active
+                          ? accentGold
+                          : 'rgba(0,0,0,0.07)',
+                      }}
+                      className="flex-1 rounded-xl py-2 items-center"
+                    >
+                      <Text
+                        style={{ color: active ? '#FFFFFF' : inkColor }}
+                        className="text-xs font-bold"
+                      >
+                        {c.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <Pressable
+              onPress={handleStartLoop}
+              style={{ backgroundColor: accentSage }}
+              className="rounded-2xl py-3 items-center flex-row justify-center gap-2"
+            >
+              <Repeat size={15} color="#FFFFFF" />
+              <Text className="text-white text-xs font-bold">
+                بدء التسميع والتكرار الآن
+              </Text>
+            </Pressable>
+          </Pressable>
         </Pressable>
       </Modal>
     </View>

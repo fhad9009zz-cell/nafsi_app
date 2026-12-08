@@ -16,6 +16,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BannedGate } from '@/components/BannedGate';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { FloatingQuranMiniPlayer } from '@/components/quran/FloatingQuranMiniPlayer';
+import { GlobalQuranAudioHost } from '@/components/quran/GlobalQuranAudioHost';
 import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { useNafsiTheme } from '@/constants/theme';
 import { completeOAuthCallbackUrl } from '@/lib/auth';
@@ -109,18 +111,22 @@ function RootNavigatorShell() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="quran" options={{ headerShown: false }} />
-      <Stack.Screen name="tasbih" options={{ headerShown: false }} />
-      <Stack.Screen name="duas" options={{ headerShown: false }} />
-      <Stack.Screen name="modesty" options={{ headerShown: false }} />
-      <Stack.Screen
-        name="auth"
-        options={{ presentation: 'modal', headerShown: false }}
-      />
-      <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="quran" options={{ headerShown: false }} />
+        <Stack.Screen name="tasbih" options={{ headerShown: false }} />
+        <Stack.Screen name="duas" options={{ headerShown: false }} />
+        <Stack.Screen name="modesty" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="auth"
+          options={{ presentation: 'modal', headerShown: false }}
+        />
+        <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
+      </Stack>
+      <GlobalQuranAudioHost />
+      <FloatingQuranMiniPlayer />
+    </>
   );
 }
 

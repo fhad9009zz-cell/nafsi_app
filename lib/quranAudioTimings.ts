@@ -6,195 +6,244 @@ export interface AyahTimingPoint {
   endSec: number;
 }
 
+export interface SurahAudioBundle {
+  url: string;
+  timings: AyahTimingPoint[];
+  isTimed: boolean;
+}
+
 export interface ReciterCatalogItem {
   id: QuranReciterId;
   label: string;
   badge: string;
-  source: 'everyayah' | 'mp3quran';
-  everyAyahFolder?: string;
+  qcomId?: number;
   mp3QuranReadId?: number;
   mp3QuranServer?: string;
-  supportsAyahTiming: boolean;
-}
-
-export interface ResolvedAyahAudio {
-  mode: 'ayah_file' | 'timed_surah' | 'full_surah';
-  url: string;
-  startSec: number | null;
-  endSec: number | null;
+  everyAyahFolder?: string;
 }
 
 export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
   {
     id: 'Alafasy_128kbps',
     label: 'مشاري العفاسي',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    qcomId: 7,
     everyAyahFolder: 'Alafasy_128kbps',
-    supportsAyahTiming: true,
   },
   {
     id: 'MaherAlMuaiqly128kbps',
     label: 'ماهر المعيقلي',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    mp3QuranReadId: 133,
+    mp3QuranServer: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r3/',
     everyAyahFolder: 'MaherAlMuaiqly128kbps',
-    supportsAyahTiming: true,
   },
   {
     id: 'Yasser_Ad-Dussary_128kbps',
     label: 'ياسر الدوسري',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    mp3QuranReadId: 92,
+    mp3QuranServer: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
     everyAyahFolder: 'Yasser_Ad-Dussary_128kbps',
-    supportsAyahTiming: true,
   },
   {
     id: 'Saood_ash-Shuraym_128kbps',
     label: 'سعود الشريم',
-    badge: 'آية بآية',
-    source: 'everyayah',
-    everyAyahFolder: 'Saood_ash-Shuraym_128kbps',
-    supportsAyahTiming: true,
+    badge: 'مرتل نقي • متصل',
+    qcomId: 10,
+    mp3QuranReadId: 31,
+    mp3QuranServer: 'https://cdn.mp3quran.net/audio/saud-shuraim/r1/',
   },
   {
     id: 'mp3q_khalid_jalil',
     label: 'خالد الجليل',
-    badge: 'آية بآية',
-    source: 'mp3quran',
+    badge: 'متصل • آية بآية',
     mp3QuranReadId: 20,
     mp3QuranServer: 'https://cdn.mp3quran.net/audio/khalid-jalil/r1/',
-    supportsAyahTiming: true,
   },
   {
     id: 'mp3q_badr_turki',
     label: 'بدر التركي',
     badge: 'سورة كاملة',
-    source: 'mp3quran',
     mp3QuranReadId: 254,
     mp3QuranServer: 'https://cdn.mp3quran.net/audio/badr-turki/r1/',
-    supportsAyahTiming: false,
   },
   {
     id: 'Abdul_Basit_Murattal_192kbps',
     label: 'عبد الباسط (مرتل)',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    qcomId: 2,
     everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
-    supportsAyahTiming: true,
   },
   {
     id: 'Minshawy_Murattal_128kbps',
     label: 'محمد صديق المنشاوي',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    qcomId: 9,
     everyAyahFolder: 'Minshawy_Murattal_128kbps',
-    supportsAyahTiming: true,
   },
   {
     id: 'Husary_128kbps',
     label: 'محمود خليل الحصري',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    qcomId: 6,
     everyAyahFolder: 'Husary_128kbps',
-    supportsAyahTiming: true,
   },
   {
     id: 'Hudhaify_128kbps',
     label: 'علي الحذيفي',
-    badge: 'آية بآية',
-    source: 'everyayah',
+    badge: 'متصل • آية بآية',
+    mp3QuranReadId: 305,
+    mp3QuranServer: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r3/',
     everyAyahFolder: 'Hudhaify_128kbps',
-    supportsAyahTiming: true,
   },
 ] as const;
 
-const timingCache = new Map<string, AyahTimingPoint[]>();
+const bundleCache = new Map<string, SurahAudioBundle>();
 
 export function getReciterMeta(reciterId: QuranReciterId): ReciterCatalogItem {
   return QURAN_RECITERS.find((r) => r.id === reciterId) ?? QURAN_RECITERS[0];
 }
 
-export async function fetchSurahTimings(
-  readId: number,
-  surah: number
-): Promise<AyahTimingPoint[]> {
-  const key = `${readId}:${surah}`;
-  const cached = timingCache.get(key);
-  if (cached) return cached;
+export function getEveryAyahUrl(
+  reciterId: QuranReciterId,
+  surah: number,
+  ayah: number
+): string | null {
+  const meta = getReciterMeta(reciterId);
+  if (!meta.everyAyahFolder) return null;
+  const sPad = String(surah).padStart(3, '0');
+  const aPad = String(ayah).padStart(3, '0');
+  return `https://everyayah.com/data/${meta.everyAyahFolder}/${sPad}${aPad}.mp3`;
+}
 
+async function fetchQcomSurahBundle(
+  qcomId: number,
+  surah: number
+): Promise<SurahAudioBundle | null> {
+  try {
+    const res = await fetch(
+      `https://api.quran.com/api/v4/chapter_recitations/${qcomId}/${surah}?segments=true`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      audio_file?: {
+        audio_url?: string;
+        timestamps?: {
+          verse_key?: string;
+          timestamp_from?: number;
+          timestamp_to?: number;
+        }[];
+      };
+    };
+    const url = data.audio_file?.audio_url;
+    const rawTs = data.audio_file?.timestamps;
+    if (!url || !Array.isArray(rawTs) || rawTs.length === 0) return null;
+
+    const timings: AyahTimingPoint[] = [];
+    for (const item of rawTs) {
+      const parts = (item.verse_key ?? '').split(':');
+      const ayahNum = parseInt(parts[1] ?? '', 10);
+      if (
+        !Number.isNaN(ayahNum) &&
+        ayahNum > 0 &&
+        typeof item.timestamp_from === 'number' &&
+        typeof item.timestamp_to === 'number'
+      ) {
+        timings.push({
+          ayah: ayahNum,
+          startSec: Math.max(0, item.timestamp_from / 1000),
+          endSec: Math.max(0, item.timestamp_to / 1000),
+        });
+      }
+    }
+    if (timings.length === 0) return null;
+    timings.sort((a, b) => a.ayah - b.ayah);
+    return { url, timings, isTimed: true };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchMp3QuranSurahBundle(
+  readId: number,
+  server: string,
+  surah: number
+): Promise<SurahAudioBundle | null> {
+  const sPad = String(surah).padStart(3, '0');
+  const url = `${server}${sPad}.mp3`;
   try {
     const res = await fetch(
       `https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${readId}`
     );
-    if (!res.ok) return [];
+    if (!res.ok) {
+      return { url, timings: [], isTimed: false };
+    }
     const data = (await res.json()) as {
       ayah?: number;
       start_time?: number;
       end_time?: number;
     }[];
-    if (!Array.isArray(data)) return [];
-
-    const mapped: AyahTimingPoint[] = data
+    if (!Array.isArray(data) || data.length === 0) {
+      return { url, timings: [], isTimed: false };
+    }
+    const timings: AyahTimingPoint[] = data
       .filter(
         (x) =>
           typeof x.ayah === 'number' &&
+          x.ayah > 0 &&
           typeof x.start_time === 'number' &&
           typeof x.end_time === 'number' &&
-          x.ayah > 0
+          x.end_time > x.start_time
       )
       .map((x) => ({
         ayah: x.ayah!,
         startSec: Math.max(0, x.start_time! / 1000),
         endSec: Math.max(0, x.end_time! / 1000),
-      }));
+      }))
+      .sort((a, b) => a.ayah - b.ayah);
 
-    if (mapped.length > 0) {
-      timingCache.set(key, mapped);
-    }
-    return mapped;
+    return {
+      url,
+      timings,
+      isTimed: timings.length > 0,
+    };
   } catch {
-    return [];
+    return { url, timings: [], isTimed: false };
   }
 }
 
-export async function resolveAyahAudioTarget(
+export async function getSurahAudioBundle(
   reciterId: QuranReciterId,
-  surah: number,
-  ayah: number
-): Promise<ResolvedAyahAudio> {
+  surah: number
+): Promise<SurahAudioBundle | null> {
+  const key = `${reciterId}:${surah}`;
+  const cached = bundleCache.get(key);
+  if (cached) return cached;
+
   const meta = getReciterMeta(reciterId);
-  const sPad = String(surah).padStart(3, '0');
-  const aPad = String(ayah).padStart(3, '0');
 
-  if (meta.source === 'everyayah') {
-    const folder = meta.everyAyahFolder ?? meta.id;
-    return {
-      mode: 'ayah_file',
-      url: `https://everyayah.com/data/${folder}/${sPad}${aPad}.mp3`,
-      startSec: null,
-      endSec: null,
-    };
-  }
-
-  const surahUrl = `${meta.mp3QuranServer}${sPad}.mp3`;
-  if (meta.supportsAyahTiming && meta.mp3QuranReadId) {
-    const timings = await fetchSurahTimings(meta.mp3QuranReadId, surah);
-    const hit = timings.find((t) => t.ayah === ayah);
-    if (hit && hit.endSec > hit.startSec) {
-      return {
-        mode: 'timed_surah',
-        url: surahUrl,
-        startSec: hit.startSec,
-        endSec: hit.endSec,
-      };
+  if (meta.qcomId) {
+    const qcomBundle = await fetchQcomSurahBundle(meta.qcomId, surah);
+    if (qcomBundle) {
+      bundleCache.set(key, qcomBundle);
+      return qcomBundle;
     }
   }
 
-  return {
-    mode: 'full_surah',
-    url: surahUrl,
-    startSec: null,
-    endSec: null,
-  };
+  if (meta.mp3QuranReadId && meta.mp3QuranServer) {
+    const mp3qBundle = await fetchMp3QuranSurahBundle(
+      meta.mp3QuranReadId,
+      meta.mp3QuranServer,
+      surah
+    );
+    if (mp3qBundle) {
+      if (mp3qBundle.timings.length > 0 || meta.id === 'mp3q_badr_turki') {
+        bundleCache.set(key, mp3qBundle);
+      }
+      return mp3qBundle;
+    }
+  }
+
+  return null;
 }

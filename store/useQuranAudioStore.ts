@@ -1,0 +1,228 @@
+import { create } from 'zustand';
+import type { QuranAyahRecord, QuranReciterId } from '@/types/quran';
+
+export type PlaybackMode = 'continuous' | 'single_ayah' | 'hifz_loop';
+export type GapStyle = 'gapless' | 'pause_after_ayah';
+export type HifzMaskMode = 'off' | 'first_word' | 'hidden';
+
+export interface QuranAudioCommand {
+  nonce: number;
+  action: 'play' | 'pause' | 'resume' | 'stop';
+  reciterId?: QuranReciterId;
+  surah?: number;
+  ayah?: number;
+  page?: number;
+  mode?: PlaybackMode;
+  loopStartAyah?: number;
+  loopEndAyah?: number;
+  repeatTarget?: number;
+}
+
+interface QuranAudioState {
+  isActive: boolean;
+  isPlaying: boolean;
+  isLoading: boolean;
+  isFullSurahMode: boolean;
+  errorMsg: string | null;
+  reciterId: QuranReciterId;
+  activeAyah: QuranAyahRecord | null;
+  mode: PlaybackMode;
+  gapStyle: GapStyle;
+  repeatTarget: number;
+  repeatDone: number;
+  loopStartAyah: number | null;
+  loopEndAyah: number | null;
+  hifzMaskMode: HifzMaskMode;
+  currentTimeSec: number;
+  durationSec: number;
+  command: QuranAudioCommand | null;
+
+  startContinuousFrom: (
+    ayah: QuranAyahRecord,
+    reciterId: QuranReciterId
+  ) => void;
+  playSingleAyah: (
+    ayah: QuranAyahRecord,
+    reciterId: QuranReciterId
+  ) => void;
+  startHifzLoop: (params: {
+    surah: number;
+    page: number;
+    startAyah: number;
+    endAyah: number;
+    repeatTarget: number;
+    reciterId: QuranReciterId;
+  }) => void;
+  togglePlayPause: () => void;
+  stopAudio: () => void;
+  switchReciterLive: (reciterId: QuranReciterId) => void;
+  setGapStyle: (style: GapStyle) => void;
+  setRepeatTarget: (count: number) => void;
+  setHifzMaskMode: (mode: HifzMaskMode) => void;
+  syncHostState: (patch: Partial<QuranAudioState>) => void;
+}
+
+let cmdSeq = 1;
+
+export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
+  isActive: false,
+  isPlaying: false,
+  isLoading: false,
+  isFullSurahMode: false,
+  errorMsg: null,
+  reciterId: 'Alafasy_128kbps',
+  activeAyah: null,
+  mode: 'continuous',
+  gapStyle: 'gapless',
+  repeatTarget: 3,
+  repeatDone: 0,
+  loopStartAyah: null,
+  loopEndAyah: null,
+  hifzMaskMode: 'off',
+  currentTimeSec: 0,
+  durationSec: 0,
+  command: null,
+
+  startContinuousFrom: (ayah, reciterId) => {
+    cmdSeq += 1;
+    set({
+      isActive: true,
+      isLoading: true,
+      errorMsg: null,
+      reciterId,
+      activeAyah: ayah,
+      mode: 'continuous',
+      loopStartAyah: null,
+      loopEndAyah: null,
+      repeatDone: 0,
+      command: {
+        nonce: cmdSeq,
+        action: 'play',
+        reciterId,
+        surah: ayah.surah,
+        ayah: ayah.ayah,
+        page: ayah.page,
+        mode: 'continuous',
+      },
+    });
+  },
+
+  playSingleAyah: (ayah, reciterId) => {
+    cmdSeq += 1;
+    set({
+      isActive: true,
+      isLoading: true,
+      errorMsg: null,
+      reciterId,
+      activeAyah: ayah,
+      mode: 'single_ayah',
+      loopStartAyah: ayah.ayah,
+      loopEndAyah: ayah.ayah,
+      repeatDone: 0,
+      command: {
+        nonce: cmdSeq,
+        action: 'play',
+        reciterId,
+        surah: ayah.surah,
+        ayah: ayah.ayah,
+        page: ayah.page,
+        mode: 'single_ayah',
+      },
+    });
+  },
+
+  startHifzLoop: ({
+    surah,
+    page,
+    startAyah,
+    endAyah,
+    repeatTarget,
+    reciterId,
+  }) => {
+    cmdSeq += 1;
+    const minA = Math.min(startAyah, endAyah);
+    const maxA = Math.max(startAyah, endAyah);
+    set({
+      isActive: true,
+      isLoading: true,
+      errorMsg: null,
+      reciterId,
+      mode: 'hifz_loop',
+      loopStartAyah: minA,
+      loopEndAyah: maxA,
+      repeatTarget,
+      repeatDone: 0,
+      command: {
+        nonce: cmdSeq,
+        action: 'play',
+        reciterId,
+        surah,
+        ayah: minA,
+        page,
+        mode: 'hifz_loop',
+        loopStartAyah: minA,
+        loopEndAyah: maxA,
+        repeatTarget,
+      },
+    });
+  },
+
+  togglePlayPause: () => {
+    const { isActive, isPlaying } = get();
+    if (!isActive) return;
+    cmdSeq += 1;
+    set({
+      command: {
+        nonce: cmdSeq,
+        action: isPlaying ? 'pause' : 'resume',
+      },
+    });
+  },
+
+  stopAudio: () => {
+    cmdSeq += 1;
+    set({
+      isActive: false,
+      isPlaying: false,
+      isLoading: false,
+      isFullSurahMode: false,
+      activeAyah: null,
+      errorMsg: null,
+      repeatDone: 0,
+      currentTimeSec: 0,
+      durationSec: 0,
+      command: {
+        nonce: cmdSeq,
+        action: 'stop',
+      },
+    });
+  },
+
+  switchReciterLive: (reciterId) => {
+    const { isActive, activeAyah, mode, loopStartAyah, loopEndAyah, repeatTarget } = get();
+    set({ reciterId });
+    if (!isActive || !activeAyah) return;
+    cmdSeq += 1;
+    set({
+      isLoading: true,
+      errorMsg: null,
+      command: {
+        nonce: cmdSeq,
+        action: 'play',
+        reciterId,
+        surah: activeAyah.surah,
+        ayah: activeAyah.ayah,
+        page: activeAyah.page,
+        mode,
+        loopStartAyah: loopStartAyah ?? undefined,
+        loopEndAyah: loopEndAyah ?? undefined,
+        repeatTarget,
+      },
+    });
+  },
+
+  setGapStyle: (gapStyle) => set({ gapStyle }),
+  setRepeatTarget: (repeatTarget) => set({ repeatTarget, repeatDone: 0 }),
+  setHifzMaskMode: (hifzMaskMode) => set({ hifzMaskMode }),
+  syncHostState: (patch) => set(patch),
+}));
