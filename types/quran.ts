@@ -1,10 +1,3 @@
-export type ContemplativeTone =
-  | 'mercy'
-  | 'warning'
-  | 'reflection'
-  | 'supplication'
-  | 'neutral';
-
 export type QuranThemeCategory =
   | 'aqeedah'
   | 'ahkam'
@@ -102,7 +95,6 @@ export interface QuranAyahRecord {
   uthmaniText: string;
   cleanText: string;
   tafsirText: string;
-  tone: ContemplativeTone;
   themeCategory?: QuranThemeCategory;
 }
 
@@ -153,14 +145,13 @@ export interface QuranStoreState {
   bookmarks: number[];
   ayahBookmarks: AyahBookmark[];
   fontSize: number;
+  fullFaceMode: boolean;
   viewMode: MushafViewMode;
   mushafTheme: MushafThemeMode;
-  contemplativeColoringEnabled: boolean;
   thematicColoringEnabled: boolean;
   tajweedEnabled: boolean;
   tajweedPalette: TajweedPaletteId;
   tajweedUnderlines: boolean;
-  hasSeenColoringNotice: boolean;
   hasSeenTajweedNotice: boolean;
   keepScreenAwake: boolean;
   reciterId: QuranReciterId;
@@ -169,14 +160,14 @@ export interface QuranStoreState {
   toggleBookmarkPage: (page: number) => void;
   toggleAyahBookmark: (entry: Omit<AyahBookmark, 'createdAt'>) => void;
   setFontSize: (size: number) => void;
+  setFullFaceMode: (enabled: boolean) => void;
+  toggleFullFaceMode: () => void;
   setViewMode: (mode: MushafViewMode) => void;
   setMushafTheme: (mode: MushafThemeMode) => void;
-  toggleContemplativeColoring: () => void;
   toggleThematicColoring: () => void;
   toggleTajweed: () => void;
   setTajweedPalette: (palette: TajweedPaletteId) => void;
   toggleTajweedUnderlines: () => void;
-  acknowledgeColoringNotice: () => void;
   acknowledgeTajweedNotice: () => void;
   toggleKeepScreenAwake: () => void;
   setReciterId: (reciterId: QuranReciterId) => void;

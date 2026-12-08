@@ -1,5 +1,4 @@
 import type {
-  ContemplativeTone,
   QuranThemeCategory,
   SaktPositionInfo,
   WaqfCategoryInfo,
@@ -260,55 +259,6 @@ export function detectWaqfMarksInText(
     found.push(SPECIAL_MARKS_GLOSSARY.rub_hizb);
   }
   return found;
-}
-
-export function classifyContemplativeTone(cleanText: string): ContemplativeTone {
-  if (
-    /^(ربنا|رب |ربي |اللهم|توفني|اهدنا|اغفر لنا)/.test(cleanText) ||
-    /(ربنا اغفر|ربنا اتنا|ربنا لا تزغ|رب اشرح لي)/.test(cleanText)
-  ) {
-    return 'supplication';
-  }
-  if (/(جنات|الجنه|رحمت|غفور رحيم|مغفره|يبشر|بشري|رضوان|المتقين)/.test(cleanText)) {
-    return 'mercy';
-  }
-  if (/(جهنم|عذاب اليم|عذابا|النار|بئس المصير|ويل ل|خاسرين)/.test(cleanText)) {
-    return 'warning';
-  }
-  if (/(افلا يتدبرون|افلا تعقلون|افلا ينظرون|السماوات والارض|ايات لقوم|يتفكرون)/.test(cleanText)) {
-    return 'reflection';
-  }
-  return 'neutral';
-}
-
-export function getToneVisualMeta(
-  tone: ContemplativeTone,
-  isNight: boolean
-): { color: string; labelAr: string } | null {
-  switch (tone) {
-    case 'mercy':
-      return {
-        color: isNight ? '#6EA888' : '#5E8C72',
-        labelAr: 'نبرة رحمة واستبشار',
-      };
-    case 'warning':
-      return {
-        color: isNight ? '#D48170' : '#C26D5B',
-        labelAr: 'نبرة خشية وإنذار',
-      };
-    case 'reflection':
-      return {
-        color: isNight ? '#6BA3BE' : '#4E8098',
-        labelAr: 'نبرة تفكر وتأمل كوني',
-      };
-    case 'supplication':
-      return {
-        color: isNight ? '#9E8CC2' : '#7E6B9E',
-        labelAr: 'نبرة دعاء ومناجاة',
-      };
-    default:
-      return null;
-  }
 }
 
 export function classifyQuranTheme(

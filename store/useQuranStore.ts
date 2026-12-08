@@ -20,14 +20,13 @@ export const useQuranStore = create<QuranStoreState>()(
       bookmarks: [],
       ayahBookmarks: [],
       fontSize: 25,
+      fullFaceMode: true,
       viewMode: 'mushaf_page',
       mushafTheme: 'ivory_day',
-      contemplativeColoringEnabled: false,
       thematicColoringEnabled: false,
       tajweedEnabled: false,
       tajweedPalette: 'calm_nafsi',
       tajweedUnderlines: false,
-      hasSeenColoringNotice: false,
       hasSeenTajweedNotice: false,
       keepScreenAwake: true,
       reciterId: 'Alafasy_128kbps',
@@ -75,15 +74,17 @@ export const useQuranStore = create<QuranStoreState>()(
         set({ fontSize: Math.max(18, Math.min(36, size)) });
       },
 
+      setFullFaceMode: (enabled: boolean) => {
+        set({ fullFaceMode: enabled });
+      },
+
+      toggleFullFaceMode: () => {
+        set({ fullFaceMode: !(get().fullFaceMode ?? true) });
+      },
+
       setViewMode: (mode: MushafViewMode) => set({ viewMode: mode }),
 
       setMushafTheme: (mode: MushafThemeMode) => set({ mushafTheme: mode }),
-
-      toggleContemplativeColoring: () => {
-        set({
-          contemplativeColoringEnabled: !get().contemplativeColoringEnabled,
-        });
-      },
 
       toggleThematicColoring: () => {
         set({
@@ -104,8 +105,6 @@ export const useQuranStore = create<QuranStoreState>()(
       toggleTajweedUnderlines: () => {
         set({ tajweedUnderlines: !get().tajweedUnderlines });
       },
-
-      acknowledgeColoringNotice: () => set({ hasSeenColoringNotice: true }),
 
       acknowledgeTajweedNotice: () => set({ hasSeenTajweedNotice: true }),
 

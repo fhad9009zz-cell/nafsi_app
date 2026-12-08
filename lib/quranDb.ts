@@ -1,7 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import {
-  classifyContemplativeTone,
   classifyQuranTheme,
 } from '@/data/waqfGlossary';
 import {
@@ -112,7 +111,6 @@ function buildRecord(
     uthmaniText,
     cleanText,
     tafsirText,
-    tone: classifyContemplativeTone(cleanText),
     themeCategory: classifyQuranTheme(cleanText, surah),
   };
 }
@@ -783,4 +781,13 @@ export async function getTafsirBySource(
         'تحميل السعدي أو ابن كثير للمرة الأولى يتطلب اتصالاً بالإنترنت (يُحفظ بعدها أوفلاين للسورة كاملة).',
     };
   }
+}
+
+export function getSurahPageRange(surahNumber: number): { startPage: number; endPage: number } {
+  const all = getAllSurahsMeta();
+  const curr = all.find((s) => s.number === surahNumber);
+  const next = all.find((s) => s.number === surahNumber + 1);
+  const startPage = curr?.startPage ?? 1;
+  const endPage = next ? Math.max(startPage, next.startPage) : 604;
+  return { startPage, endPage };
 }
