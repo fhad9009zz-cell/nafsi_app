@@ -20,7 +20,6 @@ export const useQuranStore = create<QuranStoreState>()(
       bookmarks: [],
       ayahBookmarks: [],
       fontSize: 25,
-      fullFaceMode: true,
       viewMode: 'mushaf_page',
       mushafTheme: 'ivory_day',
       thematicColoringEnabled: false,
@@ -72,14 +71,6 @@ export const useQuranStore = create<QuranStoreState>()(
 
       setFontSize: (size) => {
         set({ fontSize: Math.max(18, Math.min(36, size)) });
-      },
-
-      setFullFaceMode: (enabled: boolean) => {
-        set({ fullFaceMode: enabled });
-      },
-
-      toggleFullFaceMode: () => {
-        set({ fullFaceMode: !(get().fullFaceMode ?? true) });
       },
 
       setViewMode: (mode: MushafViewMode) => set({ viewMode: mode }),

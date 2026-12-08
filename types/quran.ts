@@ -145,7 +145,6 @@ export interface QuranStoreState {
   bookmarks: number[];
   ayahBookmarks: AyahBookmark[];
   fontSize: number;
-  fullFaceMode: boolean;
   viewMode: MushafViewMode;
   mushafTheme: MushafThemeMode;
   thematicColoringEnabled: boolean;
@@ -160,8 +159,6 @@ export interface QuranStoreState {
   toggleBookmarkPage: (page: number) => void;
   toggleAyahBookmark: (entry: Omit<AyahBookmark, 'createdAt'>) => void;
   setFontSize: (size: number) => void;
-  setFullFaceMode: (enabled: boolean) => void;
-  toggleFullFaceMode: () => void;
   setViewMode: (mode: MushafViewMode) => void;
   setMushafTheme: (mode: MushafThemeMode) => void;
   toggleThematicColoring: () => void;
