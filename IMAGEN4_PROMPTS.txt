@@ -1,0 +1,21 @@
+=== أوامر توليد الرسومات 3D الاحترافية في موقع Google AI Studio (Imagen 4) ===
+تنبيه: هذه النصوص تُنسخ داخل متصفح Google AI Studio (أداة Imagen 4) وليس داخل Termux!
+
+1) الشاشة الرئيسية "نفسي" (3D ثابت بدون ملامح وجه - احفظها باسم hero_oasis.png):
+3D Pixar-like stylized render of a serene Arabian oasis garden at golden sunset, calm turquoise river stream, lush date palm trees, warm glowing stone lantern, seen from behind standing peacefully looking toward the horizon is a faceless Arab man wearing a clean white Saudi thobe, dark navy bisht with subtle gold trim, and white ghutra with black iqal (back view, zero facial features, smooth blank head, no fingers visible). Soft volumetric sunlight, peaceful spiritual atmosphere, vertical 9:16 composition, no text.
+
+2) مجسم الشخصية 3D للتحريك في موقع Meshy (توليد صورة A-Pose ثم رفعها في Meshy):
+3D stylized character sheet of an Arab Muslim man wearing a clean white Saudi thobe, dark navy bisht with subtle gold trim, white ghutra and black iqal, standing straight in an A-pose, smooth featureless blank head with zero eyes, zero nose, zero mouth, soft studio lighting on solid light-grey background, no text.
+
+3) مشهد التسبيح - بحر وزبد البحر 3D (sea_foam.png):
+3D stylized render of deep turquoise ocean waves with white sea foam gently dissolving into calm crystal-clear mirror water reflecting golden sunrise light, serene horizon, no people, no creatures, no text, 16:9 widescreen.
+
+4) مشهد التسبيح - غراس الجنة 3D (paradise_palms.png):
+3D stylized render of a glowing golden sand plain shimmering softly with lush green date palm trees and flourishing fruit trees beside clear water under warm golden morning rays, peaceful oasis landscape, no people, no faces, no text, 16:9 widescreen.
+
+5) مشهد التسبيح - الميزان الذهبي العربي الأصيل 3D بدون صليب (heavy_scale.png):
+3D stylized render of an ornate traditional Arabian brass balance scale with a wide stepped circular base and a gracefully curved arched top beam (strictly no cross shape), fine chains holding two hammered brass bowls, the right bowl glowing warmly with soft golden light and resting lower, set in a calm dark slate room, no text, 16:9 widescreen.
+
+6) أمثلة ألغاز مصورة 3D للمجالس (riddle_ark.png / riddle_ocean.png):
+- سفينة نوح: 3D stylized render of an ancient wooden ark resting peacefully atop a misty mountain peak as storm clouds part for golden dawn sunlight, no people, no creatures, no text, 16:9.
+- ظلمات البحر: 3D stylized render of tranquil deep cobalt ocean depths with soft glowing light bubbles rising gently toward the sunlit water surface above, no creatures, no text, 16:9.

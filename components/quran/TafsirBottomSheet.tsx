@@ -36,6 +36,13 @@ interface TafsirBottomSheetProps {
   onClose: () => void;
 }
 
+const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
+function formatMadinahAyahEnd(num: number): string {
+  const ar = String(num).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)] ?? d);
+  return `${ar}`;
+}
+
 export function TafsirBottomSheet({
   visible,
   ayah,
@@ -52,23 +59,23 @@ export function TafsirBottomSheet({
   const [selectedWaqf, setSelectedWaqf] = useState<WaqfMarkInfo | null>(null);
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
+  const waqfMarks = useMemo(
+    () => (ayah ? detectWaqfMarksInText(ayah.uthmaniText) : []),
+    [ayah]
+  );
+
   useEffect(() => {
-    setSelectedWaqf(null);
+    setSelectedWaqf(waqfMarks[0] ?? null);
     setAudioNotice(null);
     try {
       player.pause();
     } catch {
       // تجاهل آمن
     }
-  }, [ayah?.surah, ayah?.ayah, visible, player]);
+  }, [ayah?.surah, ayah?.ayah, visible, player, waqfMarks]);
 
   const surahMeta = useMemo(
     () => (ayah ? getSurahMeta(ayah.surah) : null),
-    [ayah]
-  );
-
-  const waqfMarks = useMemo(
-    () => (ayah ? detectWaqfMarksInText(ayah.uthmaniText) : []),
     [ayah]
   );
 
@@ -130,7 +137,6 @@ export function TafsirBottomSheet({
           }}
           className="rounded-t-3xl border-t max-h-[76%] overflow-hidden"
         >
-          {/* شريط الرأس والتنقل بين الآيات */}
           <View
             style={{ borderBottomColor: theme.border }}
             className="flex-row items-center justify-between px-4 py-3.5 border-b"
@@ -175,7 +181,6 @@ export function TafsirBottomSheet({
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 28 }}>
-            {/* نص الآية المختارة */}
             <View
               style={{
                 backgroundColor: theme.surfaceElevated,
@@ -194,7 +199,10 @@ export function TafsirBottomSheet({
                 }}
                 className="text-right"
               >
-                {ayah.uthmaniText} ﴿{ayah.ayah}﴾
+                {ayah.uthmaniText}{' '}
+                <Text style={{ color: theme.gold, fontFamily: 'UthmanicHafs' }}>
+                  {formatMadinahAyahEnd(ayah.ayah)}
+                </Text>
               </Text>
               {toneMeta ? (
                 <View className="flex-row items-center justify-end gap-1 mt-2">
@@ -209,7 +217,6 @@ export function TafsirBottomSheet({
               ) : null}
             </View>
 
-            {/* التفسير الميسر الفوري */}
             <Text
               style={{ color: theme.sage }}
               className="text-xs font-bold text-right mb-1.5"
@@ -223,14 +230,13 @@ export function TafsirBottomSheet({
               {ayah.tafsirText || 'التفسير الميسر غير متوفر لهذه الآية.'}
             </Text>
 
-            {/* علامات الوقف التفاعلية إن وجدت في الآية */}
             {waqfMarks.length > 0 ? (
               <View className="mb-4">
                 <Text
                   style={{ color: theme.gold }}
                   className="text-xs font-bold text-right mb-2"
                 >
-                  علامات الوقف في هذه الآية (اضغط للتوضيح):
+                  علامات الوقف في هذه الآية:
                 </Text>
                 <View className="flex-row-reverse flex-wrap gap-2 mb-2">
                   {waqfMarks.map((mark) => {
@@ -238,9 +244,7 @@ export function TafsirBottomSheet({
                     return (
                       <Pressable
                         key={mark.id}
-                        onPress={() =>
-                          setSelectedWaqf(active ? null : mark)
-                        }
+                        onPress={() => setSelectedWaqf(active ? null : mark)}
                         style={{
                           backgroundColor: active
                             ? theme.gold
@@ -296,7 +300,6 @@ export function TafsirBottomSheet({
               </Text>
             ) : null}
 
-            {/* أزرار التلاوة والحفظ والمشاركة */}
             <View className="flex-row items-center gap-2">
               <Pressable
                 onPress={() => {

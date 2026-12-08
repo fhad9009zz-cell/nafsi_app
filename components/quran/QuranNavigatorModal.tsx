@@ -1,3 +1,4 @@
+import { FlashList } from '@shopify/flash-list';
 import {
   BookOpen,
   Bookmark,
@@ -22,7 +23,7 @@ import {
   getJuzStartPages,
   searchQuranOffline,
 } from '@/lib/quranDb';
-import type { QuranSearchHit } from '@/types/quran';
+import type { QuranSearchHit, QuranSurahMeta } from '@/types/quran';
 
 type NavTab = 'surahs' | 'juz' | 'search' | 'bookmarks' | 'waqf';
 
@@ -71,17 +72,21 @@ export function QuranNavigatorModal({
 
   useEffect(() => {
     let active = true;
-    const runSearch = async () => {
-      if (ayahQuery.trim().length < 2) {
-        if (active) setSearchResults([]);
-        return;
-      }
-      const hits = await searchQuranOffline(ayahQuery, 35);
-      if (active) setSearchResults(hits);
-    };
-    void runSearch();
+    const trimmed = ayahQuery.trim();
+    if (trimmed.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void searchQuranOffline(trimmed, 35).then((hits) => {
+        if (active) setSearchResults(hits);
+      });
+    }, 220);
+
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [ayahQuery]);
 
@@ -100,6 +105,43 @@ export function QuranNavigatorModal({
     { id: 'bookmarks', label: 'صفحة / حفظ' },
     { id: 'waqf', label: 'علامات الوقف' },
   ];
+
+  const renderSurahItem = ({ item: s }: { item: QuranSurahMeta }) => (
+    <Pressable
+      onPress={() => {
+        onJumpToPage(s.startPage);
+        onClose();
+      }}
+      style={{
+        backgroundColor: theme.surfaceElevated,
+        borderColor: theme.border,
+      }}
+      className="flex-row items-center justify-between rounded-2xl border px-4 py-3 mb-2"
+    >
+      <Text style={{ color: theme.sage }} className="text-xs font-bold">
+        ص {s.startPage} • {s.ayahCount} آية
+      </Text>
+
+      <View className="flex-row items-center gap-2.5">
+        <View className="items-end">
+          <Text style={{ color: theme.textPrimary }} className="text-sm font-bold">
+            {s.name}
+          </Text>
+          <Text style={{ color: theme.textMuted }} className="text-[10px]">
+            {s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
+          </Text>
+        </View>
+        <View
+          style={{ backgroundColor: theme.goldSoftBg }}
+          className="w-8 h-8 rounded-full items-center justify-center"
+        >
+          <Text style={{ color: theme.gold }} className="text-xs font-bold">
+            {s.number}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
 
   return (
     <Modal
@@ -139,7 +181,6 @@ export function QuranNavigatorModal({
             </View>
           </View>
 
-          {/* تبويبات التنقل الخاطف */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -176,10 +217,9 @@ export function QuranNavigatorModal({
             })}
           </ScrollView>
 
-          {/* محتوى التبويب المختار */}
           <View className="flex-1 px-4 pb-6">
             {activeTab === 'surahs' ? (
-              <>
+              <View className="flex-1">
                 <TextInput
                   value={surahFilter}
                   onChangeText={setSurahFilter}
@@ -192,60 +232,16 @@ export function QuranNavigatorModal({
                   }}
                   className="rounded-2xl border px-4 py-2.5 text-xs text-right mb-3"
                 />
-                <ScrollView showsVerticalScrollIndicator={false}>
-                  <View className="gap-2 pb-6">
-                    {filteredSurahs.map((s) => (
-                      <Pressable
-                        key={s.number}
-                        onPress={() => {
-                          onJumpToPage(s.startPage);
-                          onClose();
-                        }}
-                        style={{
-                          backgroundColor: theme.surfaceElevated,
-                          borderColor: theme.border,
-                        }}
-                        className="flex-row items-center justify-between rounded-2xl border px-4 py-3"
-                      >
-                        <Text
-                          style={{ color: theme.sage }}
-                          className="text-xs font-bold"
-                        >
-                          ص {s.startPage} • {s.ayahCount} آية
-                        </Text>
-
-                        <View className="flex-row items-center gap-2.5">
-                          <View className="items-end">
-                            <Text
-                              style={{ color: theme.textPrimary }}
-                              className="text-sm font-bold"
-                            >
-                              {s.name}
-                            </Text>
-                            <Text
-                              style={{ color: theme.textMuted }}
-                              className="text-[10px]"
-                            >
-                              {s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
-                            </Text>
-                          </View>
-                          <View
-                            style={{ backgroundColor: theme.goldSoftBg }}
-                            className="w-8 h-8 rounded-full items-center justify-center"
-                          >
-                            <Text
-                              style={{ color: theme.gold }}
-                              className="text-xs font-bold"
-                            >
-                              {s.number}
-                            </Text>
-                          </View>
-                        </View>
-                      </Pressable>
-                    ))}
-                  </View>
-                </ScrollView>
-              </>
+                <View style={{ flex: 1 }}>
+                  <FlashList
+                    data={filteredSurahs}
+                    renderItem={renderSurahItem}
+                    keyExtractor={(item) => String(item.number)}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{ paddingBottom: 24 }}
+                  />
+                </View>
+              </View>
             ) : null}
 
             {activeTab === 'juz' ? (

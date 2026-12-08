@@ -4,26 +4,18 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Hand,
   RefreshCw,
   RotateCcw,
   Sparkles,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   EvidenceModal,
   type EvidencePayload,
 } from '@/components/nafsi/EvidenceModal';
-import { CosmicDhikrScene } from '@/components/tasbih/CosmicDhikrScene';
-import { FingerTasbihHand } from '@/components/tasbih/FingerTasbihHand';
 import { useNafsiTheme } from '@/constants/theme';
 import {
   AFTER_PRAYER_ROTATION_FORMULAS,
@@ -31,22 +23,45 @@ import {
 } from '@/data/tasbihScenesData';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { useDhikrStore } from '@/store/useDhikrStore';
+import type { TasbihVisualSceneId } from '@/types/phase4';
+
+const ANAMEL_JOINTS = [
+  'السبابة ١', 'السبابة ٢', 'السبابة ٣',
+  'الوسطى ٤', 'الوسطى ٥', 'الوسطى ٦',
+  'البنصر ٧', 'البنصر ٨', 'البنصر ٩',
+  'الخنصر ١٠', 'الخنصر ١١', 'الخنصر ١٢',
+];
+
+const SIMPLE_EXPLANATIONS: Record<TasbihVisualSceneId, string> = {
+  sea_foam:
+    'يعني تنزّه الله عن كل نقص وتحمده بقلبك، وفضله عظيم: حتى لو كانت ذنوبك كثيرة مثل رغوة البحر، الله يغفرها لك إذا داومت عليها بيقين وحضور قلب.',
+  paradise_plants:
+    'كل مرة تقول هذه الكلمات الأربع، كأنك تغرس لنفسك نخلة وشجرة في الجنة وأنت جالس في مكانك، فاجعل يومك عامراً بغراس الجنة.',
+  autumn_tree:
+    'الذنوب والهموم تثقل القلب مثل الأوراق اليابسة، ومع كل تسبيحة صادقة تتساقط عنك كما تنفض الشجرة ورقها اليابس فيرتاح صدرك.',
+  throne_treasure:
+    'لما تحس بضيق أو عجز أو تعب، قولك «لا حول ولا قوة إلا بالله» يعني: يا رب ما أقدر أتغير من حال لحال أحسن إلا بقوتك وتوفيقك وحدك، وهي كنز من كنوز الجنة.',
+  broken_ring:
+    'كلمة التوحيد «لا إله إلا الله» أعظم ما في الوجود؛ تفتح الأبواب المغلقة وتقوي القلب وتربط العبد بخالقه وحده.',
+  heavy_scale:
+    'كلمتان خفيفتان جداً على اللسان ما تاخذ منك ثانيتين، لكنها ثقيلة جداً في ميزانك عند الله يوم القيامة وتجمع بين تنزيه الله وحمده.',
+};
 
 function hapticTap(isComplete: boolean) {
-  if (Platform.OS === 'web') return;
-  if (isComplete) {
-    void Haptics.notificationAsync(
-      Haptics.NotificationFeedbackType.Success
-    ).catch(() => {});
-  } else {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  if (Platform.OS !== 'web') {
+    if (isComplete) {
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success
+      ).catch(() => {});
+    } else {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
   }
 }
 
 export default function FingerTasbihScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
-  const { width } = useWindowDimensions();
 
   const totalTasbeehCount = useDhikrStore((s) => s.totalTasbeehCount);
   const afterPrayerRotationIndex = useDhikrStore(
@@ -92,9 +107,15 @@ export default function FingerTasbihScreen() {
       : stepIdx >= activeFormula.steps.length - 1 &&
         sessionCount >= currentStep.targetCount;
 
+  const progressPct = Math.min(
+    100,
+    Math.round((sessionCount / Math.max(1, currentStep.targetCount)) * 100)
+  );
+  const activeJointIdx =
+    sessionCount > 0 ? (sessionCount - 1) % ANAMEL_JOINTS.length : -1;
+
   const handleTasbihTap = () => {
     if (isSessionDone) return;
-
     const nextCount = sessionCount + 1;
     incrementTotalTasbeeh(1);
     const hitStepTarget = nextCount >= currentStep.targetCount;
@@ -141,7 +162,6 @@ export default function FingerTasbihScreen() {
       style={{ flex: 1, backgroundColor: theme.background }}
       edges={['top', 'bottom', 'left', 'right']}
     >
-      {/* الرأس العلوي */}
       <View
         style={{ borderBottomColor: theme.border }}
         className="flex-row items-center justify-between px-4 py-3 border-b"
@@ -156,7 +176,7 @@ export default function FingerTasbihScreen() {
 
         <View className="items-center">
           <Text style={{ color: theme.textPrimary }} className="text-base font-bold">
-            التسبيح بالأنامل
+            التسبيح بعقد الأنامل
           </Text>
           <Text style={{ color: theme.sage }} className="text-xs font-bold">
             مجموع تسبيحاتك: {totalTasbeehCount}
@@ -172,7 +192,6 @@ export default function FingerTasbihScreen() {
         </Pressable>
       </View>
 
-      {/* مبدل الوضع */}
       <View className="px-4 pt-3 pb-2">
         <View
           style={{ backgroundColor: theme.surfaceElevated }}
@@ -215,13 +234,12 @@ export default function FingerTasbihScreen() {
               }}
               className="text-xs font-bold text-center"
             >
-              المشاهد الكونية (6)
+              الأذكار والفضائل
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* اختيار المشهد أو الصيغة */}
       {mode === 'cosmic' ? (
         <ScrollView
           horizontal
@@ -277,78 +295,136 @@ export default function FingerTasbihScreen() {
         </View>
       )}
 
-      {/* المحتوى المفصول تماماً: الذكر + المشهد الكوني في الأعلى + اليد المسبحة بالأسفل */}
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28 }}
         showsVerticalScrollIndicator={false}
       >
+        {/* بطاقة المعنى المبسط بالعامية الواضحة بدلاً من الرسومات السيئة */}
+        <View
+          style={{
+            backgroundColor: theme.sageSoftBg,
+            borderColor: theme.sage,
+          }}
+          className="rounded-3xl border p-4 mb-3"
+        >
+          <View className="flex-row items-center justify-end gap-1.5 mb-1.5">
+            <Text style={{ color: theme.sage }} className="text-xs font-black">
+              وش معنى هذا الذكر ببساطة؟
+            </Text>
+            <Sparkles size={14} color={theme.sage} />
+          </View>
+          <Text
+            style={{ color: theme.textPrimary }}
+            className="text-xs text-right leading-6 font-medium"
+          >
+            {SIMPLE_EXPLANATIONS[activeSceneId]}
+          </Text>
+        </View>
+
+        {/* بطاقة التسبيح بالأنامل الـ 12 (بدون سبحة خرز ولا رسم يد كرتوني) */}
         <Pressable
           onPress={handleTasbihTap}
           style={{
             backgroundColor: theme.surface,
             borderColor: theme.border,
           }}
-          className="rounded-3xl border overflow-hidden mb-3"
+          className="rounded-3xl border p-5 mb-3 active:opacity-90"
         >
-          {/* شريط الذكر والعداد الواضح */}
-          <View
-            style={{ borderBottomColor: theme.border }}
-            className="px-4 py-3.5 items-center border-b"
+          <Text
+            style={{ color: theme.textPrimary, lineHeight: 34 }}
+            className="text-xl font-black text-center mb-3"
           >
-            <Text
-              style={{
-                color: theme.textPrimary,
-                lineHeight: 32,
-              }}
-              className="text-lg font-bold text-center"
-            >
-              {currentStep.phraseAr}
+            {currentStep.phraseAr}
+          </Text>
+
+          <View className="items-center mb-3">
+            <Text style={{ color: theme.gold }} className="text-3xl font-black">
+              {sessionCount} / {currentStep.targetCount}
             </Text>
-            <View className="flex-row items-center gap-3 mt-1.5">
-              <Text style={{ color: theme.gold }} className="text-xl font-bold">
-                {sessionCount} من {currentStep.targetCount}
-              </Text>
-              {isSessionDone ? (
-                <View
-                  style={{ backgroundColor: theme.sage }}
-                  className="flex-row items-center gap-1 rounded-full px-3 py-1"
-                >
-                  <CheckCircle2 size={13} color="#FFFFFF" />
-                  <Text className="text-xs font-bold text-white">
-                    أتممت الورد!
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+            {isSessionDone ? (
+              <View
+                style={{ backgroundColor: theme.sage }}
+                className="flex-row items-center gap-1 rounded-full px-3 py-1 mt-2"
+              >
+                <CheckCircle2 size={13} color="#FFFFFF" />
+                <Text className="text-xs font-bold text-white">أتممت الورد!</Text>
+              </View>
+            ) : null}
           </View>
 
-          {/* 1) المشهد الكوني في مساحة مستقلة واضحة */}
-          <View style={{ height: 196, width: '100%', overflow: 'hidden' }}>
-            <CosmicDhikrScene
-              sceneId={activeSceneId}
-              count={sessionCount}
-              target={currentStep.targetCount}
-              width={Math.max(300, width - 34)}
-              height={196}
+          {/* شريط التقدم */}
+          <View
+            style={{ backgroundColor: theme.surfaceElevated }}
+            className="h-2.5 w-full rounded-full overflow-hidden mb-4"
+          >
+            <View
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor: theme.sage,
+              }}
+              className="h-full rounded-full"
             />
           </View>
 
-          {/* 2) اليد المسبحة بالأنامل في مساحة مستقلة تحت المشهد (لا تتقاطع معه أبداً) */}
+          {/* عقد الأنامل الـ 12 بدون رسم كرتوني */}
           <View
             style={{ backgroundColor: theme.surfaceElevated }}
-            className="pt-3 pb-4 items-center"
+            className="rounded-2xl p-3.5"
           >
-            <FingerTasbihHand count={sessionCount} isNight={theme.isDark} />
-            <View className="flex-row items-center gap-1 mt-1.5">
-              <Sparkles size={12} color={theme.gold} />
-              <Text style={{ color: theme.textMuted }} className="text-[11px] font-semibold">
-                المس البطاقة في أي مكان للتسبيح بالأنامل
+            <View className="flex-row items-center justify-center gap-1.5 mb-2.5">
+              <Hand size={14} color={theme.gold} />
+              <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">
+                التسبيح بعقد الأنامل الـ 12 (بدلاً من السبحة)
               </Text>
             </View>
+
+            <View className="flex-row-reverse flex-wrap justify-between gap-y-1.5">
+              {ANAMEL_JOINTS.map((label, idx) => {
+                const isCurrent = idx === activeJointIdx;
+                const isPassed = activeJointIdx >= 0 && idx < activeJointIdx;
+                return (
+                  <View
+                    key={label}
+                    style={{
+                      backgroundColor: isCurrent
+                        ? theme.gold
+                        : isPassed
+                          ? theme.sageSoftBg
+                          : theme.surface,
+                      borderColor: isCurrent
+                        ? theme.gold
+                        : isPassed
+                          ? theme.sage
+                          : theme.border,
+                    }}
+                    className="w-[32%] rounded-xl border py-1.5 items-center"
+                  >
+                    <Text
+                      style={{
+                        color: isCurrent
+                          ? '#FFFFFF'
+                          : isPassed
+                            ? theme.sage
+                            : theme.textMuted,
+                      }}
+                      className="text-[10px] font-bold"
+                    >
+                      {label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            <Text
+              style={{ color: theme.textMuted }}
+              className="text-[11px] text-center mt-2.5"
+            >
+              المس أي مكان في البطاقة لعقد التسبيحة بالأنامل
+            </Text>
           </View>
         </Pressable>
 
-        {/* بطاقة الدليل */}
         <View
           style={{
             backgroundColor: theme.surface,
@@ -362,7 +438,7 @@ export default function FingerTasbihScreen() {
                 setEvidencePayload({
                   titleAr: activePreset.titleAr,
                   authenticText: activePreset.promisedRewardAr,
-                  whyEvidenceAr: `${activePreset.sceneStartDescAr} ← ${activePreset.sceneEndDescAr}`,
+                  whyEvidenceAr: SIMPLE_EXPLANATIONS[activePreset.sceneId],
                   sourceCitation: activePreset.sourceCitation,
                   grade: activePreset.grade,
                   disputeNote: activePreset.disputeNote,

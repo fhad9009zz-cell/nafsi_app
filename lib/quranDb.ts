@@ -8,15 +8,15 @@ import type {
 } from '@/types/quran';
 
 type RawAyahTuple = [
-  number, // 0: surah
-  number, // 1: ayah
-  number, // 2: page
-  number, // 3: juz
-  number, // 4: hizbQuarter
-  number, // 5: sajda (0|1)
-  string, // 6: uthmaniText
-  string, // 7: cleanText
-  string, // 8: tafsirText
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  string,
+  string,
+  string,
 ];
 
 interface RawQuranBundle {
@@ -31,8 +31,11 @@ interface RawQuranBundle {
 let bundleCache: RawQuranBundle | null = null;
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<void> | null = null;
+let surahListCache: QuranSurahMeta[] | null = null;
 let surahMapCache: Map<number, QuranSurahMeta> | null = null;
+let juzStartsCache: { juz: number; page: number; surahName: string }[] | null = null;
 let pageMemoryIndex: Map<number, QuranAyahRecord[]> | null = null;
+const pageLruCache = new Map<number, QuranAyahRecord[]>();
 
 function getBundle(): RawQuranBundle {
   if (bundleCache) return bundleCache;
@@ -51,13 +54,32 @@ export function normalizeArabicSearchQuery(input: string): string {
     .trim();
 }
 
-function buildMemoryIndices(): void {
+function setPageCache(page: number, records: QuranAyahRecord[]): void {
+  if (pageLruCache.has(page)) {
+    pageLruCache.delete(page);
+  }
+  pageLruCache.set(page, records);
+  if (pageLruCache.size > 6) {
+    const oldestKey = pageLruCache.keys().next().value;
+    if (typeof oldestKey === 'number') {
+      pageLruCache.delete(oldestKey);
+    }
+  }
+}
+
+function cacheSurahsArray(list: QuranSurahMeta[]): void {
+  surahListCache = list;
+  const map = new Map<number, QuranSurahMeta>();
+  for (const s of list) {
+    map.set(s.number, s);
+  }
+  surahMapCache = map;
+}
+
+function buildWebMemoryIndices(): void {
   if (surahMapCache && pageMemoryIndex) return;
   const bundle = getBundle();
-  surahMapCache = new Map();
-  for (const s of bundle.surahs) {
-    surahMapCache.set(s.number, s);
-  }
+  cacheSurahsArray(bundle.surahs);
 
   pageMemoryIndex = new Map();
   for (const tuple of bundle.ayahs) {
@@ -74,30 +96,63 @@ function buildMemoryIndices(): void {
       tone: classifyContemplativeTone(tuple[7]),
     };
     const arr = pageMemoryIndex.get(rec.page);
-    if (arr) {
-      arr.push(rec);
-    } else {
-      pageMemoryIndex.set(rec.page, [rec]);
-    }
+    if (arr) arr.push(rec);
+    else pageMemoryIndex.set(rec.page, [rec]);
   }
+}
+
+function loadSurahsSyncIfPossible(): boolean {
+  if (surahMapCache && surahListCache) return true;
+  if (Platform.OS === 'web') return false;
+
+  try {
+    const syncDb = SQLite.openDatabaseSync('nafsi_quran_v2.db');
+    const rows = syncDb.getAllSync<{
+      number: number;
+      name: string;
+      english_name: string;
+      revelation_type: string;
+      ayah_count: number;
+      start_page: number;
+    }>(
+      'SELECT number, name, english_name, revelation_type, ayah_count, start_page FROM surahs ORDER BY number ASC'
+    );
+    if (rows.length >= 114) {
+      cacheSurahsArray(
+        rows.map((r) => ({
+          number: r.number,
+          name: r.name,
+          englishName: r.english_name,
+          revelationType: r.revelation_type,
+          ayahCount: r.ayah_count,
+          startPage: r.start_page,
+        }))
+      );
+      return true;
+    }
+  } catch {
+    // القاعدة لم تُهيأ بعد
+  }
+  return false;
 }
 
 export async function ensureQuranDatabaseReady(): Promise<void> {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    buildMemoryIndices();
-
     if (Platform.OS === 'web') {
+      buildWebMemoryIndices();
       return;
     }
 
     try {
-      const db = await SQLite.openDatabaseAsync('nafsi_quran_v1.db');
+      const db = await SQLite.openDatabaseAsync('nafsi_quran_v2.db');
       dbInstance = db;
 
       await db.execAsync(`
         PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+        PRAGMA temp_store = MEMORY;
         CREATE TABLE IF NOT EXISTS surahs (
           number INTEGER PRIMARY KEY,
           name TEXT NOT NULL,
@@ -120,41 +175,114 @@ export async function ensureQuranDatabaseReady(): Promise<void> {
         );
         CREATE INDEX IF NOT EXISTS idx_ayahs_page ON ayahs(page, surah, ayah);
         CREATE INDEX IF NOT EXISTS idx_ayahs_surah_ayah ON ayahs(surah, ayah);
+        CREATE INDEX IF NOT EXISTS idx_ayahs_clean ON ayahs(clean_text);
       `);
 
       const existing = await db.getFirstAsync<{ cnt: number }>(
         'SELECT COUNT(*) as cnt FROM ayahs'
       );
 
-      const bundle = getBundle();
-      if (!existing || existing.cnt < bundle.totalAyahs) {
-        await db.withTransactionAsync(async () => {
-          await db.execAsync('DELETE FROM surahs; DELETE FROM ayahs;');
+      if (!existing || existing.cnt < 6236) {
+        const bundle = getBundle();
+        if (!existing || existing.cnt < bundle.totalAyahs) {
+          await db.withTransactionAsync(async () => {
+            await db.execAsync('DELETE FROM surahs; DELETE FROM ayahs;');
 
-          for (const s of bundle.surahs) {
-            await db.runAsync(
-              'INSERT INTO surahs (number, name, english_name, revelation_type, ayah_count, start_page) VALUES (?, ?, ?, ?, ?, ?)',
-              [
-                s.number,
-                s.name,
-                s.englishName,
-                s.revelationType,
-                s.ayahCount,
-                s.startPage,
-              ]
-            );
-          }
+            const SURAH_BATCH = 60;
+            for (let i = 0; i < bundle.surahs.length; i += SURAH_BATCH) {
+              const slice = bundle.surahs.slice(i, i + SURAH_BATCH);
+              const placeholders = slice
+                .map(() => '(?, ?, ?, ?, ?, ?)')
+                .join(', ');
+              const params: (string | number)[] = [];
+              for (const s of slice) {
+                params.push(
+                  s.number,
+                  s.name,
+                  s.englishName,
+                  s.revelationType,
+                  s.ayahCount,
+                  s.startPage
+                );
+              }
+              await db.runAsync(
+                `INSERT INTO surahs (number, name, english_name, revelation_type, ayah_count, start_page) VALUES ${placeholders}`,
+                params
+              );
+            }
 
-          for (const a of bundle.ayahs) {
-            await db.runAsync(
-              'INSERT INTO ayahs (surah, ayah, page, juz, hizb_quarter, sajda, uthmani_text, clean_text, tafsir_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-              [a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]]
-            );
-          }
-        });
+            const AYAH_BATCH = 80;
+            for (let i = 0; i < bundle.ayahs.length; i += AYAH_BATCH) {
+              const slice = bundle.ayahs.slice(i, i + AYAH_BATCH);
+              const placeholders = slice
+                .map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .join(', ');
+              const params: (string | number)[] = [];
+              for (const a of slice) {
+                params.push(
+                  a[0],
+                  a[1],
+                  a[2],
+                  a[3],
+                  a[4],
+                  a[5],
+                  a[6],
+                  a[7],
+                  a[8]
+                );
+              }
+              await db.runAsync(
+                `INSERT INTO ayahs (surah, ayah, page, juz, hizb_quarter, sajda, uthmani_text, clean_text, tafsir_text) VALUES ${placeholders}`,
+                params
+              );
+            }
+          });
+          cacheSurahsArray(bundle.surahs);
+        }
+        // تحرير الذاكرة فوراً بعد التخزين في SQLite
+        bundleCache = null;
+      }
+
+      if (!surahListCache || !surahMapCache) {
+        const sRows = await db.getAllAsync<{
+          number: number;
+          name: string;
+          english_name: string;
+          revelation_type: string;
+          ayah_count: number;
+          start_page: number;
+        }>(
+          'SELECT number, name, english_name, revelation_type, ayah_count, start_page FROM surahs ORDER BY number ASC'
+        );
+        cacheSurahsArray(
+          sRows.map((r) => ({
+            number: r.number,
+            name: r.name,
+            englishName: r.english_name,
+            revelationType: r.revelation_type,
+            ayahCount: r.ayah_count,
+            startPage: r.start_page,
+          }))
+        );
+      }
+
+      if (!juzStartsCache) {
+        const jRows = await db.getAllAsync<{
+          juz: number;
+          page: number;
+          surah: number;
+        }>(
+          'SELECT juz, page, surah FROM ayahs WHERE id IN (SELECT MIN(id) FROM ayahs GROUP BY juz) ORDER BY juz ASC'
+        );
+        juzStartsCache = jRows.map((r) => ({
+          juz: r.juz,
+          page: r.page,
+          surahName: getSurahMeta(r.surah).name,
+        }));
       }
     } catch {
       dbInstance = null;
+      buildWebMemoryIndices();
     }
   })();
 
@@ -162,20 +290,42 @@ export async function ensureQuranDatabaseReady(): Promise<void> {
 }
 
 export function getAllSurahsMeta(): QuranSurahMeta[] {
-  return getBundle().surahs;
+  if (surahListCache) return surahListCache;
+  if (loadSurahsSyncIfPossible() && surahListCache) {
+    return surahListCache;
+  }
+  const bundle = getBundle();
+  cacheSurahsArray(bundle.surahs);
+  return bundle.surahs;
 }
 
 export function getSurahMeta(surahNumber: number): QuranSurahMeta {
-  buildMemoryIndices();
-  return (
-    surahMapCache?.get(surahNumber) ??
-    getBundle().surahs[0]
-  );
+  if (!surahMapCache) {
+    loadSurahsSyncIfPossible();
+  }
+  if (surahMapCache) {
+    return (
+      surahMapCache.get(surahNumber) ??
+      surahListCache?.[0] ?? {
+        number: surahNumber,
+        name: `سورة ${surahNumber}`,
+        englishName: `Surah ${surahNumber}`,
+        revelationType: 'Meccan',
+        ayahCount: 1,
+        startPage: 1,
+      }
+    );
+  }
+  const list = getAllSurahsMeta();
+  return list.find((s) => s.number === surahNumber) ?? list[0];
 }
 
-export async function getPageAyahs(pageNumber: number): Promise<QuranAyahRecord[]> {
-  const safePage = Math.max(1, Math.min(604, pageNumber));
-  await ensureQuranDatabaseReady();
+async function fetchPageDirect(safePage: number): Promise<QuranAyahRecord[]> {
+  if (pageLruCache.has(safePage)) {
+    const cached = pageLruCache.get(safePage)!;
+    setPageCache(safePage, cached);
+    return cached;
+  }
 
   if (dbInstance && Platform.OS !== 'web') {
     try {
@@ -195,7 +345,7 @@ export async function getPageAyahs(pageNumber: number): Promise<QuranAyahRecord[
       );
 
       if (rows.length > 0) {
-        return rows.map((r) => ({
+        const mapped = rows.map((r) => ({
           surah: r.surah,
           ayah: r.ayah,
           page: r.page,
@@ -207,14 +357,38 @@ export async function getPageAyahs(pageNumber: number): Promise<QuranAyahRecord[
           tafsirText: r.tafsir_text,
           tone: classifyContemplativeTone(r.clean_text),
         }));
+        setPageCache(safePage, mapped);
+        return mapped;
       }
     } catch {
-      // fallback to memory index
+      // fallback
     }
   }
 
-  buildMemoryIndices();
-  return pageMemoryIndex?.get(safePage) ?? [];
+  buildWebMemoryIndices();
+  const fallback = pageMemoryIndex?.get(safePage) ?? [];
+  setPageCache(safePage, fallback);
+  return fallback;
+}
+
+export async function getPageAyahs(
+  pageNumber: number
+): Promise<QuranAyahRecord[]> {
+  const safePage = Math.max(1, Math.min(604, pageNumber));
+  await ensureQuranDatabaseReady();
+  const records = await fetchPageDirect(safePage);
+
+  // استباق خفيف للصفحة التالية والسابقة لتقليب فوري بلا تأخير
+  setTimeout(() => {
+    if (safePage < 604 && !pageLruCache.has(safePage + 1)) {
+      void fetchPageDirect(safePage + 1);
+    }
+    if (safePage > 1 && !pageLruCache.has(safePage - 1)) {
+      void fetchPageDirect(safePage - 1);
+    }
+  }, 40);
+
+  return records;
 }
 
 export async function getAyahNeighbor(
@@ -223,6 +397,44 @@ export async function getAyahNeighbor(
   direction: 1 | -1
 ): Promise<QuranAyahRecord | null> {
   await ensureQuranDatabaseReady();
+
+  if (dbInstance && Platform.OS !== 'web') {
+    try {
+      const sql =
+        direction === 1
+          ? 'SELECT surah, ayah, page, juz, hizb_quarter, sajda, uthmani_text, clean_text, tafsir_text FROM ayahs WHERE (surah = ? AND ayah > ?) OR surah > ? ORDER BY surah ASC, ayah ASC LIMIT 1'
+          : 'SELECT surah, ayah, page, juz, hizb_quarter, sajda, uthmani_text, clean_text, tafsir_text FROM ayahs WHERE (surah = ? AND ayah < ?) OR surah < ? ORDER BY surah DESC, ayah DESC LIMIT 1';
+      const row = await dbInstance.getFirstAsync<{
+        surah: number;
+        ayah: number;
+        page: number;
+        juz: number;
+        hizb_quarter: number;
+        sajda: number;
+        uthmani_text: string;
+        clean_text: string;
+        tafsir_text: string;
+      }>(sql, [surah, ayah, surah]);
+
+      if (row) {
+        return {
+          surah: row.surah,
+          ayah: row.ayah,
+          page: row.page,
+          juz: row.juz,
+          hizbQuarter: row.hizb_quarter,
+          sajda: row.sajda === 1,
+          uthmaniText: row.uthmani_text,
+          cleanText: row.clean_text,
+          tafsirText: row.tafsir_text,
+          tone: classifyContemplativeTone(row.clean_text),
+        };
+      }
+    } catch {
+      // fallback below
+    }
+  }
+
   const bundle = getBundle();
   const idx = bundle.ayahs.findIndex((t) => t[0] === surah && t[1] === ayah);
   if (idx < 0) return null;
@@ -271,7 +483,7 @@ export async function searchQuranOffline(
         tafsirText: r.tafsir_text,
       }));
     } catch {
-      // fallback below
+      // fallback
     }
   }
 
@@ -292,7 +504,36 @@ export async function searchQuranOffline(
   return hits;
 }
 
-export function getJuzStartPages(): { juz: number; page: number; surahName: string }[] {
+export function getJuzStartPages(): {
+  juz: number;
+  page: number;
+  surahName: string;
+}[] {
+  if (juzStartsCache) return juzStartsCache;
+
+  if (Platform.OS !== 'web') {
+    try {
+      const syncDb = SQLite.openDatabaseSync('nafsi_quran_v2.db');
+      const rows = syncDb.getAllSync<{
+        juz: number;
+        page: number;
+        surah: number;
+      }>(
+        'SELECT juz, page, surah FROM ayahs WHERE id IN (SELECT MIN(id) FROM ayahs GROUP BY juz) ORDER BY juz ASC'
+      );
+      if (rows.length >= 30) {
+        juzStartsCache = rows.map((r) => ({
+          juz: r.juz,
+          page: r.page,
+          surahName: getSurahMeta(r.surah).name,
+        }));
+        return juzStartsCache;
+      }
+    } catch {
+      // fallback
+    }
+  }
+
   const bundle = getBundle();
   const seen = new Set<number>();
   const list: { juz: number; page: number; surahName: string }[] = [];
@@ -303,6 +544,68 @@ export function getJuzStartPages(): { juz: number; page: number; surahName: stri
         juz: t[3],
         page: t[2],
         surahName: getSurahMeta(t[0]).name,
+      });
+    }
+  }
+  juzStartsCache = list;
+  return list;
+}
+
+export async function getSurahAyahs(
+  surahNumber: number
+): Promise<QuranAyahRecord[]> {
+  const safeSurah = Math.max(1, Math.min(114, surahNumber));
+  await ensureQuranDatabaseReady();
+
+  if (dbInstance && Platform.OS !== 'web') {
+    try {
+      const rows = await dbInstance.getAllAsync<{
+        surah: number;
+        ayah: number;
+        page: number;
+        juz: number;
+        hizb_quarter: number;
+        sajda: number;
+        uthmani_text: string;
+        clean_text: string;
+        tafsir_text: string;
+      }>(
+        'SELECT surah, ayah, page, juz, hizb_quarter, sajda, uthmani_text, clean_text, tafsir_text FROM ayahs WHERE surah = ? ORDER BY ayah ASC',
+        [safeSurah]
+      );
+      if (rows.length > 0) {
+        return rows.map((r) => ({
+          surah: r.surah,
+          ayah: r.ayah,
+          page: r.page,
+          juz: r.juz,
+          hizbQuarter: r.hizb_quarter,
+          sajda: r.sajda === 1,
+          uthmaniText: r.uthmani_text,
+          cleanText: r.clean_text,
+          tafsirText: r.tafsir_text,
+          tone: classifyContemplativeTone(r.clean_text),
+        }));
+      }
+    } catch {
+      // fallback
+    }
+  }
+
+  const list: QuranAyahRecord[] = [];
+  for (const t of getBundle().ayahs) {
+    if (t[0] === safeSurah) {
+      list.push({
+        surah: t[0],
+        ayah: t[1],
+        page: t[2],
+        juz: t[3],
+        hizbQuarter: t[4],
+        sajda: t[5] === 1,
+        uthmaniText: t[6],
+        cleanText: t[7],
+        tafsirText: t[8],
+        tone: classifyContemplativeTone(t[7]),
       });
     }
   }

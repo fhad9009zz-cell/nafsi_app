@@ -28,6 +28,6 @@ export const EXCLUSIVE_STAFF_ACCOUNTS: readonly StaffAccountDefinition[] = [
 ] as const;
 
 export const PRESENCE_ENGINE_CONFIG = {
-  heartbeatIntervalMs: 15_000,
-  ghostTimeoutMs: 35_000,
+  heartbeatIntervalMs: 25_000,
+  ghostTimeoutMs: 60_000,
 } as const;

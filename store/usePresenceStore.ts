@@ -10,6 +10,10 @@ import type {
 
 let activeChannel: RealtimeChannel | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let lastTrackSentAt = 0;
+let heartbeatTickCount = 0;
+const heartbeatSeenMap = new Map<string, number>();
+
 let activeMeta: {
   roomId: string;
   userId: string;
@@ -45,7 +49,7 @@ async function syncDbParticipantUpsert(payload: {
       { onConflict: 'room_id,user_id' }
     );
   } catch {
-    // تجاهل صامت إذا لم يكن جدول المشاركين مفعلاً بعد أو عند عدم الاتصال
+    // تجاهل صامت عند عدم الاتصال
   }
 }
 
@@ -78,28 +82,28 @@ function parsePresenceEntries(
     if (typeof latest !== 'object' || latest === null) continue;
 
     const record = latest as Record<string, unknown>;
-    const userId =
-      typeof record.userId === 'string' ? record.userId : key;
+    const userId = typeof record.userId === 'string' ? record.userId : key;
     const displayName =
-      typeof record.displayName === 'string'
-        ? record.displayName
-        : 'مشارك';
+      typeof record.displayName === 'string' ? record.displayName : 'مشارك';
     const seatIndex =
       typeof record.seatIndex === 'number' ? record.seatIndex : null;
     const deviceId =
       typeof record.deviceId === 'string' ? record.deviceId : '';
-    const lastHeartbeatAt =
+    const initialBeat =
       typeof record.lastHeartbeatAt === 'number'
         ? record.lastHeartbeatAt
         : now;
 
-    if (now - lastHeartbeatAt <= PRESENCE_ENGINE_CONFIG.ghostTimeoutMs) {
+    const seenAt = Math.max(initialBeat, heartbeatSeenMap.get(userId) ?? 0);
+    heartbeatSeenMap.set(userId, seenAt);
+
+    if (now - seenAt <= PRESENCE_ENGINE_CONFIG.ghostTimeoutMs) {
       list.push({
         userId,
         displayName,
         seatIndex,
         deviceId,
-        lastHeartbeatAt,
+        lastHeartbeatAt: seenAt,
       });
     }
   }
@@ -124,6 +128,9 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
     seatIndex = null,
   }) => {
     await get().leaveRoomPresence('تبديل الغرفة');
+
+    heartbeatSeenMap.clear();
+    heartbeatTickCount = 0;
 
     activeMeta = {
       roomId,
@@ -150,21 +157,32 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
 
     activeChannel = channel;
 
-    channel.on('presence', { event: 'sync' }, () => {
-      if (activeChannel !== channel) return;
-      const state = channel.presenceState() as Record<string, unknown[]>;
-      const participants = parsePresenceEntries(state);
-      set({
-        roomParticipants: participants,
-        onlineCount: participants.length,
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        if (activeChannel !== channel) return;
+        const state = channel.presenceState() as Record<string, unknown[]>;
+        const participants = parsePresenceEntries(state);
+        set({
+          roomParticipants: participants,
+          onlineCount: participants.length,
+        });
+      })
+      .on('broadcast', { event: 'hb' }, ({ payload }) => {
+        if (activeChannel !== channel) return;
+        const data = payload as { userId?: string; ts?: number };
+        if (typeof data.userId === 'string' && typeof data.ts === 'number') {
+          heartbeatSeenMap.set(data.userId, data.ts);
+        }
       });
-    });
 
     channel.subscribe((status) => {
       if (activeChannel !== channel) return;
 
       if (status === 'SUBSCRIBED') {
         const now = Date.now();
+        lastTrackSentAt = now;
+        heartbeatSeenMap.set(userId, now);
+
         void channel.track({
           userId,
           displayName,
@@ -188,6 +206,7 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
       }
     });
 
+    // إرسال نبض الحياة عبر Broadcast دون استهلاك حد Presence (5 تحديثات/30 ثانية)
     heartbeatTimer = setInterval(() => {
       if (!activeChannel || activeChannel !== channel || !activeMeta) {
         clearHeartbeatTimer();
@@ -196,20 +215,30 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
 
       const now = Date.now();
       const metaSnapshot = activeMeta;
+      heartbeatSeenMap.set(metaSnapshot.userId, now);
+      heartbeatTickCount += 1;
 
-      void channel.track({
-        userId: metaSnapshot.userId,
-        displayName: metaSnapshot.displayName,
-        seatIndex: metaSnapshot.seatIndex,
-        deviceId: metaSnapshot.deviceId,
-        lastHeartbeatAt: now,
+      void channel.send({
+        type: 'broadcast',
+        event: 'hb',
+        payload: { userId: metaSnapshot.userId, ts: now },
       });
 
-      void syncDbParticipantUpsert(metaSnapshot);
+      if (heartbeatTickCount % 2 === 0) {
+        void syncDbParticipantUpsert(metaSnapshot);
+      }
 
-      const filtered = get().roomParticipants.filter(
-        (p) => now - p.lastHeartbeatAt <= PRESENCE_ENGINE_CONFIG.ghostTimeoutMs
-      );
+      const filtered = get()
+        .roomParticipants.map((p) => ({
+          ...p,
+          lastHeartbeatAt: Math.max(
+            p.lastHeartbeatAt,
+            heartbeatSeenMap.get(p.userId) ?? 0
+          ),
+        }))
+        .filter(
+          (p) => now - p.lastHeartbeatAt <= PRESENCE_ENGINE_CONFIG.ghostTimeoutMs
+        );
 
       set({
         lastHeartbeatAt: now,
@@ -228,19 +257,25 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
     const now = Date.now();
     set({ activeSeatIndex: seatIndex, lastHeartbeatAt: now });
 
-    await activeChannel.track({
-      userId: activeMeta.userId,
-      displayName: activeMeta.displayName,
-      seatIndex,
-      deviceId: activeMeta.deviceId,
-      lastHeartbeatAt: now,
-    });
+    // حارس يمنع إغلاق القناة إذا نقر المستخدم بسرعة متتالية على المقاعد
+    if (now - lastTrackSentAt >= 6500) {
+      lastTrackSentAt = now;
+      await activeChannel.track({
+        userId: activeMeta.userId,
+        displayName: activeMeta.displayName,
+        seatIndex,
+        deviceId: activeMeta.deviceId,
+        lastHeartbeatAt: now,
+      });
+    }
 
     await syncDbParticipantUpsert(activeMeta);
   },
 
   leaveRoomPresence: async (reason = 'مغادرة يدوية') => {
     clearHeartbeatTimer();
+    heartbeatSeenMap.clear();
+    heartbeatTickCount = 0;
 
     const channelToClean = activeChannel;
     const metaToClean = activeMeta;
@@ -261,7 +296,7 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
       try {
         await channelToClean.untrack();
       } catch {
-        // تجاهل آمن عند قطع الاتصال المفاجئ
+        // تجاهل آمن
       }
       try {
         await supabase.removeChannel(channelToClean);
@@ -279,7 +314,9 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
     const handleAppStateChange = (nextState: AppStateStatus) => {
       if (nextState === 'background' || nextState === 'inactive') {
         if (activeChannel || activeMeta) {
-          void get().leaveRoomPresence('خروج أو تصغير التطبيق (حماية من اللاعب الشبح)');
+          void get().leaveRoomPresence(
+            'خروج أو تصغير التطبيق (حماية من اللاعب الشبح)'
+          );
         }
       }
     };

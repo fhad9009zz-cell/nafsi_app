@@ -1,18 +1,42 @@
+import { useAudioPlayer } from 'expo-audio';
 import { useRouter } from 'expo-router';
 import {
+  Bell,
+  BookOpen,
   LogIn,
   LogOut,
+  Play,
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  Square,
   User as UserIcon,
+  Volume2,
+  VolumeX,
 } from 'lucide-react-native';
-import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNafsiTheme } from '@/constants/theme';
+import {
+  rescheduleAdhanNotifications,
+  triggerTestAdhanNotification,
+} from '@/lib/adhanNotifications';
+import {
+  useAppPrefsStore,
+  type MuezzinChoice,
+} from '@/store/useAppPrefsStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDhikrStore } from '@/store/useDhikrStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
 import { usePresenceStore } from '@/store/usePresenceStore';
+import { useQuranStore } from '@/store/useQuranStore';
+
+const MUEZZIN_OPTIONS: { id: MuezzinChoice; label: string }[] = [
+  { id: 'raad', label: 'رعد الكردي' },
+  { id: 'marwan', label: 'محمد مروان' },
+  { id: 'chime', label: 'تنبيه هادئ' },
+];
 
 export default function ProfileTab() {
   const theme = useNafsiTheme();
@@ -25,10 +49,72 @@ export default function ProfileTab() {
   const signOut = useAuthStore((s) => s.signOut);
   const refreshSecurityStatus = useAuthStore((s) => s.refreshSecurityStatus);
   const leaveRoomPresence = usePresenceStore((s) => s.leaveRoomPresence);
+  const selectedCityId = useNafsiStore((s) => s.selectedCityId);
+
+  const preferredSoundEnabled = useAppPrefsStore(
+    (s) => s.preferredSoundEnabled
+  );
+  const adhanEnabled = useAppPrefsStore((s) => s.adhanEnabled);
+  const preReminderEnabled = useAppPrefsStore((s) => s.preReminderEnabled);
+  const muezzin = useAppPrefsStore((s) => s.muezzin);
+  const togglePreferredSound = useAppPrefsStore((s) => s.togglePreferredSound);
+  const setAdhanEnabled = useAppPrefsStore((s) => s.setAdhanEnabled);
+  const setPreReminderEnabled = useAppPrefsStore(
+    (s) => s.setPreReminderEnabled
+  );
+  const setMuezzin = useAppPrefsStore((s) => s.setMuezzin);
+
+  const lastPage = useQuranStore((s) => s.lastPage);
+  const totalTasbeehCount = useDhikrStore((s) => s.totalTasbeehCount);
+
+  const [adhanStatusMsg, setAdhanStatusMsg] = useState<string | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const previewPlayer = useAudioPlayer(null);
 
   const handleSignOut = async () => {
     await leaveRoomPresence('تسجيل خروج المستخدم');
     await signOut();
+  };
+
+  const syncSchedule = async (
+    nextEnabled: boolean,
+    nextPre: boolean,
+    nextMuezzin: MuezzinChoice
+  ) => {
+    const count = await rescheduleAdhanNotifications({
+      cityId: selectedCityId,
+      muezzin: nextMuezzin,
+      adhanEnabled: nextEnabled,
+      preReminderEnabled: nextPre,
+    });
+    setAdhanStatusMsg(
+      nextEnabled
+        ? `تمت جدولة ${count} تنبيه للأذان والصلاة القادمة بدون تكرار.`
+        : 'تم إيقاف تنبيهات الأذان المجدولة.'
+    );
+  };
+
+  const handlePreviewAudio = async () => {
+    if (previewPlaying) {
+      previewPlayer.pause();
+      setPreviewPlaying(false);
+      return;
+    }
+    const asset =
+      muezzin === 'raad'
+        ? require('../../assets/sounds/adhan_raad_kurdi.mp3')
+        : muezzin === 'marwan'
+          ? require('../../assets/sounds/adhan_muhammad_marwan.mp3')
+          : require('../../assets/sounds/nafsi_adhan_chime.wav');
+    previewPlayer.replace(asset);
+    previewPlayer.play();
+    setPreviewPlaying(true);
+    const ok = await triggerTestAdhanNotification(muezzin);
+    setAdhanStatusMsg(
+      ok
+        ? 'جاري تشغيل الصوت الآن وسيصل إشعار تجريبي خلال 3 ثوانٍ.'
+        : 'تم تشغيل الصوت محلياً (فعّل إذن الإشعارات للتنبيه الخارجي).'
+    );
   };
 
   return (
@@ -36,20 +122,19 @@ export default function ProfileTab() {
       style={{ flex: 1, backgroundColor: theme.background }}
       edges={['top', 'left', 'right']}
     >
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 36 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <Text
           style={{ color: theme.textPrimary }}
-          className="text-2xl font-black text-right mb-6"
+          className="text-2xl font-black text-right mb-5"
         >
-          حسابي وإعداداتي
+          أنا وإعداداتي
         </Text>
-
         <View
           style={{
             backgroundColor: theme.surface,
             borderColor: theme.border,
           }}
-          className="rounded-3xl border p-5 mb-5"
+          className="rounded-3xl border p-5 mb-4"
         >
           <View className="flex-row items-center justify-end gap-3 mb-4">
             <View className="items-end flex-1">
@@ -60,7 +145,7 @@ export default function ProfileTab() {
                 {profile?.displayName ?? 'ضيف نفسي'}
               </Text>
               <Text style={{ color: theme.textSecondary }} className="text-xs">
-                {user?.email ?? 'بدون حساب سحابي مرتبط'}
+                {user?.email ?? 'وضع العمل المحلي 100% بدون إنترنت'}
               </Text>
             </View>
             <View
@@ -111,14 +196,14 @@ export default function ProfileTab() {
               backgroundColor: theme.surfaceElevated,
               borderColor: theme.border,
             }}
-            className="rounded-2xl border p-3.5 mb-5"
+            className="rounded-2xl border p-3.5 mb-4"
           >
             <View className="flex-row items-center justify-end gap-1.5 mb-1">
               <Text
                 style={{ color: theme.textMuted }}
                 className="text-xs font-semibold"
               >
-                معرّف الجهاز (Device Fingerprint)
+                معرّف الجهاز
               </Text>
               <Smartphone size={14} color={theme.textMuted} />
             </View>
@@ -131,7 +216,7 @@ export default function ProfileTab() {
             </Text>
           </View>
 
-          <View className="gap-3">
+          <View className="gap-2.5">
             <Pressable
               onPress={() => {
                 void refreshSecurityStatus();
@@ -142,7 +227,7 @@ export default function ProfileTab() {
               }}
               className="w-full flex-row items-center justify-center gap-2 rounded-2xl border py-3 active:opacity-80"
             >
-              <RefreshCw size={16} color={theme.textPrimary} />
+              <RefreshCw size={15} color={theme.textPrimary} />
               <Text
                 style={{ color: theme.textPrimary }}
                 className="text-xs font-bold"
@@ -158,9 +243,9 @@ export default function ProfileTab() {
                 }}
                 disabled={isAuthenticating}
                 style={{ backgroundColor: theme.coralSoftBg }}
-                className="w-full flex-row items-center justify-center gap-2 rounded-2xl py-3.5 active:opacity-80"
+                className="w-full flex-row items-center justify-center gap-2 rounded-2xl py-3 active:opacity-80"
               >
-                <LogOut size={16} color={theme.coral} />
+                <LogOut size={15} color={theme.coral} />
                 <Text
                   style={{ color: theme.coral }}
                   className="text-sm font-bold"
@@ -172,14 +257,179 @@ export default function ProfileTab() {
               <Pressable
                 onPress={() => router.push('/auth')}
                 style={{ backgroundColor: theme.sage }}
-                className="w-full flex-row items-center justify-center gap-2 rounded-2xl py-3.5 active:opacity-85"
+                className="w-full flex-row items-center justify-center gap-2 rounded-2xl py-3 active:opacity-85"
               >
-                <LogIn size={16} color="#FFFFFF" />
+                <LogIn size={15} color="#FFFFFF" />
                 <Text className="text-white text-sm font-bold">
                   تسجيل الدخول أو إنشاء حساب
                 </Text>
               </Pressable>
             )}
+          </View>
+        </View>
+
+        <View
+          style={{
+            backgroundColor: theme.surface,
+            borderColor: theme.gold,
+          }}
+          className="rounded-3xl border p-5 mb-4 gap-3"
+        >
+          <View className="flex-row items-center justify-end gap-2">
+            <Text
+              style={{ color: theme.textPrimary }}
+              className="text-base font-black"
+            >
+              الأذان في الخلفية وتنبيهات الصلاة
+            </Text>
+            <Bell size={18} color={theme.gold} />
+          </View>
+
+          <View className="flex-row items-center justify-between">
+            <Switch
+              value={adhanEnabled}
+              onValueChange={(val) => {
+                setAdhanEnabled(val);
+                void syncSchedule(val, preReminderEnabled, muezzin);
+              }}
+              trackColor={{ false: '#CBD5E1', true: theme.sage }}
+            />
+            <Text
+              style={{ color: theme.textPrimary }}
+              className="text-xs font-bold"
+            >
+              تفعيل الأذان التلقائي خارج التطبيق
+            </Text>
+          </View>
+
+          <View className="flex-row items-center justify-between">
+            <Switch
+              value={preReminderEnabled}
+              onValueChange={(val) => {
+                setPreReminderEnabled(val);
+                void syncSchedule(adhanEnabled, val, muezzin);
+              }}
+              trackColor={{ false: '#CBD5E1', true: theme.sage }}
+            />
+            <Text
+              style={{ color: theme.textSecondary }}
+              className="text-xs font-semibold"
+            >
+              تذكير قبل الصلاة بـ 5 دقائق
+            </Text>
+          </View>
+
+          <View className="flex-row-reverse gap-1.5">
+            {MUEZZIN_OPTIONS.map((m) => {
+              const active = muezzin === m.id;
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => {
+                    setMuezzin(m.id);
+                    if (adhanEnabled) {
+                      void syncSchedule(adhanEnabled, preReminderEnabled, m.id);
+                    }
+                  }}
+                  style={{
+                    backgroundColor: active
+                      ? theme.gold
+                      : theme.surfaceElevated,
+                  }}
+                  className="flex-1 rounded-xl py-2 items-center"
+                >
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : theme.textPrimary,
+                    }}
+                    className="text-[11px] font-bold"
+                  >
+                    {m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Pressable
+            onPress={() => void handlePreviewAudio()}
+            style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+            className="flex-row items-center justify-center gap-2 rounded-2xl border py-2.5"
+          >
+            {previewPlaying ? (
+              <Square size={14} color={theme.gold} />
+            ) : (
+              <Play size={14} color={theme.gold} />
+            )}
+            <Text style={{ color: theme.gold }} className="text-xs font-bold">
+              {previewPlaying ? 'إيقاف صوت التجربة' : 'تجربة صوت الأذان الآن'}
+            </Text>
+          </Pressable>
+
+          {adhanStatusMsg ? (
+            <Text
+              style={{ color: theme.sage }}
+              className="text-[11px] text-right font-semibold leading-5"
+            >
+              {adhanStatusMsg}
+            </Text>
+          ) : null}
+        </View>
+
+        <View
+          style={{
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          }}
+          className="rounded-3xl border p-5 gap-3"
+        >
+          <Text
+            style={{ color: theme.textPrimary }}
+            className="text-base font-black text-right"
+          >
+            التفضيلات وحالة الأصول المحلية
+          </Text>
+
+          <View className="flex-row items-center justify-between">
+            <Switch
+              value={preferredSoundEnabled}
+              onValueChange={togglePreferredSound}
+              trackColor={{ false: '#CBD5E1', true: theme.sage }}
+            />
+            <View className="flex-row items-center gap-2">
+              <Text
+                style={{ color: theme.textPrimary }}
+                className="text-xs font-bold"
+              >
+                المؤثرات الصوتية الهادئة (دون موسيقى)
+              </Text>
+              {preferredSoundEnabled ? (
+                <Volume2 size={16} color={theme.sage} />
+              ) : (
+                <VolumeX size={16} color={theme.textMuted} />
+              )}
+            </View>
+          </View>
+
+          <View
+            style={{ backgroundColor: theme.surfaceElevated }}
+            className="rounded-2xl p-3.5 gap-1"
+          >
+            <View className="flex-row items-center justify-end gap-1.5">
+              <Text
+                style={{ color: theme.sage }}
+                className="text-xs font-bold"
+              >
+                مصحف المدينة الحديث KFGQPC V2.2
+              </Text>
+              <BookOpen size={14} color={theme.sage} />
+            </View>
+            <Text
+              style={{ color: theme.textSecondary }}
+              className="text-[11px] text-right"
+            >
+              آخر صفحة مقروءة: {lastPage} • مجموع التسبيح: {totalTasbeehCount}
+            </Text>
           </View>
         </View>
       </ScrollView>

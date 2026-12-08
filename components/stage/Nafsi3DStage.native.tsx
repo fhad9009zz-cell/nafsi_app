@@ -13,7 +13,7 @@ import {
   type WebViewMessageEvent,
   type WebViewProps,
 } from 'react-native-webview';
-import { NafsiEnvironmentScene } from '@/components/stage/NafsiEnvironmentScene';
+import { SkiaHeroStage } from '@/components/stage/SkiaHeroStage.native';
 import {
   buildNafsiThreeHtml,
   type CameraPresetMode,
@@ -51,41 +51,52 @@ export const Nafsi3DStage = React.forwardRef<
   },
   ref
 ) {
+  const hasCustomGlb = Boolean(glbUrl && /^https?:\/\//i.test(glbUrl.trim()));
   const webViewRef = useRef<WebView>(null);
   const [engineReady, setEngineReady] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
-  const [tapPulseTrigger, setTapPulseTrigger] = useState(0);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const [cameraPreset, setCameraPreset] = useState<CameraPresetMode>('hero');
+  const [actionTrigger, setActionTrigger] = useState<{
+    type: StageActionType;
+    seq: number;
+  } | null>(null);
+
+  const shouldRenderWebView = hasCustomGlb && !fallbackActive;
 
   const initialHtml = useMemo(
     () =>
-      buildNafsiThreeHtml({
-        gender,
-        phase,
-        posture,
-        evolutionLevel,
-        auraBoost,
-        transitiveStarsCount,
-        glbUrl,
-      }),
+      shouldRenderWebView
+        ? buildNafsiThreeHtml({
+            gender,
+            phase,
+            posture,
+            evolutionLevel,
+            auraBoost,
+            transitiveStarsCount,
+            glbUrl,
+          })
+        : '',
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [shouldRenderWebView, glbUrl]
   );
 
   useEffect(() => {
-    if (engineReady || fallbackActive) return;
+    if (!shouldRenderWebView || engineReady) return;
     const timeout = setTimeout(() => {
-      if (!engineReady) {
-        setFallbackActive(true);
-      }
-    }, 6000);
+      if (!engineReady) setFallbackActive(true);
+    }, 5000);
     return () => clearTimeout(timeout);
-  }, [engineReady, fallbackActive]);
+  }, [engineReady, shouldRenderWebView]);
 
-  const sendPauseCommand = useCallback((paused: boolean) => {
-    const js = `window.nafsiBridge && window.nafsiBridge.setPaused(${paused ? 'true' : 'false'}); true;`;
-    webViewRef.current?.injectJavaScript(js);
-  }, []);
+  const sendPauseCommand = useCallback(
+    (paused: boolean) => {
+      if (!shouldRenderWebView) return;
+      const js = `window.nafsiBridge && window.nafsiBridge.setPaused(${paused ? 'true' : 'false'}); true;`;
+      webViewRef.current?.injectJavaScript(js);
+    },
+    [shouldRenderWebView]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -99,6 +110,7 @@ export const Nafsi3DStage = React.forwardRef<
   );
 
   useEffect(() => {
+    if (!shouldRenderWebView) return;
     const sub = AppState.addEventListener(
       'change',
       (nextState: AppStateStatus) => {
@@ -110,10 +122,10 @@ export const Nafsi3DStage = React.forwardRef<
       }
     );
     return () => sub.remove();
-  }, [isScreenFocused, sendPauseCommand]);
+  }, [isScreenFocused, sendPauseCommand, shouldRenderWebView]);
 
   useEffect(() => {
-    if (!engineReady || fallbackActive) return;
+    if (!shouldRenderWebView || !engineReady) return;
     const payloadJson = JSON.stringify({
       gender,
       phase,
@@ -126,8 +138,8 @@ export const Nafsi3DStage = React.forwardRef<
     const js = `window.nafsiBridge && window.nafsiBridge.updateState(${payloadJson}); true;`;
     webViewRef.current?.injectJavaScript(js);
   }, [
+    shouldRenderWebView,
     engineReady,
-    fallbackActive,
     gender,
     phase,
     posture,
@@ -139,18 +151,26 @@ export const Nafsi3DStage = React.forwardRef<
 
   useImperativeHandle(ref, () => ({
     playAction: (action) => {
-      if (fallbackActive) {
-        setTapPulseTrigger((p) => p + 1);
+      if (!shouldRenderWebView) {
+        setActionTrigger((prev) => ({
+          type: action,
+          seq: (prev?.seq ?? 0) + 1,
+        }));
         return;
       }
       const js = `window.nafsiBridge && window.nafsiBridge.playAction(${JSON.stringify(action)}); true;`;
       webViewRef.current?.injectJavaScript(js);
     },
     setCameraPreset: (preset) => {
+      if (!shouldRenderWebView) {
+        setCameraPreset(preset);
+        return;
+      }
       const js = `window.nafsiBridge && window.nafsiBridge.setCameraPreset(${JSON.stringify(preset)}); true;`;
       webViewRef.current?.injectJavaScript(js);
     },
     setAutoRotate: (enabled) => {
+      if (!shouldRenderWebView) return;
       const js = `window.nafsiBridge && window.nafsiBridge.setAutoRotate(${enabled ? 'true' : 'false'}); true;`;
       webViewRef.current?.injectJavaScript(js);
     },
@@ -175,15 +195,18 @@ export const Nafsi3DStage = React.forwardRef<
     }
   };
 
-  if (fallbackActive) {
+  if (!shouldRenderWebView) {
     return (
-      <NafsiEnvironmentScene
+      <SkiaHeroStage
+        gender={gender}
         phase={phase}
         posture={posture}
         evolutionLevel={evolutionLevel}
         auraBoost={auraBoost}
         transitiveStarsCount={transitiveStarsCount}
-        tapPulseTrigger={tapPulseTrigger}
+        cameraPreset={cameraPreset}
+        actionTrigger={actionTrigger}
+        onSceneTap={onSceneTap}
       />
     );
   }
