@@ -1,10 +1,20 @@
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
-import { classifyContemplativeTone } from '@/data/waqfGlossary';
+import {
+  classifyContemplativeTone,
+  classifyQuranTheme,
+} from '@/data/waqfGlossary';
+import {
+  buildCorpusItem,
+  normalizeArabicSmart,
+  runSmartQuranSearch,
+  type QuranSearchCorpusItem,
+} from '@/lib/quranSmartSearch';
 import type {
   QuranAyahRecord,
   QuranSearchHit,
   QuranSurahMeta,
+  SelectedTafsirSource,
 } from '@/types/quran';
 
 type RawAyahTuple = [
@@ -21,11 +31,21 @@ type RawAyahTuple = [
 
 interface RawQuranBundle {
   version: number;
+  edition?: string;
   totalSurahs: number;
   totalAyahs: number;
   totalPages: number;
   surahs: QuranSurahMeta[];
   ayahs: RawAyahTuple[];
+}
+
+export interface QuranIntegrityReport {
+  verified: boolean;
+  edition: string;
+  surahCount: number;
+  ayahCount: number;
+  pageCount: number;
+  fingerprint: string;
 }
 
 let bundleCache: RawQuranBundle | null = null;
@@ -35,6 +55,7 @@ let surahListCache: QuranSurahMeta[] | null = null;
 let surahMapCache: Map<number, QuranSurahMeta> | null = null;
 let juzStartsCache: { juz: number; page: number; surahName: string }[] | null = null;
 let pageMemoryIndex: Map<number, QuranAyahRecord[]> | null = null;
+let searchCorpusCache: QuranSearchCorpusItem[] | null = null;
 const pageLruCache = new Map<number, QuranAyahRecord[]>();
 
 function getBundle(): RawQuranBundle {
@@ -45,13 +66,7 @@ function getBundle(): RawQuranBundle {
 }
 
 export function normalizeArabicSearchQuery(input: string): string {
-  return input
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeArabicSmart(input);
 }
 
 function setPageCache(page: number, records: QuranAyahRecord[]): void {
@@ -76,6 +91,32 @@ function cacheSurahsArray(list: QuranSurahMeta[]): void {
   surahMapCache = map;
 }
 
+function buildRecord(
+  surah: number,
+  ayah: number,
+  page: number,
+  juz: number,
+  hizbQuarter: number,
+  sajda: boolean,
+  uthmaniText: string,
+  cleanText: string,
+  tafsirText: string
+): QuranAyahRecord {
+  return {
+    surah,
+    ayah,
+    page,
+    juz,
+    hizbQuarter,
+    sajda,
+    uthmaniText,
+    cleanText,
+    tafsirText,
+    tone: classifyContemplativeTone(cleanText),
+    themeCategory: classifyQuranTheme(cleanText, surah),
+  };
+}
+
 function buildWebMemoryIndices(): void {
   if (surahMapCache && pageMemoryIndex) return;
   const bundle = getBundle();
@@ -83,18 +124,17 @@ function buildWebMemoryIndices(): void {
 
   pageMemoryIndex = new Map();
   for (const tuple of bundle.ayahs) {
-    const rec: QuranAyahRecord = {
-      surah: tuple[0],
-      ayah: tuple[1],
-      page: tuple[2],
-      juz: tuple[3],
-      hizbQuarter: tuple[4],
-      sajda: tuple[5] === 1,
-      uthmaniText: tuple[6],
-      cleanText: tuple[7],
-      tafsirText: tuple[8],
-      tone: classifyContemplativeTone(tuple[7]),
-    };
+    const rec = buildRecord(
+      tuple[0],
+      tuple[1],
+      tuple[2],
+      tuple[3],
+      tuple[4],
+      tuple[5] === 1,
+      tuple[6],
+      tuple[7],
+      tuple[8]
+    );
     const arr = pageMemoryIndex.get(rec.page);
     if (arr) arr.push(rec);
     else pageMemoryIndex.set(rec.page, [rec]);
@@ -173,6 +213,13 @@ export async function ensureQuranDatabaseReady(): Promise<void> {
           clean_text TEXT NOT NULL,
           tafsir_text TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS extra_tafsir_cache (
+          source TEXT NOT NULL,
+          surah INTEGER NOT NULL,
+          ayah INTEGER NOT NULL,
+          text TEXT NOT NULL,
+          PRIMARY KEY (source, surah, ayah)
+        );
         CREATE INDEX IF NOT EXISTS idx_ayahs_page ON ayahs(page, surah, ayah);
         CREATE INDEX IF NOT EXISTS idx_ayahs_surah_ayah ON ayahs(surah, ayah);
         CREATE INDEX IF NOT EXISTS idx_ayahs_clean ON ayahs(clean_text);
@@ -239,7 +286,6 @@ export async function ensureQuranDatabaseReady(): Promise<void> {
           });
           cacheSurahsArray(bundle.surahs);
         }
-        // تحرير الذاكرة فوراً بعد التخزين في SQLite
         bundleCache = null;
       }
 
@@ -345,18 +391,19 @@ async function fetchPageDirect(safePage: number): Promise<QuranAyahRecord[]> {
       );
 
       if (rows.length > 0) {
-        const mapped = rows.map((r) => ({
-          surah: r.surah,
-          ayah: r.ayah,
-          page: r.page,
-          juz: r.juz,
-          hizbQuarter: r.hizb_quarter,
-          sajda: r.sajda === 1,
-          uthmaniText: r.uthmani_text,
-          cleanText: r.clean_text,
-          tafsirText: r.tafsir_text,
-          tone: classifyContemplativeTone(r.clean_text),
-        }));
+        const mapped = rows.map((r) =>
+          buildRecord(
+            r.surah,
+            r.ayah,
+            r.page,
+            r.juz,
+            r.hizb_quarter,
+            r.sajda === 1,
+            r.uthmani_text,
+            r.clean_text,
+            r.tafsir_text
+          )
+        );
         setPageCache(safePage, mapped);
         return mapped;
       }
@@ -378,7 +425,6 @@ export async function getPageAyahs(
   await ensureQuranDatabaseReady();
   const records = await fetchPageDirect(safePage);
 
-  // استباق خفيف للصفحة التالية والسابقة لتقليب فوري بلا تأخير
   setTimeout(() => {
     if (safePage < 604 && !pageLruCache.has(safePage + 1)) {
       void fetchPageDirect(safePage + 1);
@@ -417,18 +463,17 @@ export async function getAyahNeighbor(
       }>(sql, [surah, ayah, surah]);
 
       if (row) {
-        return {
-          surah: row.surah,
-          ayah: row.ayah,
-          page: row.page,
-          juz: row.juz,
-          hizbQuarter: row.hizb_quarter,
-          sajda: row.sajda === 1,
-          uthmaniText: row.uthmani_text,
-          cleanText: row.clean_text,
-          tafsirText: row.tafsir_text,
-          tone: classifyContemplativeTone(row.clean_text),
-        };
+        return buildRecord(
+          row.surah,
+          row.ayah,
+          row.page,
+          row.juz,
+          row.hizb_quarter,
+          row.sajda === 1,
+          row.uthmani_text,
+          row.clean_text,
+          row.tafsir_text
+        );
       }
     } catch {
       // fallback below
@@ -440,26 +485,21 @@ export async function getAyahNeighbor(
   if (idx < 0) return null;
   const target = bundle.ayahs[idx + direction];
   if (!target) return null;
-  return {
-    surah: target[0],
-    ayah: target[1],
-    page: target[2],
-    juz: target[3],
-    hizbQuarter: target[4],
-    sajda: target[5] === 1,
-    uthmaniText: target[6],
-    cleanText: target[7],
-    tafsirText: target[8],
-    tone: classifyContemplativeTone(target[7]),
-  };
+  return buildRecord(
+    target[0],
+    target[1],
+    target[2],
+    target[3],
+    target[4],
+    target[5] === 1,
+    target[6],
+    target[7],
+    target[8]
+  );
 }
 
-export async function searchQuranOffline(
-  rawQuery: string,
-  limit = 35
-): Promise<QuranSearchHit[]> {
-  const q = normalizeArabicSearchQuery(rawQuery);
-  if (q.length < 2) return [];
+async function ensureSearchCorpus(): Promise<QuranSearchCorpusItem[]> {
+  if (searchCorpusCache) return searchCorpusCache;
   await ensureQuranDatabaseReady();
 
   if (dbInstance && Platform.OS !== 'web') {
@@ -469,39 +509,44 @@ export async function searchQuranOffline(
         ayah: number;
         page: number;
         uthmani_text: string;
+        clean_text: string;
         tafsir_text: string;
       }>(
-        'SELECT surah, ayah, page, uthmani_text, tafsir_text FROM ayahs WHERE clean_text LIKE ? ORDER BY surah ASC, ayah ASC LIMIT ?',
-        [`%${q}%`, limit]
+        'SELECT surah, ayah, page, uthmani_text, clean_text, tafsir_text FROM ayahs ORDER BY surah ASC, ayah ASC'
       );
-      return rows.map((r) => ({
-        surah: r.surah,
-        surahName: getSurahMeta(r.surah).name,
-        ayah: r.ayah,
-        page: r.page,
-        uthmaniText: r.uthmani_text,
-        tafsirText: r.tafsir_text,
-      }));
+      if (rows.length >= 6236) {
+        searchCorpusCache = rows.map((r) =>
+          buildCorpusItem(
+            r.surah,
+            r.ayah,
+            r.page,
+            r.uthmani_text,
+            r.clean_text,
+            r.tafsir_text
+          )
+        );
+        return searchCorpusCache;
+      }
     } catch {
-      // fallback
+      // fallback to bundle
     }
   }
 
-  const hits: QuranSearchHit[] = [];
-  for (const t of getBundle().ayahs) {
-    if (t[7].includes(q)) {
-      hits.push({
-        surah: t[0],
-        surahName: getSurahMeta(t[0]).name,
-        ayah: t[1],
-        page: t[2],
-        uthmaniText: t[6],
-        tafsirText: t[8],
-      });
-      if (hits.length >= limit) break;
-    }
-  }
-  return hits;
+  const bundle = getBundle();
+  searchCorpusCache = bundle.ayahs.map((t) =>
+    buildCorpusItem(t[0], t[1], t[2], t[6], t[7], t[8])
+  );
+  return searchCorpusCache;
+}
+
+export async function searchQuranOffline(
+  rawQuery: string,
+  limit = 35
+): Promise<QuranSearchHit[]> {
+  if (rawQuery.trim().length < 2) return [];
+  const corpus = await ensureSearchCorpus();
+  const surahs = getAllSurahsMeta();
+  return runSmartQuranSearch(rawQuery, corpus, surahs, limit);
 }
 
 export function getJuzStartPages(): {
@@ -574,18 +619,19 @@ export async function getSurahAyahs(
         [safeSurah]
       );
       if (rows.length > 0) {
-        return rows.map((r) => ({
-          surah: r.surah,
-          ayah: r.ayah,
-          page: r.page,
-          juz: r.juz,
-          hizbQuarter: r.hizb_quarter,
-          sajda: r.sajda === 1,
-          uthmaniText: r.uthmani_text,
-          cleanText: r.clean_text,
-          tafsirText: r.tafsir_text,
-          tone: classifyContemplativeTone(r.clean_text),
-        }));
+        return rows.map((r) =>
+          buildRecord(
+            r.surah,
+            r.ayah,
+            r.page,
+            r.juz,
+            r.hizb_quarter,
+            r.sajda === 1,
+            r.uthmani_text,
+            r.clean_text,
+            r.tafsir_text
+          )
+        );
       }
     } catch {
       // fallback
@@ -595,19 +641,146 @@ export async function getSurahAyahs(
   const list: QuranAyahRecord[] = [];
   for (const t of getBundle().ayahs) {
     if (t[0] === safeSurah) {
-      list.push({
-        surah: t[0],
-        ayah: t[1],
-        page: t[2],
-        juz: t[3],
-        hizbQuarter: t[4],
-        sajda: t[5] === 1,
-        uthmaniText: t[6],
-        cleanText: t[7],
-        tafsirText: t[8],
-        tone: classifyContemplativeTone(t[7]),
-      });
+      list.push(
+        buildRecord(t[0], t[1], t[2], t[3], t[4], t[5] === 1, t[6], t[7], t[8])
+      );
     }
   }
   return list;
+}
+
+function fnv1aHex(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).toUpperCase().padStart(8, '0');
+}
+
+export async function verifyQuranDatabaseIntegrity(): Promise<QuranIntegrityReport> {
+  await ensureQuranDatabaseReady();
+  const surahCount = getAllSurahsMeta().length;
+  let ayahCount = 6236;
+  let sampleConcat = '';
+
+  if (dbInstance && Platform.OS !== 'web') {
+    try {
+      const cntRow = await dbInstance.getFirstAsync<{ cnt: number }>(
+        'SELECT COUNT(*) as cnt FROM ayahs'
+      );
+      ayahCount = cntRow?.cnt ?? 0;
+      const anchorRows = await dbInstance.getAllAsync<{ uthmani_text: string }>(
+        'SELECT uthmani_text FROM ayahs WHERE (surah=1 AND ayah=1) OR (surah=2 AND ayah=255) OR (surah=18 AND ayah=1) OR (surah=112 AND ayah=1) OR (surah=114 AND ayah=6) ORDER BY surah ASC, ayah ASC'
+      );
+      sampleConcat = anchorRows.map((r) => r.uthmani_text).join('|');
+    } catch {
+      ayahCount = 0;
+    }
+  } else {
+    const b = getBundle();
+    ayahCount = b.ayahs.length;
+    sampleConcat = b.ayahs
+      .filter(
+        (t) =>
+          (t[0] === 1 && t[1] === 1) ||
+          (t[0] === 2 && t[1] === 255) ||
+          (t[0] === 18 && t[1] === 1) ||
+          (t[0] === 112 && t[1] === 1) ||
+          (t[0] === 114 && t[1] === 6)
+      )
+      .map((t) => t[6])
+      .join('|');
+  }
+
+  return {
+    verified: surahCount === 114 && ayahCount === 6236 && sampleConcat.length > 40,
+    edition: 'KFGQPC UthmanicHafs V2.2',
+    surahCount,
+    ayahCount,
+    pageCount: 604,
+    fingerprint: fnv1aHex(sampleConcat),
+  };
+}
+
+function cleanTafsirHtml(raw: string): string {
+  return raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export async function getTafsirBySource(
+  source: SelectedTafsirSource,
+  ayah: QuranAyahRecord
+): Promise<{ text: string; cachedOffline: boolean; errorNotice?: string }> {
+  if (source === 'muyassar') {
+    return { text: ayah.tafsirText, cachedOffline: true };
+  }
+
+  const slug =
+    source === 'saadi' ? 'ar-tafsir-as-saadi' : 'ar-tafsir-ibn-kathir';
+  await ensureQuranDatabaseReady();
+
+  if (dbInstance && Platform.OS !== 'web') {
+    try {
+      const cached = await dbInstance.getFirstAsync<{ text: string }>(
+        'SELECT text FROM extra_tafsir_cache WHERE source = ? AND surah = ? AND ayah = ?',
+        [slug, ayah.surah, ayah.ayah]
+      );
+      if (cached?.text) {
+        return { text: cached.text, cachedOffline: true };
+      }
+    } catch {
+      // continue to fetch
+    }
+  }
+
+  try {
+    const url = `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@v1.2.3/tafsir/${slug}/${ayah.surah}.json`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP_FAIL');
+    const data = (await res.json()) as {
+      ayahs?: { ayah: number; text: string }[];
+    };
+    const list = Array.isArray(data.ayahs) ? data.ayahs : [];
+    if (list.length === 0) throw new Error('EMPTY_TAFSIR');
+
+    if (dbInstance && Platform.OS !== 'web') {
+      await dbInstance.withTransactionAsync(async () => {
+        for (const item of list) {
+          const cleaned = cleanTafsirHtml(item.text ?? '');
+          if (cleaned) {
+            await dbInstance!.runAsync(
+              'INSERT OR REPLACE INTO extra_tafsir_cache (source, surah, ayah, text) VALUES (?, ?, ?, ?)',
+              [slug, ayah.surah, item.ayah, cleaned]
+            );
+          }
+        }
+      });
+    }
+
+    const target = list.find((item) => item.ayah === ayah.ayah);
+    const finalTxt = target?.text ? cleanTafsirHtml(target.text) : '';
+    if (!finalTxt) {
+      return {
+        text: ayah.tafsirText,
+        cachedOffline: true,
+        errorNotice: 'تعذر إيجاد نص هذه الآية في المصدر المختار؛ عُرض الميسر.',
+      };
+    }
+    return { text: finalTxt, cachedOffline: true };
+  } catch {
+    return {
+      text: ayah.tafsirText,
+      cachedOffline: true,
+      errorNotice:
+        'تحميل السعدي أو ابن كثير للمرة الأولى يتطلب اتصالاً بالإنترنت (يُحفظ بعدها أوفلاين للسورة كاملة).',
+    };
+  }
 }

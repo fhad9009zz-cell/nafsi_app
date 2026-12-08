@@ -6,6 +6,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  X,
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -29,17 +30,21 @@ export default function ExploreTab() {
 
   useEffect(() => {
     let active = true;
-    const run = async () => {
-      if (query.trim().length < 2) {
-        if (active) setHits([]);
-        return;
-      }
-      const res = await searchQuranOffline(query, 15);
-      if (active) setHits(res);
-    };
-    void run();
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setHits([]);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void searchQuranOffline(trimmed, 15).then((res) => {
+        if (active) setHits(res);
+      });
+    }, 180);
+
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [query]);
 
@@ -83,11 +88,16 @@ export default function ExploreTab() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="ابحث في آيات القرآن الكريم (مثل: الله لا إله إلا هو)..."
+            placeholder="بحث ذكي في القرآن (مثلاً: آية الكرسي، البقرة 255، الصرط)..."
             placeholderTextColor={theme.textMuted}
             style={{ color: theme.textPrimary }}
             className="flex-1 text-xs text-right"
           />
+          {query.length > 0 ? (
+            <Pressable onPress={() => setQuery('')}>
+              <X size={15} color={theme.textMuted} />
+            </Pressable>
+          ) : null}
         </View>
 
         {hits.length > 0 ? (
@@ -102,7 +112,7 @@ export default function ExploreTab() {
               style={{ color: theme.sage }}
               className="text-xs font-bold text-right mb-1"
             >
-              نتائج البحث ({hits.length})
+              نتائج البحث الذكي ({hits.length}) — اضغط للانتقال وتظليل الآية
             </Text>
             {hits.map((h) => (
               <Pressable
@@ -110,16 +120,33 @@ export default function ExploreTab() {
                 onPress={() =>
                   router.push({
                     pathname: '/quran',
-                    params: { page: String(h.page) },
+                    params: {
+                      page: String(h.page),
+                      surah: String(h.surah),
+                      ayah: String(h.ayah),
+                    },
                   })
                 }
                 style={{ backgroundColor: theme.surfaceElevated }}
                 className="rounded-2xl p-3"
               >
                 <View className="flex-row items-center justify-between mb-1">
-                  <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
-                    ص {h.page}
-                  </Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <Text
+                      style={{ color: theme.sage }}
+                      className="text-[11px] font-bold"
+                    >
+                      ص {h.page}
+                    </Text>
+                    {h.matchHintAr ? (
+                      <Text
+                        style={{ color: theme.textMuted }}
+                        className="text-[10px]"
+                      >
+                        • {h.matchHintAr}
+                      </Text>
+                    ) : null}
+                  </View>
                   <Text style={{ color: theme.gold }} className="text-xs font-bold">
                     {h.surahName} • آية {h.ayah}
                   </Text>
@@ -138,9 +165,24 @@ export default function ExploreTab() {
               </Pressable>
             ))}
           </View>
+        ) : query.trim().length >= 2 ? (
+          <View
+            style={{
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+            }}
+            className="rounded-2xl border p-4 mb-5"
+          >
+            <Text
+              style={{ color: theme.textMuted }}
+              className="text-xs text-center"
+            >
+              لم يُعثر على مطابقة قريبة؛ جرّب كتابة كلمتين أو رقم السورة والآية
+              (مثل: 2:255).
+            </Text>
+          </View>
         ) : null}
 
-        {/* 1) بطاقة المصحف الشريف الكامل 604 صفحة */}
         <Pressable
           onPress={() => router.push('/quran')}
           style={{
@@ -173,8 +215,9 @@ export default function ExploreTab() {
             style={{ color: theme.textSecondary }}
             className="text-xs text-right leading-5 mb-4"
           >
-            نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد الحديث، مع التفسير
-            الميسر الفوري، علامات الوقف الست، ووضع القراءة الكامل بلا مشتتات.
+            نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد الحديث، مع تلوين
+            التجويد الآمن بـ Skia، المحاور الموضوعية، التفسير الميسر والسعدي
+            وابن كثير، وموسوعة الوقف والسكت.
           </Text>
 
           <View className="flex-row items-center justify-between gap-2 mb-3">
@@ -224,9 +267,7 @@ export default function ExploreTab() {
           </View>
         </Pressable>
 
-        {/* بطاقات المرحلة 4 التفاعلية */}
         <View className="gap-3">
-          {/* 2) التسبيح بالأنامل والمشاهد الكونية */}
           <Pressable
             onPress={() => router.push('/tasbih')}
             style={{
@@ -266,7 +307,6 @@ export default function ExploreTab() {
             </View>
           </Pressable>
 
-          {/* 3) مُرشد الدعاء والأسماء الحسنى وميزان الأحاديث */}
           <Pressable
             onPress={() => router.push('/duas')}
             style={{
@@ -298,7 +338,6 @@ export default function ExploreTab() {
             </View>
           </Pressable>
 
-          {/* 4) حراسة الجوارح والعوض الرباني (تركته لله) */}
           <Pressable
             onPress={() => router.push('/modesty')}
             style={{
