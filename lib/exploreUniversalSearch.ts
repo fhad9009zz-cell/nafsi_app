@@ -5,7 +5,7 @@ import {
   DISCOVERY_MODESTY_QURAN_ANCHORS, DISCOVERY_MODESTY_SUNNAH, DISCOVERY_RUQYAH_PRESCRIPTION,
   DISCOVERY_SIHR_FOUNDATIONS, DISCOVERY_SIHR_PROTOCOL,
 } from '@/data/discoveryShieldData';
-import { DREAM_SCHOLAR_GUIDANCE, DREAM_THREE_TYPES, NIGHTMARE_SIX_STEPS } from '@/data/dreamEtiquetteData';
+import { DREAM_QURAN_MODELS, DREAM_SCHOLAR_GUIDANCE, DREAM_THREE_TYPES, NIGHTMARE_SIX_STEPS } from '@/data/dreamEtiquetteData';
 import { MODESTY_LEFT_FOR_ALLAH_BANK } from '@/data/duasAndAdhkarData';
 import { ALL_DUAS_ENCYCLOPEDIA } from '@/data/duasEncyclopedia';
 import { AFTER_PRAYER_ROTATION_FORMULAS, TASBIH_VISUAL_SCENES } from '@/data/tasbihScenesData';
@@ -14,10 +14,11 @@ import { normalizeArabicForSearch } from '@/lib/arabicNormalize';
 import { searchQuranOffline } from '@/lib/quranDb';
 import type { QuranVerseRef } from '@/types/adhkar';
 
-export type ExploreScope = 'all' | 'quran' | 'asma_dua' | 'adhkar_tasbih' | 'radar_modesty';
+export type ExploreScope = 'all' | 'quran' | 'asma_dua' | 'adhkar_tasbih' | 'radar_modesty' | 'dreams';
 export type GazeTargetTab = 'covenant' | 'verses' | 'dialogue';
 export type ModestyTargetTab = 'quran' | 'sunnah' | 'fiqh' | 'sources';
-export type RuqyahTargetTab = 'ruqyah' | 'dreams' | 'bidah';
+export type RuqyahTargetTab = 'ruqyah' | 'bidah';
+export type DreamsTargetTab = 'emergency' | 'types' | 'scholars';
 
 export type ExploreResultTarget =
   | { kind: 'quran'; page: number; surah: number; ayah: number }
@@ -25,7 +26,8 @@ export type ExploreResultTarget =
   | { kind: 'tasbih' }
   | { kind: 'gaze'; tab?: GazeTargetTab }
   | { kind: 'modesty'; tab?: ModestyTargetTab }
-  | { kind: 'ruqyah'; tab?: RuqyahTargetTab };
+  | { kind: 'ruqyah'; tab?: RuqyahTargetTab }
+  | { kind: 'dreams'; tab?: DreamsTargetTab; emergency?: boolean };
 
 export interface ExploreSearchResult {
   id: string;
@@ -224,8 +226,8 @@ export async function searchAllExploreSections(rawQuery: string): Promise<Explor
     const haystack = normalizeArabicForSearch(`${dr.titleAr} ${dr.sourceAr} ${dr.rulingAr} ${dr.tellOthersRuleAr} رؤيا حلم احلام منام كابوس`);
     if (haystack.includes(q)) {
       results.push({
-        id: `dream:${dr.id}`, scope: 'radar_modesty', badgeAr: 'آداب الرؤيا', titleAr: dr.titleAr,
-        bodyAr: dr.rulingAr, metaAr: dr.tellOthersRuleAr, target: { kind: 'ruqyah', tab: 'dreams' },
+        id: `dream:${dr.id}`, scope: 'dreams', badgeAr: 'آداب الرؤيا', titleAr: dr.titleAr,
+        bodyAr: dr.rulingAr, metaAr: dr.tellOthersRuleAr, target: { kind: 'dreams', tab: 'types' },
       });
     }
   }
@@ -234,9 +236,9 @@ export async function searchAllExploreSections(rawQuery: string): Promise<Explor
     const haystack = normalizeArabicForSearch(`${ns.titleAr} ${ns.actionAr} أفزعتني رؤيا حلم مزعج كابوس`);
     if (haystack.includes(q)) {
       results.push({
-        id: `nightmare:${ns.stepNumber}`, scope: 'radar_modesty', badgeAr: 'إسعاف الحلم المكروه',
+        id: `nightmare:${ns.stepNumber}`, scope: 'dreams', badgeAr: 'إسعاف الحلم المكروه',
         titleAr: `${ns.stepNumber}. ${ns.titleAr}`, bodyAr: ns.actionAr, metaAr: ns.sourceAr,
-        target: { kind: 'ruqyah', tab: 'dreams' },
+        target: { kind: 'dreams', tab: 'emergency', emergency: true },
       });
     }
   }
@@ -245,8 +247,19 @@ export async function searchAllExploreSections(rawQuery: string): Promise<Explor
     const haystack = normalizeArabicForSearch(`${dg.titleAr} ${dg.bodyAr} ابن سيرين تعبير مفسر`);
     if (haystack.includes(q)) {
       results.push({
-        id: `dream_g:${dg.id}`, scope: 'radar_modesty', badgeAr: 'ضوابط الرؤى', titleAr: dg.titleAr,
-        bodyAr: dg.bodyAr, metaAr: dg.sourceAr, target: { kind: 'ruqyah', tab: 'dreams' },
+        id: `dream_g:${dg.id}`, scope: 'dreams', badgeAr: 'ضوابط الرؤى', titleAr: dg.titleAr,
+        bodyAr: dg.bodyAr, metaAr: dg.sourceAr, target: { kind: 'dreams', tab: 'scholars' },
+      });
+    }
+  }
+
+  for (const dm of DREAM_QURAN_MODELS) {
+    const haystack = normalizeArabicForSearch(`${dm.titleAr} ${dm.summaryAr} ${dm.sourceRefAr} رؤيا الانبياء`);
+    if (haystack.includes(q)) {
+      results.push({
+        id: `dream_m:${dm.id}`, scope: 'dreams', badgeAr: 'شواهد الرؤيا', titleAr: dm.titleAr,
+        bodyAr: dm.summaryAr, metaAr: dm.sourceRefAr, target: { kind: 'dreams', tab: 'scholars' },
+        quranJump: dm.quranRef ? { surah: dm.quranRef.surah, ayah: dm.quranRef.ayah } : undefined,
       });
     }
   }

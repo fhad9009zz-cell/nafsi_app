@@ -89,7 +89,7 @@ export function NafsiBottomDock({
       </View>
 
       <View pointerEvents="box-none" className="flex-row items-center justify-between gap-1.5 mb-2">
-        <Pressable onPress={() => router.push({ pathname: '/ruqyah', params: { tab: 'dreams', emergency: '1' } } as never)} className="flex-1 flex-row items-center justify-center gap-1 rounded-full bg-black/50 border border-rose-200/30 py-1 px-2 active:opacity-80">
+        <Pressable onPress={() => router.push({ pathname: '/dreams', params: { tab: 'emergency', emergency: '1' } } as never)} className="flex-1 flex-row items-center justify-center gap-1 rounded-full bg-black/50 border border-rose-200/30 py-1 px-2 active:opacity-80">
           <Moon size={11} color="#FDA4AF" />
           <Text className="text-[10px] font-bold text-rose-100">أفزعتني رؤيا</Text>
         </Pressable>

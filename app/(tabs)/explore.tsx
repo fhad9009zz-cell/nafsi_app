@@ -28,6 +28,7 @@ const SCOPE_LABELS: { id: ExploreScope; label: string }[] = [
   { id: 'asma_dua', label: 'الأسماء والدعاء' },
   { id: 'adhkar_tasbih', label: 'الأذكار والتسبيح' },
   { id: 'radar_modesty', label: 'العفة والستر والرقية' },
+  { id: 'dreams', label: 'الرؤى والأحلام' },
 ];
 
 export default function ExploreTab() {
@@ -74,6 +75,7 @@ export default function ExploreTab() {
       asma_dua: 0,
       adhkar_tasbih: 0,
       radar_modesty: 0,
+      dreams: 0,
     };
     for (const r of results) map[r.scope] += 1;
     return map;
@@ -107,6 +109,10 @@ export default function ExploreTab() {
         pathname: '/gaze',
         params: item.target.tab ? { tab: item.target.tab } : undefined,
       } as never);
+      return;
+    }
+    if (item.target.kind === 'dreams') {
+      router.push({ pathname: '/dreams', params: item.target.tab ? { tab: item.target.tab, ...(item.target.emergency ? { emergency: '1' } : {}) } : undefined } as never);
       return;
     }
     if (item.target.kind === 'ruqyah') {

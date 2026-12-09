@@ -3,32 +3,28 @@ import { ArrowRight, ShieldCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DreamProtocolSection } from '@/components/discovery/DreamProtocolSection';
 import { SihrFoundationsAndBidahSection } from '@/components/discovery/ModestyShieldSections';
 import { RuqyahTrackerCard } from '@/components/discovery/RuqyahTrackerCard';
 import { useNafsiTheme } from '@/constants/theme';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 
-type RuqyahTabId = 'ruqyah' | 'dreams' | 'bidah';
+type RuqyahTabId = 'ruqyah' | 'bidah';
 
 const RUQYAH_TABS: { id: RuqyahTabId; label: string }[] = [
   { id: 'ruqyah', label: 'متتبع الرقية والسدر' },
-  { id: 'dreams', label: 'آداب الرؤيا والإسعاف' },
   { id: 'bidah', label: 'السحر والتحصين والبدع' },
 ];
 
 export default function RuqyahAndSihrScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ tab?: string; emergency?: string }>();
+  const params = useLocalSearchParams<{ tab?: string }>();
 
   const [activeTab, setActiveTab] = useState<RuqyahTabId>('ruqyah');
 
   useEffect(() => {
     const t = params.tab;
-    if (t === 'ruqyah' || t === 'dreams' || t === 'bidah') {
-      setActiveTab(t);
-    }
+    if (t === 'ruqyah' || t === 'bidah') setActiveTab(t);
   }, [params.tab]);
 
   const handleOpenInMushaf = (surah: number, ayah: number, page: number, label: string) => {
@@ -45,7 +41,7 @@ export default function RuqyahAndSihrScreen() {
         <View className="flex-row items-center justify-center gap-2 flex-1">
           <ShieldCheck size={18} color={theme.coral} />
           <Text style={{ color: theme.textPrimary, lineHeight: 24 }} className="text-base font-black text-center">
-            الرقية والتحصين وآداب الرؤيا
+            السحر والرقية الشرعية
           </Text>
         </View>
         <View className="w-9 h-9" />
@@ -81,19 +77,11 @@ export default function RuqyahAndSihrScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 18, paddingBottom: 36 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border p-3.5 mb-4">
           <Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-5 font-medium">
-            {activeTab === 'dreams'
-              ? 'دليل شرعي أوفلاين لآداب الرؤيا والحلم والتحصين الليلي على منهج السلف، مع منع أي تأويل آلي أو رموز للأحلام.'
-              : 'قسم مستقل للوقاية والتحصين بالرقية الشرعية المأثورة ووصفة السدر على منهج أهل السنة والجماعة، بعيداً عن الخرافات والبدع.'}
+            قسم مستقل للوقاية والتحصين بالرقية الشرعية المأثورة ووصفة السدر على منهج أهل السنة والجماعة، بعيداً عن الخرافات والبدع.
           </Text>
         </View>
 
         {activeTab === 'ruqyah' ? <RuqyahTrackerCard onOpenInMushaf={handleOpenInMushaf} /> : null}
-        {activeTab === 'dreams' ? (
-          <DreamProtocolSection
-            onOpenInMushaf={handleOpenInMushaf}
-            autoOpenEmergency={params.emergency === '1'}
-          />
-        ) : null}
         {activeTab === 'bidah' ? <SihrFoundationsAndBidahSection /> : null}
       </ScrollView>
     </SafeAreaView>
