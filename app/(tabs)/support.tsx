@@ -63,8 +63,7 @@ export default function SupportTab() {
   const role = useAuthStore((s) => s.role);
   const deviceId = useAuthStore((s) => s.deviceId);
 
-  const isOwner = role === 'owner';
-  const isStaff = isOwner || role === 'moderator';
+  const isStaff = role === 'owner' || role === 'moderator';
   const effectiveUserId = user?.id ?? `guest-${deviceId || 'local'}`;
   const effectiveName = profile?.displayName ?? 'ضيف نفسي';
 
@@ -246,7 +245,7 @@ export default function SupportTab() {
   };
 
   const handleLiftBan = async (banId: number) => {
-    if (!isOwner) return;
+    if (!isStaff) return;
     setBannedList((prev) => prev.filter((b) => b.id !== banId));
     try {
       await supabase
@@ -432,7 +431,6 @@ export default function SupportTab() {
                 <ShieldCheck size={17} color={theme.gold} />
               </View>
             </View>
-
             <View>
               <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right mb-2">
                 إدارة حظر الأجهزة المخالفة (banned_devices)
@@ -478,13 +476,9 @@ export default function SupportTab() {
                   style={{ backgroundColor: theme.surfaceElevated }}
                   className="flex-row items-center justify-between rounded-xl px-3 py-2 mt-1.5"
                 >
-                  {isOwner ? (
-                    <Pressable onPress={() => void handleLiftBan(b.id)}>
-                      <Trash2 size={15} color={theme.coral} />
-                    </Pressable>
-                  ) : (
-                    <View />
-                  )}
+                  <Pressable onPress={() => void handleLiftBan(b.id)}>
+                    <Trash2 size={15} color={theme.coral} />
+                  </Pressable>
                   <View className="items-end flex-1 ml-2">
                     <Text style={{ color: theme.textPrimary }} className="text-[11px] font-mono">
                       {b.device_id}

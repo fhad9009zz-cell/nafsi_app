@@ -47,47 +47,26 @@ CREATE POLICY "banned_devices_public_read"
   TO anon, authenticated
   USING (true);
 
-DROP POLICY IF EXISTS "banned_devices_staff_manage" ON public.banned_devices;
 DROP POLICY IF EXISTS "banned_devices_staff_insert" ON public.banned_devices;
-CREATE POLICY "banned_devices_staff_insert"
+DROP POLICY IF EXISTS "banned_devices_owner_update" ON public.banned_devices;
+DROP POLICY IF EXISTS "banned_devices_owner_delete" ON public.banned_devices;
+DROP POLICY IF EXISTS "banned_devices_staff_manage" ON public.banned_devices;
+CREATE POLICY "banned_devices_staff_manage"
   ON public.banned_devices
-  FOR INSERT
+  FOR ALL
   TO authenticated
-  WITH CHECK (
+  USING (
     EXISTS (
       SELECT 1 FROM public.staff_roles sr
       WHERE sr.user_id = auth.uid()
         AND sr.role IN ('owner', 'moderator')
     )
-  );
-
-DROP POLICY IF EXISTS "banned_devices_owner_update" ON public.banned_devices;
-CREATE POLICY "banned_devices_owner_update"
-  ON public.banned_devices
-  FOR UPDATE
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.staff_roles sr
-      WHERE sr.user_id = auth.uid() AND sr.role = 'owner'
-    )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.staff_roles sr
-      WHERE sr.user_id = auth.uid() AND sr.role = 'owner'
-    )
-  );
-
-DROP POLICY IF EXISTS "banned_devices_owner_delete" ON public.banned_devices;
-CREATE POLICY "banned_devices_owner_delete"
-  ON public.banned_devices
-  FOR DELETE
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.staff_roles sr
-      WHERE sr.user_id = auth.uid() AND sr.role = 'owner'
+      WHERE sr.user_id = auth.uid()
+        AND sr.role IN ('owner', 'moderator')
     )
   );
 
