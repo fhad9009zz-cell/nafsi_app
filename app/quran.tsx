@@ -203,7 +203,7 @@ const AyahCardItem = memo(function AyahCardItem({
         <TajweedSkiaText
           segments={[seg]}
           fontSize={cardFont}
-          lineMultiplier={isCompact ? 1.75 : 1.85}
+          lineMultiplier={isCompact ? 1.75 : lineMult}
           inkColor={inkColor}
           ayahNumberColor={accentGold}
           paletteId={tajweedPalette}

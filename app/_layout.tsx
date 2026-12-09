@@ -103,6 +103,12 @@ function RootNavigatorShell() {
     router,
   ]);
 
+  useEffect(() => {
+    if (didApplyStartupRef.current || !isInitialized || (!fontsLoaded && !fontError) || banInfo.isBanned) return;
+    didApplyStartupRef.current = true;
+    if (startupScreen === 'quran') router.push('/quran');
+  }, [isInitialized, fontsLoaded, fontError, banInfo.isBanned, startupScreen, router]);
+
   if (!isInitialized || (!fontsLoaded && !fontError)) {
     return (
       <View
@@ -120,11 +126,6 @@ function RootNavigatorShell() {
     );
   }
 
-  useEffect(() => {
-    if (didApplyStartupRef.current || !isInitialized || (!fontsLoaded && !fontError) || banInfo.isBanned) return;
-    didApplyStartupRef.current = true;
-    if (startupScreen === 'quran') router.push('/quran');
-  }, [isInitialized, fontsLoaded, fontError, banInfo.isBanned, startupScreen, router]);
   if (banInfo.isBanned) {
     return <BannedGate />;
   }
