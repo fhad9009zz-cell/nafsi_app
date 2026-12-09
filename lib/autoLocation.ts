@@ -1,0 +1,86 @@
+import * as Location from 'expo-location';
+import { Platform } from 'react-native';
+import { OFFLINE_CITIES } from '@/data/cities';
+import { rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
+import type { CalculationPresetKey, CityPreset } from '@/types/phase2';
+
+function distSq(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const dLat = lat1 - lat2;
+  const dLon = (lon1 - lon2) * Math.cos((lat1 * Math.PI) / 180);
+  return dLat * dLat + dLon * dLon;
+}
+
+export function findNearestOfflineCity(lat: number, lon: number): CityPreset {
+  let best = OFFLINE_CITIES[0];
+  let bestD = Infinity;
+  for (const c of OFFLINE_CITIES) {
+    const d = distSq(lat, lon, c.latitude, c.longitude);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
+function inferMethodFromCountry(iso: string | null | undefined, fallback: CalculationPresetKey): CalculationPresetKey {
+  const code = (iso ?? '').toUpperCase();
+  if (code === 'SA' || code === 'BH' || code === 'OM') return 'UmmAlQura';
+  if (code === 'AE') return 'Dubai';
+  if (code === 'EG') return 'Egyptian';
+  if (code === 'KW') return 'Kuwait';
+  if (code === 'QA') return 'Qatar';
+  if (code === 'TR') return 'Turkey';
+  if (code === 'MY' || code === 'SG' || code === 'ID') return 'Singapore';
+  return fallback;
+}
+
+export async function detectAndApplyAutoLocationAsync(opts?: { requestIfDenied?: boolean }): Promise<{ ok: boolean; cityId: string; labelAr: string }> {
+  const fallbackCityId = useNafsiStore.getState().selectedCityId;
+  if (Platform.OS === 'web') return { ok: false, cityId: fallbackCityId, labelAr: 'وضع المتصفح' };
+  try {
+    let perm = await Location.getForegroundPermissionsAsync();
+    if (perm.status !== 'granted') {
+      if (!opts?.requestIfDenied) return { ok: false, cityId: fallbackCityId, labelAr: '' };
+      perm = await Location.requestForegroundPermissionsAsync();
+    }
+    if (perm.status !== 'granted') return { ok: false, cityId: fallbackCityId, labelAr: '' };
+
+    const pos =
+      (await Location.getLastKnownPositionAsync({ maxAge: 21_600_000 })) ??
+      (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    const nearest = findNearestOfflineCity(pos.coords.latitude, pos.coords.longitude);
+    let labelAr = nearest.nameAr;
+    let method: CalculationPresetKey = nearest.method;
+
+    try {
+      const geo = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      const first = geo[0];
+      if (first) {
+        labelAr = first.city || first.subregion || first.region || nearest.nameAr;
+        method = inferMethodFromCountry(first.isoCountryCode, nearest.method);
+      }
+    } catch { /* offline reverse geocode fallback */ }
+
+    useNafsiStore.getState().setSelectedCityId(nearest.id);
+    useAppPrefsStore.getState().updatePrefs({
+      locationMode: 'auto_once',
+      calculationMethod: method,
+      customCoords: { latitude: pos.coords.latitude, longitude: pos.coords.longitude, labelAr },
+    });
+    const prefs = useAppPrefsStore.getState();
+    if (prefs.adhanEnabled) {
+      void rescheduleAdhanNotifications({
+        cityId: nearest.id, muezzin: prefs.muezzin,
+        adhanEnabled: prefs.adhanEnabled, preReminderEnabled: prefs.preReminderEnabled,
+      });
+    }
+    return { ok: true, cityId: nearest.id, labelAr };
+  } catch {
+    return { ok: false, cityId: fallbackCityId, labelAr: '' };
+  }
+}
+
+export async function syncAutoLocationIfPermittedAsync(): Promise<void> {
+  if (useAppPrefsStore.getState().locationMode !== 'auto_once') return;
+  await detectAndApplyAutoLocationAsync({ requestIfDenied: false });
+}

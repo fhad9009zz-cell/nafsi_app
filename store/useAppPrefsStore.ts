@@ -16,7 +16,7 @@ const DEFAULT_NAFILAH: NafilahRemindersMap = {
 
 const DEFAULT_VALUES = {
   preferredSoundEnabled: true, adhanEnabled: false, preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
-  locationMode: 'manual_city' as const, customCoords: null, calculationMethod: 'auto_city' as const,
+  locationMode: 'auto_once' as const, customCoords: null, calculationMethod: 'auto_city' as const,
   asrJuristic: 'shafi' as const, manualMinuteOffsets: DEFAULT_OFFSETS,
   preReminderMinutes: 5 as const, iqamahReminderMinutes: 0 as const,
   nafilahReminders: DEFAULT_NAFILAH, quietDuringPrayer: false,

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, BookOpen, Database, Headphones, Palette, ShieldCheck } from 'lucide-react-native';
+import { Bell, BookOpen, ChevronLeft, Database, Headphones, Palette, ShieldCheck } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { PrayerSettingsSheet } from '@/components/settings/PrayerSettingsSheet';
 import { ProfileAdhanCard } from '@/components/settings/ProfileAdhanCard';
 import { ProfileIdentityCard } from '@/components/settings/ProfileIdentityCard';
 import { QuranSettingsSheet } from '@/components/settings/QuranSettingsSheet';
-import { LtrTechBadge, SettingsGatewayCard, SettingsHeader } from '@/components/settings/SettingsPrimitives';
+import { SettingsHeader } from '@/components/settings/SettingsPrimitives';
 import { TazkiyahPrivacySheet } from '@/components/settings/TazkiyahPrivacySheet';
 import { ThemeAppearanceSheet } from '@/components/settings/ThemeAppearanceSheet';
 import { useNafsiTheme } from '@/constants/theme';
@@ -17,8 +17,30 @@ import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 import { useQuranStore } from '@/store/useQuranStore';
+import type { SelectedTafsirSource } from '@/types/quran';
 
 type ActiveSheet = 'prayer' | 'quran' | 'tazkiyah' | 'backup' | 'theme' | null;
+const TAFSIR_LABELS: Record<SelectedTafsirSource, string> = {
+  muyassar: 'الميسر', saadi: 'السعدي', ibn_kathir: 'ابن كثير', baghawi: 'البغوي', tabari: 'الطبري',
+};
+
+function SettingsRow({ icon, softBg, title, valueText, accent, isLast, onPress }: {
+  icon: React.ReactNode; softBg: string; title: string; valueText: string; accent: string; isLast?: boolean; onPress: () => void;
+}) {
+  const theme = useNafsiTheme();
+  return (
+    <Pressable onPress={onPress} style={!isLast ? { borderBottomColor: theme.border, borderBottomWidth: 1 } : undefined} className="flex-row items-center justify-between px-4 py-3.5 active:opacity-75">
+      <View className="flex-row items-center gap-3 flex-1 pl-2">
+        <View style={{ backgroundColor: softBg }} className="w-9 h-9 rounded-xl items-center justify-center">{icon}</View>
+        <View className="flex-1">
+          <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right">{title}</Text>
+          <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-0.5" numberOfLines={1}>{valueText}</Text>
+        </View>
+      </View>
+      <ChevronLeft size={16} color={accent} />
+    </Pressable>
+  );
+}
 
 export default function ProfileTab() {
   const theme = useNafsiTheme();
@@ -31,41 +53,29 @@ export default function ProfileTab() {
   const totalTasbeehCount = useDhikrStore((s) => s.totalTasbeehCount);
   const discreetHideCounters = useAppPrefsStore((s) => s.discreetHideCounters);
   const biometricLockEnabled = useAppPrefsStore((s) => s.biometricLockEnabled);
-  const graphicsQuality = useAppPrefsStore((s) => s.graphicsQuality);
-  const cityName = getCityPresetById(selectedCityId).nameAr;
+  const locationMode = useAppPrefsStore((s) => s.locationMode);
+  const customCoords = useAppPrefsStore((s) => s.customCoords);
+  const cityLabel = locationMode === 'auto_once' ? `${customCoords?.labelAr ?? getCityPresetById(selectedCityId).nameAr} (تلقائي)` : getCityPresetById(selectedCityId).nameAr;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <SettingsHeader title="أنا وإعداداتي" subtitle="مركز تحكم معياري • أوفلاين بالكامل • RTL" onPressTheme={() => setActiveSheet('theme')} />
+      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 38 }}>
+        <SettingsHeader title="أنا وإعداداتي" subtitle="إعدادات تلقائية ذكية • أوفلاين بالكامل" onPressTheme={() => setActiveSheet('theme')} />
         <ProfileIdentityCard />
         <ProfileAdhanCard onOpenAdvanced={() => setActiveSheet('prayer')} />
 
-        <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right mb-3">الأنظمة المعيارية الخمسة والأنماط</Text>
-
-        <SettingsGatewayCard icon={<Bell size={20} color={theme.gold} />} title="المواقيت والأذان والنوافل" summary={`المدينة: ${cityName} • تعديل الدقائق والمذهب وسامسونج One UI`} accentColor={theme.gold} softBg={theme.goldSoftBg} onPress={() => setActiveSheet('prayer')} />
-        <SettingsGatewayCard icon={<BookOpen size={20} color={theme.sage} />} title="المصحف والقراءة والتفاسير الخمسة" summary={`الخط ${fontSize}px • التفسير: ${tafsirSource} • الشاشة والورد اليومي`} accentColor={theme.sage} softBg={theme.sageSoftBg} onPress={() => setActiveSheet('quran')} />
-        <SettingsGatewayCard icon={<ShieldCheck size={20} color={theme.sky} />} title="التزكية والأنامل والخصوصية النفسية" summary={`البصمة: ${biometricLockEnabled ? 'مفعّلة' : 'مطفأة'} • إخفاء الأرقام • الأنامل الـ 12`} accentColor={theme.sky} softBg={theme.sageSoftBg} onPress={() => setActiveSheet('tazkiyah')} />
-        <SettingsGatewayCard icon={<Database size={20} color={theme.sage} />} title="النسخ الاحتياطي المحلي ($0) وحذف الحساب" summary="تصدير/استيراد JSON محلي • فحص SQLite • حذف الحساب" accentColor={theme.sage} softBg={theme.sageSoftBg} onPress={() => setActiveSheet('backup')} />
-        <SettingsGatewayCard icon={<Palette size={20} color={theme.gold} />} title="أنماط الألوان والواجهة والأداء" summary={`النمط النشط: ${theme.labelAr} • جودة المشهد: ${graphicsQuality}`} accentColor={theme.gold} softBg={theme.goldSoftBg} onPress={() => setActiveSheet('theme')} />
-
-        <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3.5 mt-1 mb-4 gap-1.5">
-          <LtrTechBadge text="KFGQPC UthmanicHafs V2.2 • SQLite Offline" color={theme.sage} />
-          <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right">
-            {discreetHideCounters ? 'الأرقام مخفية بوضع الخصوصية السريع' : `آخر صفحة مقروءة: ${lastPage} • مجموع التسبيح: ${totalTasbeehCount}`}
-          </Text>
+        <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border overflow-hidden mb-3.5">
+          <SettingsRow icon={<Palette size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="أنماط الألوان والمظهر" valueText={theme.labelAr} onPress={() => setActiveSheet('theme')} />
+          <SettingsRow icon={<Bell size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المواقيت والأذان التلقائي" valueText={cityLabel} onPress={() => setActiveSheet('prayer')} />
+          <SettingsRow icon={<BookOpen size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المصحف والتفاسير الخمسة" valueText={`${fontSize}px • ${TAFSIR_LABELS[tafsirSource]}`} onPress={() => setActiveSheet('quran')} />
+          <SettingsRow icon={<ShieldCheck size={17} color={theme.sky} />} softBg={theme.sageSoftBg} accent={theme.sky} title="التزكية والخصوصية والبصمة" valueText={biometricLockEnabled ? 'محمي بالبصمة' : 'اهتزاز الأنامل والسرية'} onPress={() => setActiveSheet('tazkiyah')} />
+          <SettingsRow icon={<Database size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="النسخ الاحتياطي والحساب ($0)" valueText="تصدير/استيراد JSON • فحص المصحف" onPress={() => setActiveSheet('backup')} />
+          <SettingsRow icon={<Headphones size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="الدعم والرسائل والتواصل" valueText="nafsicloud1@gmail.com" isLast onPress={() => router.push('/support')} />
         </View>
 
-        <Pressable onPress={() => router.push('/support')} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 flex-row items-center justify-between active:opacity-85">
-          <View className="flex-row items-center flex-1 gap-3 pl-2">
-            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-11 h-11 rounded-2xl items-center justify-center"><Headphones size={20} color={theme.gold} /></View>
-            <View className="flex-1">
-              <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">الدعم والرسائل والتواصل</Text>
-              <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right mt-0.5">تواصل مباشرة أو تابع الردود (nafsicloud1@gmail.com)</Text>
-            </View>
-          </View>
-          <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-2xl px-3 py-1.5"><Text style={{ color: theme.gold }} className="text-xs font-bold">فتح ↗</Text></View>
-        </Pressable>
+        <Text style={{ color: theme.textMuted }} className="text-[11px] text-center">
+          {discreetHideCounters ? 'KFGQPC V2.2 • الأرقام مخفية للخصوصية' : `KFGQPC V2.2 • آخر صفحة ${lastPage} • مجموع التسبيح ${totalTasbeehCount}`}
+        </Text>
       </ScrollView>
 
       <PrayerSettingsSheet visible={activeSheet === 'prayer'} onClose={() => setActiveSheet(null)} />

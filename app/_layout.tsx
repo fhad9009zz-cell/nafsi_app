@@ -29,6 +29,7 @@ import { GlobalQuranAudioHost } from '@/components/quran/GlobalQuranAudioHost';
 import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { useNafsiTheme } from '@/constants/theme';
 import { completeOAuthCallbackUrl } from '@/lib/auth';
+import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usePresenceStore } from '@/store/usePresenceStore';

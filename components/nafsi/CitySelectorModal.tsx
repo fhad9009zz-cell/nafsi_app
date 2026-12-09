@@ -1,8 +1,9 @@
 import { Check, MapPin, X } from 'lucide-react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 import { OFFLINE_CITIES } from '@/data/cities';
+import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
 
 interface CitySelectorModalProps {
   visible: boolean;
@@ -18,6 +19,7 @@ export function CitySelectorModal({
   onClose,
 }: CitySelectorModalProps) {
   const theme = useNafsiTheme();
+  const [locBusy, setLocBusy] = useState(false);
 
   return (
     <Modal
@@ -58,6 +60,24 @@ export function CitySelectorModal({
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <Pressable
+              disabled={locBusy}
+              onPress={() => {
+                void (async () => {
+                  setLocBusy(true);
+                  const res = await detectAndApplyAutoLocationAsync({ requestIfDenied: true });
+                  setLocBusy(false);
+                  if (res.ok) { onSelectCity(res.cityId); onClose(); }
+                })();
+              }}
+              style={{ backgroundColor: theme.sage }}
+              className="rounded-2xl py-3 px-4 mb-3 flex-row items-center justify-center gap-2 active:opacity-85"
+            >
+              <MapPin size={16} color={theme.onSage} />
+              <Text style={{ color: theme.onSage }} className="text-xs font-bold">
+                {locBusy ? 'جارٍ تحديد موقعك...' : 'تحديد موقعي وطريقة الحساب تلقائياً'}
+              </Text>
+            </Pressable>
             <View className="gap-2">
               {OFFLINE_CITIES.map((city) => {
                 const isSelected = city.id === selectedCityId;

@@ -1,6 +1,6 @@
-import { ShieldCheck } from 'lucide-react-native';
-import React from 'react';
-import { Text, View } from 'react-native';
+import { ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { SectionLinksStrip, type SectionCrossLink } from '@/components/SectionLinksStrip';
 import { SettingsBottomSheet, SettingToggleRow } from '@/components/settings/SettingsPrimitives';
 import { useNafsiTheme } from '@/constants/theme';
@@ -17,25 +17,43 @@ const TAZKIYAH_LINKS: readonly SectionCrossLink[] = [
 export function TazkiyahPrivacySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useNafsiTheme();
   const prefs = useAppPrefsStore();
+  const [showAdv, setShowAdv] = useState(false);
+
+  const smartHapticOn = prefs.hapticOnEachTasbih || prefs.hapticOnMilestone;
 
   return (
-    <SettingsBottomSheet visible={visible} title="التزكية والأنامل والخصوصية النفسية" onClose={onClose}>
-      <SettingToggleRow label="اهتزاز لطيف مع كل تسبيحة" value={prefs.hapticOnEachTasbih} onValueChange={(v) => prefs.updatePrefs({ hapticOnEachTasbih: v })} />
-      <SettingToggleRow label="نبضة مميزة عند إتمام 33 و 100" value={prefs.hapticOnMilestone} onValueChange={(v) => prefs.updatePrefs({ hapticOnMilestone: v })} />
-      <SettingToggleRow label="التدوير التلقائي لصيغ دبر الصلاة الأربع" hint="معتمدة ومتحققة بدون 11×3." value={prefs.rotateAfterPrayerFormulas} onValueChange={(v) => prefs.updatePrefs({ rotateAfterPrayerFormulas: v })} />
-      <SettingToggleRow label="إظهار دليل الأنامل الـ 12 (بديل الخرز)" value={prefs.showPhalangesGuide} onValueChange={(v) => prefs.updatePrefs({ showPhalangesGuide: v })} />
-      <SettingToggleRow label="قفل التطبيق بالبصمة / رمز الجهاز" hint="يحمي سجل المحاسبة السري وغض البصر." value={prefs.biometricLockEnabled} onValueChange={(v) => prefs.updatePrefs({ biometricLockEnabled: v })} />
-      <SettingToggleRow label="وضع الإخفاء السريع للأرقام الشخصية" value={prefs.discreetHideCounters} onValueChange={(v) => prefs.updatePrefs({ discreetHideCounters: v })} />
-      <SettingToggleRow label="المساهمة المجهولة في نبض الأمة (ummahPulse)" hint="عداد تواجد عام مجهول الهوية بلا أسماء." value={prefs.contributeUmmahPulse} onValueChange={(v) => prefs.updatePrefs({ contributeUmmahPulse: v })} />
+    <SettingsBottomSheet visible={visible} title="التزكية والخصوصية والأمان" onClose={onClose}>
+      <SettingToggleRow label="قفل التطبيق بالبصمة / رمز الجهاز" hint="لحماية سجل المحاسبة السري وغض البصر." value={prefs.biometricLockEnabled} onValueChange={(v) => prefs.updatePrefs({ biometricLockEnabled: v })} />
+      <SettingToggleRow label="إخفاء العدادات والأرقام السريع" value={prefs.discreetHideCounters} onValueChange={(v) => prefs.updatePrefs({ discreetHideCounters: v })} />
+      <SettingToggleRow label="نبض الأمة العام (مجهول الهوية)" hint="عداد تواجد عام بدون أسماء أو تنافس." value={prefs.contributeUmmahPulse} onValueChange={(v) => prefs.updatePrefs({ contributeUmmahPulse: v })} />
+      <SettingToggleRow
+        label="اهتزاز الأنامل التلقائي بالتسبيح وعند 33 و 100"
+        value={smartHapticOn}
+        onValueChange={(v) => prefs.updatePrefs({ hapticOnEachTasbih: v, hapticOnMilestone: v })}
+      />
 
-      <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 mt-4 mb-3 flex-row items-start gap-2">
+      <Pressable onPress={() => setShowAdv((v) => !v)} className="flex-row items-center justify-between py-3">
+        <Text style={{ color: theme.textMuted }} className="text-xs font-bold">خيارات التسبيح التفصيلية</Text>
+        {showAdv ? <ChevronUp size={16} color={theme.textMuted} /> : <ChevronDown size={16} color={theme.textMuted} />}
+      </Pressable>
+
+      {showAdv ? (
+        <View>
+          <SettingToggleRow label="اهتزاز كل نقرة" value={prefs.hapticOnEachTasbih} onValueChange={(v) => prefs.updatePrefs({ hapticOnEachTasbih: v })} />
+          <SettingToggleRow label="نبضة إتمام 33 و 100 فقط" value={prefs.hapticOnMilestone} onValueChange={(v) => prefs.updatePrefs({ hapticOnMilestone: v })} />
+          <SettingToggleRow label="التدوير التلقائي لصيغ دبر الصلاة الأربع" value={prefs.rotateAfterPrayerFormulas} onValueChange={(v) => prefs.updatePrefs({ rotateAfterPrayerFormulas: v })} />
+          <SettingToggleRow label="إظهار دليل الأنامل الـ 12" value={prefs.showPhalangesGuide} onValueChange={(v) => prefs.updatePrefs({ showPhalangesGuide: v })} />
+        </View>
+      ) : null}
+
+      <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 mt-3 mb-3 flex-row items-start gap-2">
         <ShieldCheck size={16} color={theme.sage} />
         <Text style={{ color: theme.textSecondary }} className="flex-1 text-[11px] text-right leading-5">
-          ضابط المحاسبة (فتوى 109125): سجل التزكية والختمات محلي وسري 100%؛ يمنع أي تنافس علني أو تفاخر.
+          فتوى 109125: سجل التزكية والختمات محلي وسري 100% بلا تنافس علني.
         </Text>
       </View>
 
-      <SectionLinksStrip titleAr="الانتقال السريع لأقسام التزكية والتحصين" links={TAZKIYAH_LINKS} />
+      <SectionLinksStrip titleAr="الانتقال السريع للأقسام" links={TAZKIYAH_LINKS} />
     </SettingsBottomSheet>
   );
 }
