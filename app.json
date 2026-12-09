@@ -7,6 +7,7 @@
     "icon": "./assets/icon.png",
     "scheme": "nafsi",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0B0F14",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -24,6 +25,7 @@
     "android": {
       "package": "app.nafsi.serenity",
       "versionCode": 1,
+      "backgroundColor": "#0B0F14",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#050914"

@@ -15,8 +15,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        lazy: true,
-        freezeOnBlur: true,
+        lazy: false,
+        freezeOnBlur: false,
+        animation: 'none',
+        sceneStyle: { backgroundColor: theme.background },
         tabBarActiveTintColor: theme.tabActive,
         tabBarInactiveTintColor: theme.tabInactive,
         tabBarStyle: {

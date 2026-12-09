@@ -4,7 +4,6 @@ import {
   Compass,
   HandHeart,
   Search,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react-native';
@@ -28,7 +27,7 @@ const SCOPE_LABELS: { id: ExploreScope; label: string }[] = [
   { id: 'quran', label: 'القرآن' },
   { id: 'asma_dua', label: 'الأسماء والدعاء' },
   { id: 'adhkar_tasbih', label: 'الأذكار والتسبيح' },
-  { id: 'radar_modesty', label: 'الستر والرقية والتحذير' },
+  { id: 'radar_modesty', label: 'العفة والستر والرقية' },
 ];
 
 export default function ExploreTab() {
@@ -103,6 +102,20 @@ export default function ExploreTab() {
       router.push('/tasbih');
       return;
     }
+    if (item.target.kind === 'gaze') {
+      router.push({
+        pathname: '/gaze',
+        params: item.target.tab ? { tab: item.target.tab } : undefined,
+      } as never);
+      return;
+    }
+    if (item.target.kind === 'ruqyah') {
+      router.push({
+        pathname: '/ruqyah',
+        params: item.target.tab ? { tab: item.target.tab } : undefined,
+      } as never);
+      return;
+    }
     router.push({
       pathname: '/modesty',
       params: item.target.tab ? { tab: item.target.tab } : undefined,
@@ -120,7 +133,13 @@ export default function ExploreTab() {
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-row items-center justify-between mb-4">
+        <View className="flex-row items-center justify-between gap-2 mb-4">
+          <Text
+            style={{ color: theme.textPrimary }}
+            className="text-2xl font-black text-right"
+          >
+            الاكتشاف
+          </Text>
           <View
             style={{ backgroundColor: theme.sageSoftBg }}
             className="flex-row items-center gap-1 rounded-full px-3 py-1"
@@ -130,26 +149,17 @@ export default function ExploreTab() {
               يعمل 100% بدون إنترنت
             </Text>
           </View>
-          <Text
-            style={{ color: theme.textPrimary }}
-            className="text-2xl font-black"
-          >
-            الاكتشاف
-          </Text>
         </View>
 
         <View
-          style={{
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-          }}
+          style={{ backgroundColor: theme.surface, borderColor: theme.border }}
           className="flex-row items-center rounded-2xl border px-3.5 py-2.5 gap-2 mb-3"
         >
           <Search size={18} color={theme.textMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="ابحث في الاكتشاف: القرآن، الأسماء الـ 99، الستر، السحر والرقية..."
+            placeholder="ابحث: القرآن، الأسماء الـ 99، غض البصر، الحجاب، الرقية..."
             placeholderTextColor={theme.textMuted}
             style={{ color: theme.textPrimary }}
             className="flex-1 text-xs text-right"
@@ -167,7 +177,7 @@ export default function ExploreTab() {
         </View>
 
         {query.trim().length >= 2 ? (
-          <View className="flex-row-reverse flex-wrap gap-1.5 mb-3">
+          <View className="flex-row flex-wrap gap-1.5 mb-3">
             {SCOPE_LABELS.map((s) => {
               const active = scope === s.id;
               const count = scopeCounts[s.id];
@@ -178,8 +188,9 @@ export default function ExploreTab() {
                   style={{
                     backgroundColor: active ? theme.sage : theme.surface,
                     borderColor: active ? theme.sage : theme.border,
+                    minHeight: 34,
                   }}
-                  className="rounded-xl border px-2.5 py-1"
+                  className="rounded-xl border px-3 py-1.5 justify-center"
                 >
                   <Text
                     style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
@@ -201,60 +212,41 @@ export default function ExploreTab() {
 
         <Pressable
           onPress={() => router.push('/quran')}
-          style={{
-            backgroundColor: theme.surface,
-            borderColor: theme.gold,
-          }}
+          style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
           className="rounded-3xl border p-5 mb-4 active:opacity-90"
         >
-          <View className="flex-row items-center justify-between mb-3">
-            <View
-              style={{ backgroundColor: theme.goldSoftBg }}
-              className="rounded-full px-3 py-1"
-            >
+          <View className="flex-row items-center justify-between gap-2 mb-3">
+            <View className="flex-row items-center gap-2">
+              <BookOpen size={20} color={theme.gold} />
+              <Text style={{ color: theme.textPrimary }} className="text-lg font-black">
+                القرآن الكريم
+              </Text>
+            </View>
+            <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-3 py-1">
               <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
                 604 صفحات كاملة
               </Text>
             </View>
-            <View className="flex-row items-center gap-2">
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-lg font-black"
-              >
-                القرآن الكريم
-              </Text>
-              <BookOpen size={20} color={theme.gold} />
-            </View>
           </View>
 
-          <Text
-            style={{ color: theme.textSecondary }}
-            className="text-xs text-right leading-5 mb-4"
-          >
+          <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-4">
             نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد الحديث، مع تلوين
             التجويد الآمن بـ Skia، التفسير الميسر والسعدي وابن كثير، 7 قراء،
             وموسوعة الوقف والسكت.
           </Text>
 
           <View className="flex-row items-center justify-between gap-2 mb-3">
-            <View
-              style={{ backgroundColor: theme.sage }}
-              className="rounded-2xl px-4 py-2.5"
-            >
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">
+              آخر موضع: {lastSurahMeta.name}
+            </Text>
+            <View style={{ backgroundColor: theme.sage }} className="rounded-2xl px-4 py-2.5">
               <Text className="text-white text-xs font-bold">
                 متابعة من ص {lastPage}
               </Text>
             </View>
-
-            <Text
-              style={{ color: theme.textPrimary }}
-              className="text-xs font-bold"
-            >
-              آخر موضع: {lastSurahMeta.name}
-            </Text>
           </View>
 
-          <View className="flex-row-reverse flex-wrap gap-2">
+          <View className="flex-row flex-wrap gap-2">
             {[
               { label: 'سورة الفاتحة', surah: '1' },
               { label: 'سورة الكهف', surah: '18' },
@@ -265,18 +257,12 @@ export default function ExploreTab() {
                 key={quick.surah}
                 onPress={(e) => {
                   e.stopPropagation();
-                  router.push({
-                    pathname: '/quran',
-                    params: { surah: quick.surah },
-                  });
+                  router.push({ pathname: '/quran', params: { surah: quick.surah } });
                 }}
                 style={{ backgroundColor: theme.surfaceElevated }}
                 className="rounded-xl px-3 py-1.5"
               >
-                <Text
-                  style={{ color: theme.textPrimary }}
-                  className="text-[11px] font-bold"
-                >
+                <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">
                   {quick.label}
                 </Text>
               </Pressable>
@@ -285,42 +271,28 @@ export default function ExploreTab() {
         </Pressable>
 
         <View className="gap-3">
-          <ExploreShieldCards />
-
           <Pressable
             onPress={() => router.push('/tasbih')}
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3 active:opacity-85"
+            style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+            className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85"
           >
-            <View className="flex-1 items-end">
-              <View className="flex-row items-center gap-2 mb-0.5">
-                <Text
-                  style={{ color: theme.sage }}
-                  className="text-[10px] font-bold"
-                >
-                  {totalTasbeehCount} تسبيحة
-                </Text>
-                <Text
-                  style={{ color: theme.textPrimary }}
-                  className="text-sm font-bold"
-                >
+            <View className="flex-1">
+              <View className="flex-row items-center justify-between gap-2 mb-0.5">
+                <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right flex-1">
                   التسبيح بالأنامل والمشاهد الكونية
                 </Text>
+                <Text style={{ color: theme.sage }} className="text-[10px] font-bold shrink-0">
+                  {totalTasbeehCount} تسبيحة
+                </Text>
               </View>
-              <Text
-                style={{ color: theme.textMuted }}
-                className="text-[11px] text-right leading-5"
-              >
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
                 عقد الأنامل الـ 12 (بلا سبحة خرز) + تدوير صيغ دبر الصلاة الأربع +
-                12 مشهداً بصرياً شرعياً
+                6 مشاهد بصرية شرعية
               </Text>
             </View>
             <View
               style={{ backgroundColor: theme.sageSoftBg }}
-              className="w-12 h-12 rounded-2xl items-center justify-center"
+              className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
             >
               <Compass size={22} color={theme.sage} />
             </View>
@@ -328,75 +300,27 @@ export default function ExploreTab() {
 
           <Pressable
             onPress={() => router.push('/duas')}
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3 active:opacity-85"
+            style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+            className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85"
           >
-            <View className="flex-1 items-end">
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-sm font-bold mb-0.5"
-              >
+            <View className="flex-1">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right mb-0.5">
                 موسوعة الدعاء والأسماء الـ 99 ومُنشئ الدعاء
               </Text>
-              <Text
-                style={{ color: theme.textMuted }}
-                className="text-[11px] text-right leading-5"
-              >
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
                 99 اسماً توقيفياً، 20 صيغة ثناء، 12 حاجةً حياتية، مُنشئ الدعاء،
                 القرآن والأنبياء 16 والصحابة، الأذكار اليومية، ومرصد التحذير
               </Text>
             </View>
             <View
               style={{ backgroundColor: theme.goldSoftBg }}
-              className="w-12 h-12 rounded-2xl items-center justify-center"
+              className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
             >
               <HandHeart size={22} color={theme.gold} />
             </View>
           </Pressable>
 
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: '/modesty', params: { tab: 'covenant' } })
-            }
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            className="rounded-3xl border p-4 flex-row items-center justify-end gap-3 active:opacity-85"
-          >
-            <View className="flex-1 items-end">
-              <View className="flex-row items-center gap-2 mb-0.5">
-                <Text
-                  style={{ color: theme.coral }}
-                  className="text-[10px] font-bold"
-                >
-                  {leftForAllahCount} ثبات
-                </Text>
-                <Text
-                  style={{ color: theme.textPrimary }}
-                  className="text-sm font-bold"
-                >
-                  حراسة الجوارح والعوض («تركتُه لله»)
-                </Text>
-              </View>
-              <Text
-                style={{ color: theme.textMuted }}
-                className="text-[11px] text-right leading-5"
-              >
-                ملجأ عملي لغض البصر وحفظ اللسان وتقوى الخلوات مع التذكير بالعوض
-                الرباني الفوري
-              </Text>
-            </View>
-            <View
-              style={{ backgroundColor: theme.coralSoftBg }}
-              className="w-12 h-12 rounded-2xl items-center justify-center"
-            >
-              <ShieldCheck size={22} color={theme.coral} />
-            </View>
-          </Pressable>
+          <ExploreShieldCards leftForAllahCount={leftForAllahCount} />
         </View>
       </ScrollView>
     </SafeAreaView>

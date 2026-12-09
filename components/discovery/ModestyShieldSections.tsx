@@ -22,13 +22,19 @@ import {
 } from '@/data/discoveryShieldData';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 
+const HIJAB_QURAN_IDS = new Set(['mod_q_noor_31','mod_q_ahzab_53','mod_q_ahzab_59','mod_q_ahzab_33','mod_q_noor_60','mod_q_taha_118']);
+const HIJAB_SUNNAH_IDS = new Set(['sun_muhajirat','sun_umm_atiyyah']);
+const HIJAB_FIQH_IDS = new Set(['fiqh_strangers','fiqh_niqab','fiqh_ihram','fiqh_mahrams','fiqh_adornment']);
+
 interface SectionNavProps {
   onOpenInMushaf: (surah: number, ayah: number, page: number, label: string) => void;
+  controlledTab?: 'quran' | 'sunnah' | 'fiqh' | 'sources';
 }
 
-export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
+export function ShieldAxisSection({ onOpenInMushaf, controlledTab }: SectionNavProps) {
   const theme = useNafsiTheme();
   const [subTab, setSubTab] = useState<'quran' | 'sunnah' | 'fiqh' | 'sources'>('quran');
+  const activeTab = controlledTab ?? subTab;
 
   const tabs: { id: typeof subTab; label: string }[] = [
     { id: 'quran', label: 'الآيات والتفاسير الـ 5' },
@@ -39,7 +45,7 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
 
   return (
     <View className="gap-3">
-      <View className="flex-row flex-wrap gap-2">
+      {!controlledTab ? (<View className="flex-row flex-wrap gap-2">
         {tabs.map((t) => {
           const active = subTab === t.id;
           return (
@@ -62,11 +68,11 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
             </Pressable>
           );
         })}
-      </View>
+      </View>) : null}
 
-      {subTab === 'quran' ? (
+      {activeTab === 'quran' ? (
         <View className="gap-3">
-          {DISCOVERY_MODESTY_QURAN_ANCHORS.map((anchor) => (
+          {DISCOVERY_MODESTY_QURAN_ANCHORS.filter((a) => HIJAB_QURAN_IDS.has(a.id)).map((anchor) => (
             <ShieldQuranCard
               key={anchor.id}
               anchor={anchor}
@@ -76,9 +82,9 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
         </View>
       ) : null}
 
-      {subTab === 'sunnah' ? (
+      {activeTab === 'sunnah' ? (
         <View className="gap-3">
-          {DISCOVERY_MODESTY_SUNNAH.map((item) => (
+          {DISCOVERY_MODESTY_SUNNAH.filter((x) => HIJAB_SUNNAH_IDS.has(x.id)).map((item) => (
             <View
               key={item.id}
               style={{ backgroundColor: theme.surface, borderColor: theme.border }}
@@ -135,9 +141,9 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
         </View>
       ) : null}
 
-      {subTab === 'fiqh' ? (
+      {activeTab === 'fiqh' ? (
         <View className="gap-3">
-          {DISCOVERY_MODESTY_FIQH_RULES.map((rule) => (
+          {DISCOVERY_MODESTY_FIQH_RULES.filter((r) => HIJAB_FIQH_IDS.has(r.id)).map((rule) => (
             <View
               key={rule.id}
               style={{ backgroundColor: theme.surface, borderColor: theme.border }}
@@ -171,7 +177,7 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
         </View>
       ) : null}
 
-      {subTab === 'sources' ? (
+      {activeTab === 'sources' ? (
         <View className="gap-3">
           {DISCOVERY_SOURCE_MATRIX.map((src) => {
             const isExcluded = src.tier === 'excluded_non_salafi';
@@ -376,7 +382,7 @@ export function SihrFoundationsAndBidahSection() {
                       const params = prepareQuranJumpAndReturn(
                         f.quranRef!,
                         f.titleAr,
-                        '/modesty'
+                        '/ruqyah'
                       );
                       router.push({ pathname: '/quran', params });
                     }}

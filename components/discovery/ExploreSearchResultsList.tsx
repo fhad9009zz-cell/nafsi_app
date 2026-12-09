@@ -35,10 +35,7 @@ export function ExploreSearchResultsList({
     if (query.trim().length < 2) return null;
     return (
       <View
-        style={{
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-        }}
+        style={{ backgroundColor: theme.surface, borderColor: theme.border }}
         className="rounded-2xl border p-4 mb-5"
       >
         <Text style={{ color: theme.textMuted }} className="text-xs text-center">
@@ -51,10 +48,7 @@ export function ExploreSearchResultsList({
 
   return (
     <View
-      style={{
-        backgroundColor: theme.surface,
-        borderColor: theme.border,
-      }}
+      style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       className="rounded-3xl border p-3.5 mb-5 gap-2.5"
     >
       <Text
@@ -73,23 +67,20 @@ export function ExploreSearchResultsList({
             className="rounded-2xl p-3 gap-1.5"
           >
             <View className="flex-row items-center justify-between gap-2">
-              <View
-                style={{ backgroundColor: badge.bg }}
-                className="rounded-xl px-2 py-0.5"
-              >
-                <Text
-                  style={{ color: badge.color }}
-                  className="text-[10px] font-bold"
-                >
-                  {item.badgeAr}
-                </Text>
-              </View>
               <Text
                 style={{ color: theme.gold }}
                 className="text-xs font-bold text-right flex-1"
               >
                 {item.titleAr}
               </Text>
+              <View
+                style={{ backgroundColor: badge.bg }}
+                className="rounded-xl px-2 py-0.5 shrink-0"
+              >
+                <Text style={{ color: badge.color }} className="text-[10px] font-bold">
+                  {item.badgeAr}
+                </Text>
+              </View>
             </View>
 
             <Text
@@ -101,16 +92,14 @@ export function ExploreSearchResultsList({
                       fontSize: 17,
                       lineHeight: 28,
                     }
-                  : {
-                      color: theme.textPrimary,
-                    }
+                  : { color: theme.textPrimary }
               }
               className={item.isUthmani ? 'text-right' : 'text-xs text-right leading-5'}
             >
               {item.bodyAr}
             </Text>
 
-            <View className="flex-row-reverse items-center justify-between gap-2">
+            <View className="flex-row items-center justify-between gap-2">
               {item.metaAr ? (
                 <Text
                   style={{ color: theme.textMuted }}
@@ -118,7 +107,9 @@ export function ExploreSearchResultsList({
                 >
                   {item.metaAr}
                 </Text>
-              ) : null}
+              ) : (
+                <View className="flex-1" />
+              )}
               {item.quranJump ? (
                 <Pressable
                   onPress={(e) => {
@@ -126,7 +117,13 @@ export function ExploreSearchResultsList({
                     const q = item.quranJump!;
                     const page = getAyahPageNumber(q.surah, q.ayah);
                     const retRoute =
-                      item.target.kind === 'modesty' ? '/modesty' : '/duas';
+                      item.target.kind === 'gaze'
+                        ? '/gaze'
+                        : item.target.kind === 'ruqyah'
+                          ? '/ruqyah'
+                          : item.target.kind === 'modesty'
+                            ? '/modesty'
+                            : '/duas';
                     const jump = prepareQuranJumpAndReturn(
                       { ...q, page },
                       item.titleAr,
@@ -137,14 +134,12 @@ export function ExploreSearchResultsList({
                   style={{
                     backgroundColor: theme.sageSoftBg,
                     borderColor: theme.sage,
+                    minHeight: 30,
                   }}
-                  className="rounded-xl border px-2 py-1 flex-row-reverse items-center gap-1"
+                  className="rounded-xl border px-2.5 py-1 flex-row items-center gap-1 shrink-0"
                 >
                   <BookOpen size={11} color={theme.sage} />
-                  <Text
-                    style={{ color: theme.sage }}
-                    className="text-[10px] font-bold"
-                  >
+                  <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
                     في المصحف
                   </Text>
                 </Pressable>

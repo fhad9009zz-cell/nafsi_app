@@ -2,9 +2,16 @@ import '../global.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
-import { Stack, useRouter } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  useRouter,
+  type Theme,
+} from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
@@ -115,43 +122,27 @@ function RootNavigatorShell() {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.background },
+          animation: 'none',
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="quran"
-          options={{
-            headerShown: false,
-            animation: 'fade_from_bottom',
-            animationDuration: 240,
-          }}
-        />
-        <Stack.Screen
-          name="tasbih"
-          options={{
-            headerShown: false,
-            animation: 'fade',
-            animationDuration: 180,
-          }}
-        />
-        <Stack.Screen
-          name="duas"
-          options={{
-            headerShown: false,
-            animation: 'fade',
-            animationDuration: 180,
-          }}
-        />
-        <Stack.Screen
-          name="modesty"
-          options={{
-            headerShown: false,
-            animation: 'fade',
-            animationDuration: 180,
-          }}
-        />
+        <Stack.Screen name="quran" options={{ headerShown: false }} />
+        <Stack.Screen name="tasbih" options={{ headerShown: false }} />
+        <Stack.Screen name="duas" options={{ headerShown: false }} />
+        <Stack.Screen name="gaze" options={{ headerShown: false }} />
+        <Stack.Screen name="modesty" options={{ headerShown: false }} />
+        <Stack.Screen name="ruqyah" options={{ headerShown: false }} />
         <Stack.Screen
           name="auth"
-          options={{ presentation: 'modal', headerShown: false }}
+          options={{
+            presentation: 'modal',
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.background },
+          }}
         />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
       </Stack>
@@ -163,15 +154,35 @@ function RootNavigatorShell() {
 
 export default function RootLayout() {
   const theme = useNafsiTheme();
+  const navTheme = useMemo<Theme>(() => {
+    const base = theme.isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: theme.isDark,
+      colors: {
+        ...base.colors,
+        primary: theme.sage,
+        background: theme.background,
+        card: theme.surface,
+        text: theme.textPrimary,
+        border: theme.border,
+        notification: theme.gold,
+      },
+    };
+  }, [theme]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
+      <SafeAreaProvider style={{ flex: 1, backgroundColor: theme.background }}>
         <QueryClientProvider client={queryClient}>
-          <ErrorBoundary>
-            <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-            <RootNavigatorShell />
-          </ErrorBoundary>
+          <ThemeProvider value={navTheme}>
+            <ErrorBoundary>
+              <StatusBar
+                style={theme.isDark ? 'light' : 'dark'}
+              />
+              <RootNavigatorShell />
+            </ErrorBoundary>
+          </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

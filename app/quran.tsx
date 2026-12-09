@@ -842,7 +842,7 @@ export default function QuranMushafScreen() {
           onPress={() => {
             const target = quranReturnContext.sourceRoute;
             setQuranReturnContext(null);
-            router.push(target);
+            router.push(target as never);
           }}
           style={{ backgroundColor: accentGold }}
           className="mx-3.5 mt-2 rounded-2xl px-3.5 py-2 flex-row items-center justify-between"

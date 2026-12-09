@@ -25,7 +25,7 @@ export interface DuaBuilderDraft {
 
 export interface QuranReturnContext {
   titleAr: string;
-  sourceRoute: '/duas' | '/tasbih' | '/modesty';
+  sourceRoute: '/duas' | '/tasbih' | '/modesty' | '/gaze' | '/ruqyah';
   surah: number;
   ayah: number;
 }

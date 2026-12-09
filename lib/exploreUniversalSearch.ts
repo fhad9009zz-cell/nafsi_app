@@ -28,18 +28,17 @@ export type ExploreScope =
   | 'adhkar_tasbih'
   | 'radar_modesty';
 
-export type ModestyTargetTab =
-  | 'covenant'
-  | 'shield'
-  | 'dialogue'
-  | 'ruqyah'
-  | 'bidah';
+export type GazeTargetTab = 'covenant' | 'verses' | 'dialogue';
+export type ModestyTargetTab = 'quran' | 'sunnah' | 'fiqh' | 'sources';
+export type RuqyahTargetTab = 'ruqyah' | 'bidah';
 
 export type ExploreResultTarget =
   | { kind: 'quran'; page: number; surah: number; ayah: number }
   | { kind: 'duas'; tab: 'asma' | 'duas' | 'adhkar' | 'radar'; q: string }
   | { kind: 'tasbih' }
-  | { kind: 'modesty'; tab?: ModestyTargetTab };
+  | { kind: 'gaze'; tab?: GazeTargetTab }
+  | { kind: 'modesty'; tab?: ModestyTargetTab }
+  | { kind: 'ruqyah'; tab?: RuqyahTargetTab };
 
 export interface ExploreSearchResult {
   id: string;
@@ -200,7 +199,7 @@ export async function searchAllExploreSections(
         titleAr: m.titleAr,
         bodyAr: m.promiseVerseOrHadithAr,
         metaAr: m.actionStepAr,
-        target: { kind: 'modesty', tab: 'covenant' },
+        target: { kind: 'gaze', tab: 'covenant' },
       });
     }
   }
@@ -210,14 +209,15 @@ export async function searchAllExploreSections(
       `${a.labelAr} ${a.tafsirSummaryAr} ${a.scholarlyRefAr}`
     );
     if (haystack.includes(q)) {
+      const isGazeQ = a.id === 'mod_q_noor_30' || a.id === 'mod_q_yusuf_23' || a.id === 'mod_q_qasas_25';
       results.push({
         id: `disc_q:${a.id}`,
         scope: 'radar_modesty',
-        badgeAr: 'درع العفاف والستر',
+        badgeAr: isGazeQ ? 'غض البصر والعفة' : 'الحجاب والستر',
         titleAr: a.labelAr,
         bodyAr: a.tafsirSummaryAr,
         metaAr: a.scholarlyRefAr,
-        target: { kind: 'modesty', tab: 'shield' },
+        target: isGazeQ ? { kind: 'gaze', tab: 'verses' } : { kind: 'modesty', tab: 'quran' },
         quranJump: { surah: a.surah, ayah: a.ayah, ayahEnd: a.ayahEnd },
       });
     }
@@ -228,14 +228,15 @@ export async function searchAllExploreSections(
       `${s.titleAr} ${s.contextAr} ${s.textAr} ${s.lessonsAr.join(' ')}`
     );
     if (haystack.includes(q)) {
+      const isGazeS = s.id === 'sun_fadl_ibn_abbas' || s.id === 'sun_ali_gaze' || s.id === 'sun_fence_fitnah';
       results.push({
         id: `disc_s:${s.id}`,
         scope: 'radar_modesty',
-        badgeAr: 'سنة الستر',
+        badgeAr: isGazeS ? 'سنة غض البصر' : 'سنة الحجاب والستر',
         titleAr: s.titleAr,
         bodyAr: s.textAr,
         metaAr: s.sourceRefAr,
-        target: { kind: 'modesty', tab: 'shield' },
+        target: isGazeS ? { kind: 'gaze', tab: 'verses' } : { kind: 'modesty', tab: 'sunnah' },
       });
     }
   }
@@ -245,14 +246,15 @@ export async function searchAllExploreSections(
       `${r.domainAr} ${r.verdictAr} ${r.detailsAr} ${r.refAr}`
     );
     if (haystack.includes(q)) {
+      const isGazeF = r.id === 'fiqh_man_rules';
       results.push({
         id: `disc_f:${r.id}`,
         scope: 'radar_modesty',
-        badgeAr: 'فقه الستر',
+        badgeAr: isGazeF ? 'ضوابط العفة' : 'فقه الحجاب والستر',
         titleAr: r.domainAr,
         bodyAr: r.verdictAr,
         metaAr: r.detailsAr,
-        target: { kind: 'modesty', tab: 'shield' },
+        target: isGazeF ? { kind: 'gaze', tab: 'verses' } : { kind: 'modesty', tab: 'fiqh' },
       });
     }
   }
@@ -269,7 +271,7 @@ export async function searchAllExploreSections(
         titleAr: g.titleAr,
         bodyAr: g.gentleTruthAr,
         metaAr: g.evidenceTextAr,
-        target: { kind: 'modesty', tab: 'dialogue' },
+        target: { kind: 'gaze', tab: 'dialogue' },
       });
     }
   }
@@ -286,7 +288,7 @@ export async function searchAllExploreSections(
         titleAr: sf.titleAr,
         bodyAr: sf.summaryAr,
         metaAr: sf.sourceRefAr,
-        target: { kind: 'modesty', tab: 'bidah' },
+        target: { kind: 'ruqyah', tab: 'bidah' },
         quranJump: sf.quranRef,
       });
     }
@@ -304,7 +306,7 @@ export async function searchAllExploreSections(
         titleAr: sp.titleAr,
         bodyAr: sp.stepsAr[0] ?? '',
         metaAr: sp.sourceRefAr,
-        target: { kind: 'modesty', tab: 'ruqyah' },
+        target: { kind: 'ruqyah', tab: 'ruqyah' },
       });
     }
   }
@@ -321,7 +323,7 @@ export async function searchAllExploreSections(
         titleAr: rq.titleAr,
         bodyAr: rq.duaTextAr ?? rq.usageNoteAr,
         metaAr: `${rq.repeatCount}× • ${rq.sourceRefAr}`,
-        target: { kind: 'modesty', tab: 'ruqyah' },
+        target: { kind: 'ruqyah', tab: 'ruqyah' },
         quranJump: rq.quranRef,
       });
     }
@@ -339,7 +341,7 @@ export async function searchAllExploreSections(
         titleAr: bd.titleAr,
         bodyAr: bd.verdictAr,
         metaAr: bd.scholarRefAr,
-        target: { kind: 'modesty', tab: 'bidah' },
+        target: { kind: 'ruqyah', tab: 'bidah' },
       });
     }
   }

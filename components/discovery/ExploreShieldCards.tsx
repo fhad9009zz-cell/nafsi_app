@@ -1,71 +1,99 @@
 import { useRouter } from 'expo-router';
-import { HeartHandshake, ShieldCheck } from 'lucide-react-native';
+import { Eye, ShieldAlert, ShieldCheck } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 
-export function ExploreShieldCards() {
+interface ExploreShieldCardsProps {
+  leftForAllahCount?: number;
+}
+
+export function ExploreShieldCards({
+  leftForAllahCount = 0,
+}: ExploreShieldCardsProps) {
   const theme = useNafsiTheme();
   const router = useRouter();
 
   return (
     <View className="gap-3">
+      <Text
+        style={{ color: theme.textMuted }}
+        className="text-xs font-black text-right px-1 mt-1"
+      >
+        العفة والستر الشرعي
+      </Text>
+
       <Pressable
         onPress={() =>
-          router.push({ pathname: '/modesty', params: { tab: 'shield' } })
+          router.push({ pathname: '/gaze', params: { tab: 'covenant' } } as never)
         }
-        style={{
-          backgroundColor: theme.surface,
-          borderColor: theme.sage,
-        }}
+        style={{ backgroundColor: theme.surface, borderColor: theme.sage }}
         className="rounded-3xl border p-4 gap-2.5 active:opacity-85"
       >
-        <View className="flex-row items-center justify-end gap-3">
-          <View className="flex-1 items-end">
-            <Text
-              style={{ color: theme.textPrimary }}
-              className="text-sm font-black mb-0.5"
-            >
-              درع العفاف والستر و«حوار هادئ»
-            </Text>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1">
+            <View className="flex-row items-center justify-between gap-2 mb-0.5">
+              <Text
+                style={{ color: theme.textPrimary }}
+                className="text-sm font-black text-right flex-1"
+              >
+                غض البصر وحفظ الجوارح
+              </Text>
+              <Text style={{ color: theme.sage }} className="text-[10px] font-bold shrink-0">
+                {leftForAllahCount} ثبات
+              </Text>
+            </View>
             <Text
               style={{ color: theme.textMuted }}
               className="text-[11px] text-right leading-5"
             >
-              آيات الستر بالتفاسير السلفية الـ 5 (يوسف 23 والقصص 25 والنور والأحزاب)،
-              سنة الصحابة، فقه الرجل والمرأة، والتوعية الشبابية اللطيفة
+              توثيق «تركتُه لله» والعوض النبوي، آيات وسنن غض البصر، وضوابط
+              العفة والخلوة، ونافذة «حوار هادئ»
             </Text>
           </View>
           <View
             style={{ backgroundColor: theme.sageSoftBg }}
-            className="w-12 h-12 rounded-2xl items-center justify-center"
+            className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
           >
-            <HeartHandshake size={22} color={theme.sage} />
+            <Eye size={22} color={theme.sage} />
           </View>
         </View>
-        <View className="flex-row-reverse flex-wrap gap-1.5">
+
+        <View className="flex-row flex-wrap gap-1.5">
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'shield' } });
+              router.push({ pathname: '/gaze', params: { tab: 'covenant' } } as never);
             }}
-            style={{ backgroundColor: theme.sageSoftBg }}
-            className="rounded-xl px-2.5 py-1"
+            style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
           >
             <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
-              الآيات والتفاسير الـ 5
+              تركتُه لله والعوض
             </Text>
           </Pressable>
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'dialogue' } });
+              router.push({ pathname: '/gaze', params: { tab: 'verses' } } as never);
             }}
-            style={{ backgroundColor: theme.goldSoftBg }}
-            className="rounded-xl px-2.5 py-1"
+            style={{ backgroundColor: theme.surfaceElevated, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
+          >
+            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">
+              آيات وسنن غض البصر
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              router.push({ pathname: '/gaze', params: { tab: 'dialogue' } } as never);
+            }}
+            style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
           >
             <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
-              نافذة «حوار هادئ»
+              حوار هادئ
             </Text>
           </Pressable>
         </View>
@@ -73,45 +101,121 @@ export function ExploreShieldCards() {
 
       <Pressable
         onPress={() =>
-          router.push({ pathname: '/modesty', params: { tab: 'ruqyah' } })
+          router.push({ pathname: '/modesty', params: { tab: 'quran' } })
         }
-        style={{
-          backgroundColor: theme.surface,
-          borderColor: theme.coral,
-        }}
+        style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
         className="rounded-3xl border p-4 gap-2.5 active:opacity-85"
       >
-        <View className="flex-row items-center justify-end gap-3">
-          <View className="flex-1 items-end">
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1">
             <Text
               style={{ color: theme.textPrimary }}
-              className="text-sm font-black mb-0.5"
+              className="text-sm font-black text-right mb-0.5"
             >
-              حصن التوحيد من السحر والرقية ووصفة السدر
+              الحجاب والستر الشرعي
             </Text>
             <Text
               style={{ color: theme.textMuted }}
               className="text-[11px] text-right leading-5"
             >
-              بروتوكول الإبطال، 7 ورقات السدر عند ابن باز، متتبع الرقية التفاعلي
-              (الأعراف ويونس وطه والمعوذات)، التنبيه الطبي، والبدع الـ 7
+              آيات الحجاب بالتفاسير السلفية الـ 5 (النور والأحزاب)، سنة
+              الصحابيات، وأحكام النقاب والمحارم والزينة
+            </Text>
+          </View>
+          <View
+            style={{ backgroundColor: theme.goldSoftBg }}
+            className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
+          >
+            <ShieldCheck size={22} color={theme.gold} />
+          </View>
+        </View>
+
+        <View className="flex-row flex-wrap gap-1.5">
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              router.push({ pathname: '/modesty', params: { tab: 'quran' } });
+            }}
+            style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
+          >
+            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
+              آيات الحجاب والتفاسير الـ 5
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              router.push({ pathname: '/modesty', params: { tab: 'sunnah' } });
+            }}
+            style={{ backgroundColor: theme.surfaceElevated, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
+          >
+            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">
+              سنة الصحابيات
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              router.push({ pathname: '/modesty', params: { tab: 'fiqh' } });
+            }}
+            style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
+          >
+            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
+              أحكام الحجاب والستر
+            </Text>
+          </Pressable>
+        </View>
+      </Pressable>
+
+      <Text
+        style={{ color: theme.textMuted }}
+        className="text-xs font-black text-right px-1 mt-2"
+      >
+        الوقاية والتحصين الشرعي
+      </Text>
+
+      <Pressable
+        onPress={() =>
+          router.push({ pathname: '/ruqyah', params: { tab: 'ruqyah' } } as never)
+        }
+        style={{ backgroundColor: theme.surface, borderColor: theme.coral }}
+        className="rounded-3xl border p-4 gap-2.5 active:opacity-85"
+      >
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1">
+            <Text
+              style={{ color: theme.textPrimary }}
+              className="text-sm font-black text-right mb-0.5"
+            >
+              السحر والرقية الشرعية
+            </Text>
+            <Text
+              style={{ color: theme.textMuted }}
+              className="text-[11px] text-right leading-5"
+            >
+              متتبع الرقية التفاعلي ووصفة 7 ورقات السدر عند ابن باز، حقيقة
+              السحر، وبروتوكول التحصين والبدع الـ 7 المحرمة
             </Text>
           </View>
           <View
             style={{ backgroundColor: theme.coralSoftBg }}
-            className="w-12 h-12 rounded-2xl items-center justify-center"
+            className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
           >
-            <ShieldCheck size={22} color={theme.coral} />
+            <ShieldAlert size={22} color={theme.coral} />
           </View>
         </View>
-        <View className="flex-row-reverse flex-wrap gap-1.5">
+
+        <View className="flex-row flex-wrap gap-1.5">
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'ruqyah' } });
+              router.push({ pathname: '/ruqyah', params: { tab: 'ruqyah' } } as never);
             }}
-            style={{ backgroundColor: theme.sageSoftBg }}
-            className="rounded-xl px-2.5 py-1"
+            style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
           >
             <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
               متتبع الرقية والسدر
@@ -120,13 +224,13 @@ export function ExploreShieldCards() {
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'bidah' } });
+              router.push({ pathname: '/ruqyah', params: { tab: 'bidah' } } as never);
             }}
-            style={{ backgroundColor: theme.coralSoftBg }}
-            className="rounded-xl px-2.5 py-1"
+            style={{ backgroundColor: theme.coralSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
           >
             <Text style={{ color: theme.coral }} className="text-[10px] font-bold">
-              البدع الـ 7 وأصول السحر
+              السحر والتحصين والبدع
             </Text>
           </Pressable>
           <Pressable
@@ -134,8 +238,8 @@ export function ExploreShieldCards() {
               e.stopPropagation();
               router.push({ pathname: '/duas', params: { tab: 'radar' } });
             }}
-            style={{ backgroundColor: theme.goldSoftBg }}
-            className="rounded-xl px-2.5 py-1"
+            style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
           >
             <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
               مرصد التحذير
