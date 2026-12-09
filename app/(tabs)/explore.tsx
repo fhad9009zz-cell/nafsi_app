@@ -11,14 +11,15 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ExploreSearchResultsList } from '@/components/discovery/ExploreSearchResultsList';
+import { ExploreShieldCards } from '@/components/discovery/ExploreShieldCards';
 import { useNafsiTheme } from '@/constants/theme';
 import {
   searchAllExploreSections,
   type ExploreScope,
   type ExploreSearchResult,
 } from '@/lib/exploreUniversalSearch';
-import { getAyahPageNumber, getSurahMeta } from '@/lib/quranDb';
-import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
+import { getSurahMeta } from '@/lib/quranDb';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useQuranStore } from '@/store/useQuranStore';
 
@@ -27,7 +28,7 @@ const SCOPE_LABELS: { id: ExploreScope; label: string }[] = [
   { id: 'quran', label: 'القرآن' },
   { id: 'asma_dua', label: 'الأسماء والدعاء' },
   { id: 'adhkar_tasbih', label: 'الأذكار والتسبيح' },
-  { id: 'radar_modesty', label: 'التحذير والعفة' },
+  { id: 'radar_modesty', label: 'الستر والرقية والتحذير' },
 ];
 
 export default function ExploreTab() {
@@ -102,17 +103,10 @@ export default function ExploreTab() {
       router.push('/tasbih');
       return;
     }
-    router.push('/modesty');
-  };
-
-  const scopeBadgeStyle = (s: ExploreSearchResult['scope']) => {
-    if (s === 'quran' || s === 'adhkar_tasbih') {
-      return { color: theme.sage, bg: theme.sageSoftBg };
-    }
-    if (s === 'asma_dua') {
-      return { color: theme.gold, bg: theme.goldSoftBg };
-    }
-    return { color: theme.coral, bg: theme.coralSoftBg };
+    router.push({
+      pathname: '/modesty',
+      params: item.target.tab ? { tab: item.target.tab } : undefined,
+    });
   };
 
   const lastSurahMeta = getSurahMeta(lastSurah);
@@ -155,7 +149,7 @@ export default function ExploreTab() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="ابحث في الاكتشاف كله: القرآن، الأسماء الـ 99، الثناء، الأذكار، العفة..."
+            placeholder="ابحث في الاكتشاف: القرآن، الأسماء الـ 99، الستر، السحر والرقية..."
             placeholderTextColor={theme.textMuted}
             style={{ color: theme.textPrimary }}
             className="flex-1 text-xs text-right"
@@ -199,130 +193,11 @@ export default function ExploreTab() {
           </View>
         ) : null}
 
-        {filteredResults.length > 0 ? (
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            className="rounded-3xl border p-3.5 mb-5 gap-2.5"
-          >
-            <Text
-              style={{ color: theme.sage }}
-              className="text-xs font-bold text-right mb-0.5"
-            >
-              نتائج البحث الشامل في الاكتشاف ({filteredResults.length})
-            </Text>
-            {filteredResults.map((item) => {
-              const badge = scopeBadgeStyle(item.scope);
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => navigateResult(item)}
-                  style={{ backgroundColor: theme.surfaceElevated }}
-                  className="rounded-2xl p-3 gap-1.5"
-                >
-                  <View className="flex-row items-center justify-between gap-2">
-                    <View
-                      style={{ backgroundColor: badge.bg }}
-                      className="rounded-xl px-2 py-0.5"
-                    >
-                      <Text
-                        style={{ color: badge.color }}
-                        className="text-[10px] font-bold"
-                      >
-                        {item.badgeAr}
-                      </Text>
-                    </View>
-                    <Text
-                      style={{ color: theme.gold }}
-                      className="text-xs font-bold text-right flex-1"
-                    >
-                      {item.titleAr}
-                    </Text>
-                  </View>
-
-                  <Text
-                    style={
-                      item.isUthmani
-                        ? {
-                            color: theme.textPrimary,
-                            fontFamily: 'UthmanicHafs',
-                            fontSize: 17,
-                            lineHeight: 28,
-                          }
-                        : {
-                            color: theme.textPrimary,
-                          }
-                    }
-                    className={
-                      item.isUthmani
-                        ? 'text-right'
-                        : 'text-xs text-right leading-5'
-                    }
-                  >
-                    {item.bodyAr}
-                  </Text>
-
-                  <View className="flex-row-reverse items-center justify-between gap-2">
-                    {item.metaAr ? (
-                      <Text
-                        style={{ color: theme.textMuted }}
-                        className="text-[10px] text-right flex-1"
-                      >
-                        {item.metaAr}
-                      </Text>
-                    ) : null}
-                    {item.quranJump ? (
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          const q = item.quranJump!;
-                          const page = getAyahPageNumber(q.surah, q.ayah);
-                          const jump = prepareQuranJumpAndReturn(
-                            { ...q, page },
-                            item.titleAr,
-                            '/duas'
-                          );
-                          router.push({ pathname: '/quran', params: jump });
-                        }}
-                        style={{
-                          backgroundColor: theme.sageSoftBg,
-                          borderColor: theme.sage,
-                        }}
-                        className="rounded-xl border px-2 py-1 flex-row-reverse items-center gap-1"
-                      >
-                        <BookOpen size={11} color={theme.sage} />
-                        <Text
-                          style={{ color: theme.sage }}
-                          className="text-[10px] font-bold"
-                        >
-                          في المصحف
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : query.trim().length >= 2 ? (
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            }}
-            className="rounded-2xl border p-4 mb-5"
-          >
-            <Text
-              style={{ color: theme.textMuted }}
-              className="text-xs text-center"
-            >
-              لم يُعثر على مطابقة قريبة في أقسام الاكتشاف؛ جرّب كلمةً أخرى أو رقم
-              السورة والآية (مثل: 2:255).
-            </Text>
-          </View>
-        ) : null}
+        <ExploreSearchResultsList
+          query={query}
+          filteredResults={filteredResults}
+          onSelectResult={navigateResult}
+        />
 
         <Pressable
           onPress={() => router.push('/quran')}
@@ -388,12 +263,13 @@ export default function ExploreTab() {
             ].map((quick) => (
               <Pressable
                 key={quick.surah}
-                onPress={() =>
+                onPress={(e) => {
+                  e.stopPropagation();
                   router.push({
                     pathname: '/quran',
                     params: { surah: quick.surah },
-                  })
-                }
+                  });
+                }}
                 style={{ backgroundColor: theme.surfaceElevated }}
                 className="rounded-xl px-3 py-1.5"
               >
@@ -409,6 +285,8 @@ export default function ExploreTab() {
         </Pressable>
 
         <View className="gap-3">
+          <ExploreShieldCards />
+
           <Pressable
             onPress={() => router.push('/tasbih')}
             style={{
@@ -480,7 +358,9 @@ export default function ExploreTab() {
           </Pressable>
 
           <Pressable
-            onPress={() => router.push('/modesty')}
+            onPress={() =>
+              router.push({ pathname: '/modesty', params: { tab: 'covenant' } })
+            }
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,

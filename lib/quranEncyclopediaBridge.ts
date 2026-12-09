@@ -35,7 +35,7 @@ export function getEncyclopediaLinksForAyah(
 export function prepareQuranJumpAndReturn(
   ref: QuranVerseRef,
   titleAr: string,
-  sourceRoute: '/duas' | '/tasbih'
+  sourceRoute: '/duas' | '/tasbih' | '/modesty'
 ): { surah: string; ayah: string; page?: string } {
   useEncyclopediaStore.getState().setQuranReturnContext({
     titleAr,

@@ -1,5 +1,15 @@
 import { ADHKAR_DAILY_ENTRIES } from '@/data/adhkarDaily';
 import { ASMA_ALLAH_99 } from '@/data/asmaAllah';
+import {
+  DISCOVERY_BIDAH_WARNINGS,
+  DISCOVERY_GENTLE_PATHS,
+  DISCOVERY_MODESTY_FIQH_RULES,
+  DISCOVERY_MODESTY_QURAN_ANCHORS,
+  DISCOVERY_MODESTY_SUNNAH,
+  DISCOVERY_RUQYAH_PRESCRIPTION,
+  DISCOVERY_SIHR_FOUNDATIONS,
+  DISCOVERY_SIHR_PROTOCOL,
+} from '@/data/discoveryShieldData';
 import { MODESTY_LEFT_FOR_ALLAH_BANK } from '@/data/duasAndAdhkarData';
 import { ALL_DUAS_ENCYCLOPEDIA } from '@/data/duasEncyclopedia';
 import {
@@ -18,11 +28,18 @@ export type ExploreScope =
   | 'adhkar_tasbih'
   | 'radar_modesty';
 
+export type ModestyTargetTab =
+  | 'covenant'
+  | 'shield'
+  | 'dialogue'
+  | 'ruqyah'
+  | 'bidah';
+
 export type ExploreResultTarget =
   | { kind: 'quran'; page: number; surah: number; ayah: number }
   | { kind: 'duas'; tab: 'asma' | 'duas' | 'adhkar' | 'radar'; q: string }
   | { kind: 'tasbih' }
-  | { kind: 'modesty' };
+  | { kind: 'modesty'; tab?: ModestyTargetTab };
 
 export interface ExploreSearchResult {
   id: string;
@@ -183,7 +200,146 @@ export async function searchAllExploreSections(
         titleAr: m.titleAr,
         bodyAr: m.promiseVerseOrHadithAr,
         metaAr: m.actionStepAr,
-        target: { kind: 'modesty' },
+        target: { kind: 'modesty', tab: 'covenant' },
+      });
+    }
+  }
+
+  for (const a of DISCOVERY_MODESTY_QURAN_ANCHORS) {
+    const haystack = normalizeArabicForSearch(
+      `${a.labelAr} ${a.tafsirSummaryAr} ${a.scholarlyRefAr}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_q:${a.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'درع العفاف والستر',
+        titleAr: a.labelAr,
+        bodyAr: a.tafsirSummaryAr,
+        metaAr: a.scholarlyRefAr,
+        target: { kind: 'modesty', tab: 'shield' },
+        quranJump: { surah: a.surah, ayah: a.ayah, ayahEnd: a.ayahEnd },
+      });
+    }
+  }
+
+  for (const s of DISCOVERY_MODESTY_SUNNAH) {
+    const haystack = normalizeArabicForSearch(
+      `${s.titleAr} ${s.contextAr} ${s.textAr} ${s.lessonsAr.join(' ')}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_s:${s.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'سنة الستر',
+        titleAr: s.titleAr,
+        bodyAr: s.textAr,
+        metaAr: s.sourceRefAr,
+        target: { kind: 'modesty', tab: 'shield' },
+      });
+    }
+  }
+
+  for (const r of DISCOVERY_MODESTY_FIQH_RULES) {
+    const haystack = normalizeArabicForSearch(
+      `${r.domainAr} ${r.verdictAr} ${r.detailsAr} ${r.refAr}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_f:${r.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'فقه الستر',
+        titleAr: r.domainAr,
+        bodyAr: r.verdictAr,
+        metaAr: r.detailsAr,
+        target: { kind: 'modesty', tab: 'shield' },
+      });
+    }
+  }
+
+  for (const g of DISCOVERY_GENTLE_PATHS) {
+    const haystack = normalizeArabicForSearch(
+      `${g.titleAr} ${g.painPointAr} ${g.gentleTruthAr} ${g.evidenceTextAr}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_g:${g.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'حوار هادئ',
+        titleAr: g.titleAr,
+        bodyAr: g.gentleTruthAr,
+        metaAr: g.evidenceTextAr,
+        target: { kind: 'modesty', tab: 'dialogue' },
+      });
+    }
+  }
+
+  for (const sf of DISCOVERY_SIHR_FOUNDATIONS) {
+    const haystack = normalizeArabicForSearch(
+      `${sf.titleAr} ${sf.summaryAr} ${sf.evidenceAr} ${sf.scholarNoteAr}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_sf:${sf.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'حصن التوحيد',
+        titleAr: sf.titleAr,
+        bodyAr: sf.summaryAr,
+        metaAr: sf.sourceRefAr,
+        target: { kind: 'modesty', tab: 'bidah' },
+        quranJump: sf.quranRef,
+      });
+    }
+  }
+
+  for (const sp of DISCOVERY_SIHR_PROTOCOL) {
+    const haystack = normalizeArabicForSearch(
+      `${sp.titleAr} ${sp.badgeAr} ${sp.stepsAr.join(' ')}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_sp:${sp.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'السدر والرقية',
+        titleAr: sp.titleAr,
+        bodyAr: sp.stepsAr[0] ?? '',
+        metaAr: sp.sourceRefAr,
+        target: { kind: 'modesty', tab: 'ruqyah' },
+      });
+    }
+  }
+
+  for (const rq of DISCOVERY_RUQYAH_PRESCRIPTION) {
+    const haystack = normalizeArabicForSearch(
+      `${rq.titleAr} ${rq.duaTextAr ?? ''} ${rq.usageNoteAr} ${rq.sourceRefAr}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_rq:${rq.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'الرقية الشرعية',
+        titleAr: rq.titleAr,
+        bodyAr: rq.duaTextAr ?? rq.usageNoteAr,
+        metaAr: `${rq.repeatCount}× • ${rq.sourceRefAr}`,
+        target: { kind: 'modesty', tab: 'ruqyah' },
+        quranJump: rq.quranRef,
+      });
+    }
+  }
+
+  for (const bd of DISCOVERY_BIDAH_WARNINGS) {
+    const haystack = normalizeArabicForSearch(
+      `${bd.titleAr} ${bd.verdictAr} ${bd.scholarRefAr}`
+    );
+    if (haystack.includes(q)) {
+      results.push({
+        id: `disc_bd:${bd.id}`,
+        scope: 'radar_modesty',
+        badgeAr: 'تحذير البدع',
+        titleAr: bd.titleAr,
+        bodyAr: bd.verdictAr,
+        metaAr: bd.scholarRefAr,
+        target: { kind: 'modesty', tab: 'bidah' },
       });
     }
   }
