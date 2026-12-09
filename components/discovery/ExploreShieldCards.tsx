@@ -8,242 +8,163 @@ interface ExploreShieldCardsProps {
   leftForAllahCount?: number;
 }
 
-export function ExploreShieldCards({
-  leftForAllahCount = 0,
-}: ExploreShieldCardsProps) {
+export function ExploreShieldCards({ leftForAllahCount = 0 }: ExploreShieldCardsProps) {
   const theme = useNafsiTheme();
   const router = useRouter();
 
   return (
     <View className="gap-3">
-      <Text
-        style={{ color: theme.textMuted }}
-        className="text-xs font-black text-right px-1 mt-1"
-      >
+      <Text style={{ color: theme.textMuted }} className="text-xs font-black text-right px-1 mt-1">
         العفة والستر الشرعي
       </Text>
 
       <Pressable
-        onPress={() =>
-          router.push({ pathname: '/gaze', params: { tab: 'covenant' } } as never)
-        }
+        onPress={() => router.push({ pathname: '/gaze', params: { tab: 'covenant' } } as never)}
         style={{ backgroundColor: theme.surface, borderColor: theme.sage }}
         className="rounded-3xl border p-4 gap-2.5 active:opacity-85"
       >
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1">
             <View className="flex-row items-center justify-between gap-2 mb-0.5">
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-sm font-black text-right flex-1"
-              >
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">
                 غض البصر وحفظ الجوارح
               </Text>
               <Text style={{ color: theme.sage }} className="text-[10px] font-bold shrink-0">
                 {leftForAllahCount} ثبات
               </Text>
             </View>
-            <Text
-              style={{ color: theme.textMuted }}
-              className="text-[11px] text-right leading-5"
-            >
+            <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
               توثيق «تركتُه لله» والعوض النبوي، آيات وسنن غض البصر، وضوابط
               العفة والخلوة، ونافذة «حوار هادئ»
             </Text>
           </View>
-          <View
-            style={{ backgroundColor: theme.sageSoftBg }}
-            className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
-          >
+          <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0">
             <Eye size={22} color={theme.sage} />
           </View>
         </View>
 
         <View className="flex-row flex-wrap gap-1.5">
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/gaze', params: { tab: 'covenant' } } as never);
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/gaze', params: { tab: 'covenant' } } as never); }}
             style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
-              تركتُه لله والعوض
-            </Text>
+            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">تركتُه لله والعوض</Text>
           </Pressable>
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/gaze', params: { tab: 'verses' } } as never);
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/gaze', params: { tab: 'verses' } } as never); }}
             style={{ backgroundColor: theme.surfaceElevated, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">
-              آيات وسنن غض البصر
-            </Text>
+            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">آيات وسنن غض البصر</Text>
           </Pressable>
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/gaze', params: { tab: 'dialogue' } } as never);
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/gaze', params: { tab: 'dialogue' } } as never); }}
             style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
-              حوار هادئ
-            </Text>
+            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">حوار هادئ</Text>
           </Pressable>
         </View>
       </Pressable>
 
       <Pressable
-        onPress={() =>
-          router.push({ pathname: '/modesty', params: { tab: 'quran' } })
-        }
+        onPress={() => router.push({ pathname: '/modesty', params: { tab: 'quran' } })}
         style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
         className="rounded-3xl border p-4 gap-2.5 active:opacity-85"
       >
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1">
-            <Text
-              style={{ color: theme.textPrimary }}
-              className="text-sm font-black text-right mb-0.5"
-            >
+            <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">
               الحجاب والستر الشرعي
             </Text>
-            <Text
-              style={{ color: theme.textMuted }}
-              className="text-[11px] text-right leading-5"
-            >
+            <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
               آيات الحجاب بالتفاسير السلفية الـ 5 (النور والأحزاب)، سنة
               الصحابيات، وأحكام النقاب والمحارم والزينة
             </Text>
           </View>
-          <View
-            style={{ backgroundColor: theme.goldSoftBg }}
-            className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
-          >
+          <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0">
             <ShieldCheck size={22} color={theme.gold} />
           </View>
         </View>
 
         <View className="flex-row flex-wrap gap-1.5">
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'quran' } });
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/modesty', params: { tab: 'quran' } }); }}
             style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
-              آيات الحجاب والتفاسير الـ 5
-            </Text>
+            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">آيات الحجاب والتفاسير الـ 5</Text>
           </Pressable>
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'sunnah' } });
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/modesty', params: { tab: 'sunnah' } }); }}
             style={{ backgroundColor: theme.surfaceElevated, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">
-              سنة الصحابيات
-            </Text>
+            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">سنة الصحابيات</Text>
           </Pressable>
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/modesty', params: { tab: 'fiqh' } });
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/modesty', params: { tab: 'fiqh' } }); }}
             style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
-              أحكام الحجاب والستر
-            </Text>
+            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">أحكام الحجاب والستر</Text>
           </Pressable>
         </View>
       </Pressable>
 
-      <Text
-        style={{ color: theme.textMuted }}
-        className="text-xs font-black text-right px-1 mt-2"
-      >
-        الوقاية والتحصين الشرعي
+      <Text style={{ color: theme.textMuted }} className="text-xs font-black text-right px-1 mt-2">
+        الوقاية والتحصين وآداب الرؤيا
       </Text>
 
       <Pressable
-        onPress={() =>
-          router.push({ pathname: '/ruqyah', params: { tab: 'ruqyah' } } as never)
-        }
+        onPress={() => router.push({ pathname: '/ruqyah', params: { tab: 'ruqyah' } } as never)}
         style={{ backgroundColor: theme.surface, borderColor: theme.coral }}
         className="rounded-3xl border p-4 gap-2.5 active:opacity-85"
       >
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1">
-            <Text
-              style={{ color: theme.textPrimary }}
-              className="text-sm font-black text-right mb-0.5"
-            >
-              السحر والرقية الشرعية
+            <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">
+              الرقية الشرعية وآداب الرؤيا
             </Text>
-            <Text
-              style={{ color: theme.textMuted }}
-              className="text-[11px] text-right leading-5"
-            >
-              متتبع الرقية التفاعلي ووصفة 7 ورقات السدر عند ابن باز، حقيقة
-              السحر، وبروتوكول التحصين والبدع الـ 7 المحرمة
+            <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
+              متتبع الرقية ووصفة السدر عند ابن باز، دليل آداب الرؤيا وزر الإسعاف
+              الليلي «أفزعتني رؤيا»، والتحصين من السحر والبدع
             </Text>
           </View>
-          <View
-            style={{ backgroundColor: theme.coralSoftBg }}
-            className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"
-          >
+          <View style={{ backgroundColor: theme.coralSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0">
             <ShieldAlert size={22} color={theme.coral} />
           </View>
         </View>
 
         <View className="flex-row flex-wrap gap-1.5">
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/ruqyah', params: { tab: 'ruqyah' } } as never);
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/ruqyah', params: { tab: 'ruqyah' } } as never); }}
             style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
-              متتبع الرقية والسدر
-            </Text>
+            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">متتبع الرقية والسدر</Text>
           </Pressable>
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/ruqyah', params: { tab: 'bidah' } } as never);
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/ruqyah', params: { tab: 'dreams' } } as never); }}
             style={{ backgroundColor: theme.coralSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.coral }} className="text-[10px] font-bold">
-              السحر والتحصين والبدع
-            </Text>
+            <Text style={{ color: theme.coral }} className="text-[10px] font-bold">آداب الرؤيا وإسعاف الحلم</Text>
           </Pressable>
           <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              router.push({ pathname: '/duas', params: { tab: 'radar' } });
-            }}
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/ruqyah', params: { tab: 'bidah' } } as never); }}
+            style={{ backgroundColor: theme.surfaceElevated, minHeight: 32 }}
+            className="rounded-xl px-3 py-1.5 justify-center"
+          >
+            <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">السحر والبدع</Text>
+          </Pressable>
+          <Pressable
+            onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/duas', params: { tab: 'radar' } }); }}
             style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
             className="rounded-xl px-3 py-1.5 justify-center"
           >
-            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
-              مرصد التحذير
-            </Text>
+            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">مرصد التحذير</Text>
           </Pressable>
         </View>
       </Pressable>

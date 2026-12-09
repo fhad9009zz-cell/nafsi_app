@@ -3,14 +3,8 @@ import type { HadithGrade, NafsState } from '@/types/nafsi';
 export type CharacterGender = 'male' | 'female';
 
 export type CalculationPresetKey =
-  | 'UmmAlQura'
-  | 'MuslimWorldLeague'
-  | 'Egyptian'
-  | 'Dubai'
-  | 'Kuwait'
-  | 'Qatar'
-  | 'Turkey'
-  | 'Singapore';
+  | 'UmmAlQura' | 'MuslimWorldLeague' | 'Egyptian' | 'Dubai'
+  | 'Kuwait' | 'Qatar' | 'Turkey' | 'Singapore';
 
 export interface CityPreset {
   id: string;
@@ -22,24 +16,14 @@ export interface CityPreset {
 }
 
 export type DayAtmospherePhase =
-  | 'last_third_night'
-  | 'fajr_dawn'
-  | 'morning_duha'
-  | 'midday_asr'
-  | 'maghrib_sunset'
-  | 'night';
+  | 'last_third_night' | 'fajr_dawn' | 'morning_duha'
+  | 'midday_asr' | 'maghrib_sunset' | 'night';
 
 export type CharacterPosture = 'standing' | 'walking' | 'sitting' | 'sleeping';
 
 export type PropheticWindowId =
-  | 'last_third'
-  | 'morning_adhkar'
-  | 'duha_prayer'
-  | 'daily_wird'
-  | 'evening_adhkar'
-  | 'kahf_friday'
-  | 'friday_last_hour'
-  | 'sleep_wird';
+  | 'last_third' | 'morning_adhkar' | 'duha_prayer' | 'daily_wird'
+  | 'evening_adhkar' | 'kahf_friday' | 'friday_last_hour' | 'sleep_wird';
 
 export interface SmartActionWindow {
   id: PropheticWindowId;
@@ -51,6 +35,24 @@ export interface SmartActionWindow {
   grade: HadithGrade;
   disputeNote?: string;
   accentTone: 'sage' | 'gold' | 'sky' | 'violet';
+  actionRoute?: '/quran' | '/duas' | '/tasbih' | '/explore';
+  actionTab?: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
+  actionLabelAr?: string;
+}
+
+export interface ProhibitedPrayerWindowInfo {
+  id: 'after_fajr' | 'before_dhuhr' | 'after_asr';
+  titleAr: string;
+  guidanceAr: string;
+  timeRangeLabel: string;
+}
+
+export interface AnswerWindowInfo {
+  id: 'between_adhan_iqamah' | 'friday_last_hour' | 'last_third';
+  titleAr: string;
+  subtitleAr: string;
+  countdownAr: string;
+  targetTab: 'duas' | 'adhkar';
 }
 
 export interface PropheticSunnahItem {
@@ -86,6 +88,7 @@ export interface PropheticDaySnapshot {
   isFridayLastHour: boolean;
   isMondayOrThursday: boolean;
   isWhiteDay: boolean;
+  isNightSleepTime: boolean;
   specialDayBadges: string[];
   atmospherePhase: DayAtmospherePhase;
   characterPosture: CharacterPosture;
@@ -93,6 +96,8 @@ export interface PropheticDaySnapshot {
   nextPrayerNameAr: string;
   nextPrayerTime: Date;
   nextPrayerCountdownAr: string;
+  prohibitedPrayerWindow: ProhibitedPrayerWindowInfo | null;
+  answerWindow: AnswerWindowInfo | null;
   activeWindows: SmartActionWindow[];
 }
 
@@ -109,16 +114,8 @@ export interface NafsiStoreState {
   setSelectedCityId: (cityId: string) => void;
   setCharacterGender: (gender: CharacterGender) => void;
   setCustomGlbUrl: (url: string) => void;
-  toggleWindowCompletion: (
-    dateKey: string,
-    windowId: PropheticWindowId,
-    labelAr: string
-  ) => boolean;
-  toggleSunnahCompletion: (
-    dateKey: string,
-    sunnahId: string,
-    titleAr: string
-  ) => boolean;
+  toggleWindowCompletion: (dateKey: string, windowId: PropheticWindowId, labelAr: string) => boolean;
+  toggleSunnahCompletion: (dateKey: string, sunnahId: string, titleAr: string) => boolean;
   recordShareGood: () => void;
   recordMuhasabahReset: () => void;
   clearFeedback: () => void;
