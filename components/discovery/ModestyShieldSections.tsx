@@ -39,7 +39,7 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
 
   return (
     <View className="gap-3">
-      <View className="flex-row-reverse flex-wrap gap-1.5">
+      <View className="flex-row flex-wrap gap-2">
         {tabs.map((t) => {
           const active = subTab === t.id;
           return (
@@ -49,12 +49,13 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
               style={{
                 backgroundColor: active ? theme.sage : theme.surface,
                 borderColor: active ? theme.sage : theme.border,
+                minHeight: 38,
               }}
-              className="rounded-xl border px-3 py-1.5"
+              className="rounded-xl border px-3 py-2 items-center justify-center"
             >
               <Text
                 style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
-                className="text-[11px] font-bold"
+                className="text-[11px] font-bold leading-4"
               >
                 {t.label}
               </Text>
@@ -83,7 +84,7 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
               style={{ backgroundColor: theme.surface, borderColor: theme.border }}
               className="rounded-3xl border p-4 gap-2"
             >
-              <View className="flex-row-reverse items-center justify-between gap-2">
+              <View className="flex-row items-center justify-between gap-2">
                 <Text
                   style={{ color: theme.textPrimary }}
                   className="text-sm font-black text-right flex-1"
@@ -92,7 +93,7 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
                 </Text>
                 <View
                   style={{ backgroundColor: theme.sageSoftBg }}
-                  className="rounded-xl px-2 py-0.5"
+                  className="rounded-xl px-2.5 py-1 shrink-0 justify-center"
                 >
                   <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
                     صحيح ثابت
@@ -114,8 +115,10 @@ export function ShieldAxisSection({ onOpenInMushaf }: SectionNavProps) {
                 </Text>
               </View>
               {item.lessonsAr.map((lesson, idx) => (
-                <View key={idx} className="flex-row-reverse items-start gap-1.5">
-                  <CheckCircle2 size={14} color={theme.sage} />
+                <View key={idx} className="flex-row items-start gap-2">
+                  <View className="pt-0.5">
+                    <CheckCircle2 size={14} color={theme.sage} />
+                  </View>
                   <Text
                     style={{ color: theme.textSecondary }}
                     className="flex-1 text-xs text-right leading-5"
@@ -216,9 +219,9 @@ export function GentleDialogueSection() {
         style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
         className="rounded-3xl border p-4 gap-1.5"
       >
-        <View className="flex-row-reverse items-center gap-1.5">
+        <View className="flex-row items-center gap-1.5">
           <HeartHandshake size={16} color={theme.sage} />
-          <Text style={{ color: theme.sage }} className="text-xs font-black">
+          <Text style={{ color: theme.sage }} className="text-xs font-black text-right flex-1">
             نافذة «حوار هادئ» للشباب والفتيات
           </Text>
         </View>
@@ -236,7 +239,7 @@ export function GentleDialogueSection() {
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
           className="rounded-3xl border p-4 gap-2"
         >
-          <View className="flex-row-reverse items-center justify-between gap-2">
+          <View className="flex-row items-center justify-between gap-2">
             <Text
               style={{ color: theme.textPrimary }}
               className="text-sm font-black text-right flex-1"
@@ -245,7 +248,7 @@ export function GentleDialogueSection() {
             </Text>
             <View
               style={{ backgroundColor: theme.goldSoftBg }}
-              className="rounded-xl px-2.5 py-0.5"
+              className="rounded-xl px-2.5 py-1 shrink-0 justify-center"
             >
               <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
                 {p.badgeAr}
@@ -290,7 +293,7 @@ export function SihrFoundationsAndBidahSection() {
 
   return (
     <View className="gap-3">
-      <View className="flex-row-reverse flex-wrap gap-1.5">
+      <View className="flex-row flex-wrap gap-2">
         {[
           { id: 'bidah' as const, label: 'البدع الـ 7 المحرمة' },
           { id: 'aqeedah' as const, label: 'حقيقة السحر والشرع' },
@@ -304,12 +307,13 @@ export function SihrFoundationsAndBidahSection() {
               style={{
                 backgroundColor: active ? theme.coral : theme.surface,
                 borderColor: active ? theme.coral : theme.border,
+                minHeight: 38,
               }}
-              className="rounded-xl border px-3 py-1.5"
+              className="rounded-xl border px-3 py-2 items-center justify-center"
             >
               <Text
                 style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
-                className="text-[11px] font-bold"
+                className="text-[11px] font-bold leading-4"
               >
                 {t.label}
               </Text>
@@ -362,7 +366,7 @@ export function SihrFoundationsAndBidahSection() {
               <Text style={{ color: theme.sage }} className="text-xs font-bold text-right leading-5">
                 {f.scholarNoteAr}
               </Text>
-              <View className="flex-row-reverse items-center justify-between">
+              <View className="flex-row items-center justify-between gap-2">
                 <Text style={{ color: theme.textMuted }} className="text-[10px] text-right flex-1">
                   {f.sourceRefAr}
                 </Text>
@@ -376,11 +380,11 @@ export function SihrFoundationsAndBidahSection() {
                       );
                       router.push({ pathname: '/quran', params });
                     }}
-                    style={{ backgroundColor: theme.sageSoftBg }}
-                    className="rounded-xl px-2.5 py-1 flex-row-reverse items-center gap-1"
+                    style={{ backgroundColor: theme.sageSoftBg, minHeight: 38 }}
+                    className="rounded-xl px-3 py-1.5 flex-row items-center justify-center gap-1.5 shrink-0"
                   >
-                    <BookOpen size={11} color={theme.sage} />
-                    <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
+                    <BookOpen size={12} color={theme.sage} />
+                    <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
                       في المصحف
                     </Text>
                   </Pressable>
@@ -399,11 +403,11 @@ export function SihrFoundationsAndBidahSection() {
               style={{ backgroundColor: theme.surface, borderColor: theme.border }}
               className="rounded-3xl border p-4 gap-2"
             >
-              <View className="flex-row-reverse items-center justify-between">
+              <View className="flex-row items-center justify-between gap-2">
                 <Text style={{ color: theme.sage }} className="text-xs font-black text-right flex-1">
                   {p.titleAr}
                 </Text>
-                <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2 py-0.5">
+                <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2.5 py-1 shrink-0 justify-center">
                   <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
                     {p.badgeAr}
                   </Text>
@@ -424,11 +428,11 @@ export function SihrFoundationsAndBidahSection() {
 
       <Pressable
         onPress={() => router.push({ pathname: '/duas', params: { tab: 'radar' } })}
-        style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-        className="rounded-2xl border p-3.5 flex-row-reverse items-center justify-center gap-2"
+        style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold, minHeight: 46 }}
+        className="rounded-2xl border px-3.5 py-3 flex-row items-center justify-center gap-2"
       >
         <ShieldCheck size={16} color={theme.gold} />
-        <Text style={{ color: theme.gold }} className="text-xs font-black">
+        <Text style={{ color: theme.gold }} className="text-xs font-black text-center shrink">
           فتح مرصد التحذير الحديثي الكامل (الصحيح والضعيف والموضوع)
         </Text>
         <Sparkles size={14} color={theme.gold} />

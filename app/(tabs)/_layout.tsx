@@ -1,7 +1,8 @@
+import * as Haptics from 'expo-haptics';
 import { Tabs, useRouter } from 'expo-router';
 import { BookOpen, Compass, Sparkles, User, Users } from 'lucide-react-native';
 import React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNafsiTheme } from '@/constants/theme';
 
@@ -14,18 +15,24 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        lazy: true,
+        freezeOnBlur: true,
         tabBarActiveTintColor: theme.tabActive,
         tabBarInactiveTintColor: theme.tabInactive,
         tabBarStyle: {
           backgroundColor: theme.tabBarBg,
           borderTopColor: theme.tabBarBorder,
           borderTopWidth: 1,
-          height: 64 + insets.bottom,
+          height: 66 + insets.bottom,
           paddingBottom: Math.max(insets.bottom, 8),
           paddingTop: 6,
         },
+        tabBarItemStyle: {
+          paddingVertical: 2,
+        },
         tabBarLabelStyle: {
           fontSize: 11,
+          lineHeight: 16,
           fontWeight: '700',
         },
       }}
@@ -35,12 +42,25 @@ export default function TabsLayout() {
         options={{
           title: 'القرآن',
           tabBarIcon: ({ color, size }) => (
-            <BookOpen color={color} size={size} />
+            <View
+              style={{
+                backgroundColor: theme.goldSoftBg,
+                borderColor: theme.gold,
+              }}
+              className="w-10 h-7 rounded-full border items-center justify-center"
+            >
+              <BookOpen color={theme.gold ?? color} size={size - 2} />
+            </View>
           ),
         }}
         listeners={{
           tabPress: (e) => {
             e.preventDefault();
+            if (Platform.OS !== 'web') {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+                () => {}
+              );
+            }
             router.push('/quran');
           },
         }}
@@ -61,7 +81,9 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size, focused }) => (
             <View
               style={{
-                backgroundColor: focused ? theme.sageSoftBg : theme.surfaceElevated,
+                backgroundColor: focused
+                  ? theme.sageSoftBg
+                  : theme.surfaceElevated,
                 borderColor: focused ? theme.sage : theme.border,
               }}
               className="w-10 h-7 rounded-full border items-center justify-center"

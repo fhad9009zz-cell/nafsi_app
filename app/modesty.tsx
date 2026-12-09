@@ -93,7 +93,7 @@ export default function ModestyCovenantScreen() {
     >
       <View
         style={{ borderBottomColor: theme.border }}
-        className="flex-row items-center justify-between px-4 py-3 border-b"
+        className="flex-row items-center justify-between px-4 py-3.5 border-b"
       >
         <Pressable
           onPress={() => router.back()}
@@ -103,27 +103,33 @@ export default function ModestyCovenantScreen() {
           <ArrowRight size={18} color={theme.textPrimary} />
         </Pressable>
 
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center justify-center gap-2 flex-1">
           <Text
-            style={{ color: theme.textPrimary }}
-            className="text-base font-black"
+            style={{ color: theme.textPrimary, lineHeight: 24 }}
+            className="text-base font-black text-center"
           >
             درع العفاف وحصن التوحيد
           </Text>
           <ShieldCheck size={18} color={theme.sage} />
         </View>
+
+        <View className="w-9 h-9" />
       </View>
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={{
+          flexGrow: 0,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.border,
+        }}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingVertical: 10,
           gap: 8,
-          flexDirection: 'row-reverse',
+          alignItems: 'center',
         }}
-        style={{ maxHeight: 54 }}
       >
         {MODESTY_TABS.map((t) => {
           const active = activeTab === t.id;
@@ -134,11 +140,15 @@ export default function ModestyCovenantScreen() {
               style={{
                 backgroundColor: active ? theme.sage : theme.surface,
                 borderColor: active ? theme.sage : theme.border,
+                minHeight: 42,
               }}
-              className="rounded-full border px-3.5 py-1.5 justify-center"
+              className="rounded-full border px-4 py-2 justify-center items-center"
             >
               <Text
-                style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
+                style={{
+                  color: active ? '#FFFFFF' : theme.textPrimary,
+                  lineHeight: 20,
+                }}
                 className="text-xs font-bold"
               >
                 {t.label}
@@ -149,7 +159,8 @@ export default function ModestyCovenantScreen() {
       </ScrollView>
 
       <ScrollView
-        contentContainerStyle={{ padding: 18, paddingBottom: 34 }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
         {activeTab === 'covenant' ? (
@@ -224,7 +235,7 @@ export default function ModestyCovenantScreen() {
                   backgroundColor: theme.surface,
                   borderColor: theme.border,
                 }}
-                className="flex-1 rounded-2xl border p-3.5 items-center"
+                className="flex-1 rounded-2xl border p-3.5 items-center justify-center"
               >
                 <Sparkles size={18} color={theme.gold} />
                 <Text
@@ -241,7 +252,7 @@ export default function ModestyCovenantScreen() {
                   backgroundColor: theme.surface,
                   borderColor: theme.border,
                 }}
-                className="flex-1 rounded-2xl border p-3.5 items-center"
+                className="flex-1 rounded-2xl border p-3.5 items-center justify-center"
               >
                 <HeartHandshake size={18} color={theme.sage} />
                 <Text

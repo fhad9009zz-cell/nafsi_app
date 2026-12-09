@@ -1,5 +1,5 @@
 import { BookOpen, ChevronLeft, Sparkles } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 import {
@@ -14,7 +14,7 @@ interface ShieldQuranCardProps {
   onOpenInMushaf: (surah: number, ayah: number, page: number, label: string) => void;
 }
 
-export function ShieldQuranCard({
+export const ShieldQuranCard = memo(function ShieldQuranCard({
   anchor,
   onOpenInMushaf,
 }: ShieldQuranCardProps) {
@@ -57,7 +57,7 @@ export function ShieldQuranCard({
       style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       className="rounded-3xl border p-4 gap-2.5"
     >
-      <View className="flex-row-reverse items-center justify-between gap-2">
+      <View className="flex-row items-center justify-between gap-2">
         <Text
           style={{ color: theme.gold }}
           className="text-xs font-black text-right flex-1"
@@ -66,7 +66,7 @@ export function ShieldQuranCard({
         </Text>
         <View
           style={{ backgroundColor: theme.sageSoftBg }}
-          className="rounded-xl px-2.5 py-0.5"
+          className="rounded-xl px-2.5 py-1"
         >
           <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
             ص {passage.page}
@@ -83,12 +83,20 @@ export function ShieldQuranCard({
             color: theme.textPrimary,
             fontFamily: 'UthmanicHafs',
             fontSize: 19,
-            lineHeight: 33,
+            lineHeight: 34,
             writingDirection: 'rtl',
           }}
           className="text-right"
         >
-          {passage.uthmaniJoined}
+          {passage.ayahs.map((a, idx) => (
+            <Text key={a.ayah}>
+              {idx > 0 ? ' ' : ''}
+              {a.uthmani}{' '}
+              <Text style={{ color: theme.gold, fontFamily: 'UthmanicHafs' }}>
+                {a.ayahArabic}
+              </Text>
+            </Text>
+          ))}
         </Text>
       </View>
 
@@ -105,18 +113,19 @@ export function ShieldQuranCard({
         المرجع: {anchor.scholarlyRefAr}
       </Text>
 
-      <View className="flex-row-reverse flex-wrap items-center gap-1.5 pt-1">
+      <View className="flex-row flex-wrap items-center gap-2 pt-1">
         <Pressable
           onPress={() => setTafsirOpen((v) => !v)}
           style={{
             backgroundColor: tafsirOpen ? theme.sage : theme.sageSoftBg,
             borderColor: theme.sage,
+            minHeight: 36,
           }}
-          className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1"
+          className="rounded-xl border px-3.5 py-1.5 flex-row items-center gap-1.5"
         >
           <Sparkles size={12} color={tafsirOpen ? '#FFFFFF' : theme.sage} />
           <Text
-            style={{ color: tafsirOpen ? '#FFFFFF' : theme.sage }}
+            style={{ color: tafsirOpen ? '#FFFFFF' : theme.sage, lineHeight: 18 }}
             className="text-[11px] font-bold"
           >
             {tafsirOpen ? 'إخفاء التفاسير الـ 5' : 'التفاسير السلفية الـ 5'}
@@ -130,11 +139,15 @@ export function ShieldQuranCard({
           style={{
             backgroundColor: theme.goldSoftBg,
             borderColor: theme.gold,
+            minHeight: 36,
           }}
-          className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1"
+          className="rounded-xl border px-3.5 py-1.5 flex-row items-center gap-1.5"
         >
           <BookOpen size={12} color={theme.gold} />
-          <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
+          <Text
+            style={{ color: theme.gold, lineHeight: 18 }}
+            className="text-[11px] font-bold"
+          >
             في المصحف
           </Text>
           <ChevronLeft size={12} color={theme.gold} />
@@ -149,7 +162,7 @@ export function ShieldQuranCard({
           }}
           className="rounded-2xl border p-3 gap-2"
         >
-          <View className="flex-row-reverse flex-wrap gap-1.5">
+          <View className="flex-row flex-wrap gap-2">
             {SALAFI_FIVE_TAFSIRS.map((src) => {
               const active = activeSource === src.id;
               return (
@@ -159,12 +172,16 @@ export function ShieldQuranCard({
                   style={{
                     backgroundColor: active ? theme.sage : theme.surface,
                     borderColor: active ? theme.sage : theme.border,
+                    minHeight: 34,
                   }}
-                  className="rounded-xl border px-2.5 py-1"
+                  className="rounded-xl border px-3 py-1.5 justify-center"
                 >
                   <Text
-                    style={{ color: active ? '#FFFFFF' : theme.textSecondary }}
-                    className="text-[10px] font-bold"
+                    style={{
+                      color: active ? '#FFFFFF' : theme.textSecondary,
+                      lineHeight: 16,
+                    }}
+                    className="text-[11px] font-bold"
                   >
                     {src.shortAr}
                   </Text>
@@ -195,4 +212,4 @@ export function ShieldQuranCard({
       ) : null}
     </View>
   );
-}
+});

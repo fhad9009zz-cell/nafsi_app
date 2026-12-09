@@ -57,7 +57,9 @@ function RootNavigatorShell() {
   useEffect(() => {
     const unsubscribeAuth = initializeAuth();
     const unsubscribePresence = initializePresenceLifecycle();
-    void ensureQuranDatabaseReady();
+    const dbWarmTimer = setTimeout(() => {
+      void ensureQuranDatabaseReady();
+    }, 120);
 
     const handleDeepLink = (url: string | null) => {
       if (!url) return;
@@ -78,6 +80,7 @@ function RootNavigatorShell() {
     });
 
     return () => {
+      clearTimeout(dbWarmTimer);
       unsubscribeAuth();
       unsubscribePresence();
       linkSub.remove();
@@ -114,10 +117,38 @@ function RootNavigatorShell() {
     <>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="quran" options={{ headerShown: false }} />
-        <Stack.Screen name="tasbih" options={{ headerShown: false }} />
-        <Stack.Screen name="duas" options={{ headerShown: false }} />
-        <Stack.Screen name="modesty" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="quran"
+          options={{
+            headerShown: false,
+            animation: 'fade_from_bottom',
+            animationDuration: 240,
+          }}
+        />
+        <Stack.Screen
+          name="tasbih"
+          options={{
+            headerShown: false,
+            animation: 'fade',
+            animationDuration: 180,
+          }}
+        />
+        <Stack.Screen
+          name="duas"
+          options={{
+            headerShown: false,
+            animation: 'fade',
+            animationDuration: 180,
+          }}
+        />
+        <Stack.Screen
+          name="modesty"
+          options={{
+            headerShown: false,
+            animation: 'fade',
+            animationDuration: 180,
+          }}
+        />
         <Stack.Screen
           name="auth"
           options={{ presentation: 'modal', headerShown: false }}

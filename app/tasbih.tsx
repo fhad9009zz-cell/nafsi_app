@@ -202,8 +202,12 @@ export default function FingerTasbihScreen() {
       <View className="px-4 pt-2.5 flex-row items-center gap-2">
         <Pressable
           onPress={() => router.push('/quran')}
-          style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
-          className="flex-1 rounded-2xl border py-2 px-3 flex-row-reverse items-center justify-center gap-1.5"
+          style={{
+            backgroundColor: theme.sageSoftBg,
+            borderColor: theme.sage,
+            minHeight: 40,
+          }}
+          className="flex-1 rounded-2xl border py-2 px-3 flex-row items-center justify-center gap-1.5"
         >
           <BookOpen size={14} color={theme.sage} />
           <Text style={{ color: theme.sage }} className="text-xs font-bold">
@@ -212,8 +216,12 @@ export default function FingerTasbihScreen() {
         </Pressable>
         <Pressable
           onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })}
-          style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-          className="flex-1 rounded-2xl border py-2 px-3 flex-row-reverse items-center justify-center gap-1.5"
+          style={{
+            backgroundColor: theme.goldSoftBg,
+            borderColor: theme.gold,
+            minHeight: 40,
+          }}
+          className="flex-1 rounded-2xl border py-2 px-3 flex-row items-center justify-center gap-1.5"
         >
           <HandHeart size={14} color={theme.gold} />
           <Text style={{ color: theme.gold }} className="text-xs font-bold">
@@ -222,8 +230,13 @@ export default function FingerTasbihScreen() {
         </Pressable>
       </View>
       {!formulaGuard.valid ? (
-        <View style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="mx-4 mt-2 rounded-2xl border p-2.5">
-          <Text style={{ color: theme.coral }} className="text-xs font-bold text-right">{formulaGuard.reasonAr}</Text>
+        <View
+          style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }}
+          className="mx-4 mt-2 rounded-2xl border p-2.5"
+        >
+          <Text style={{ color: theme.coral }} className="text-xs font-bold text-right">
+            {formulaGuard.reasonAr}
+          </Text>
         </View>
       ) : null}
       <View className="px-4 pt-3 pb-2">
@@ -239,8 +252,9 @@ export default function FingerTasbihScreen() {
             style={{
               backgroundColor:
                 mode === 'after_prayer' ? theme.surface : 'transparent',
+              minHeight: 40,
             }}
-            className="flex-1 rounded-xl py-2.5 px-2 items-center"
+            className="flex-1 rounded-xl py-2 px-2 items-center justify-center"
           >
             <Text
               style={{
@@ -259,8 +273,9 @@ export default function FingerTasbihScreen() {
             }}
             style={{
               backgroundColor: mode === 'cosmic' ? theme.surface : 'transparent',
+              minHeight: 40,
             }}
-            className="flex-1 rounded-xl py-2.5 px-2 items-center"
+            className="flex-1 rounded-xl py-2 px-2 items-center justify-center"
           >
             <Text
               style={{
@@ -278,8 +293,13 @@ export default function FingerTasbihScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 6 }}
-          style={{ maxHeight: 50 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            gap: 8,
+            paddingVertical: 6,
+            alignItems: 'center',
+          }}
+          style={{ flexGrow: 0 }}
         >
           {TASBIH_VISUAL_SCENES.map((item, idx) => {
             const active = idx === selectedPresetIdx;
@@ -293,12 +313,13 @@ export default function FingerTasbihScreen() {
                 style={{
                   backgroundColor: active ? theme.sage : theme.surface,
                   borderColor: active ? theme.sage : theme.border,
+                  minHeight: 38,
                 }}
-                className="rounded-full border px-4 py-1.5 justify-center"
+                className="rounded-full border px-4 py-2 items-center justify-center"
               >
                 <Text
                   style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
-                  className="text-xs font-bold"
+                  className="text-xs font-bold leading-4"
                 >
                   {item.titleAr}
                 </Text>
@@ -308,17 +329,7 @@ export default function FingerTasbihScreen() {
         </ScrollView>
       ) : (
         <View className="px-4 py-2 flex-row items-center justify-between gap-2">
-          <Pressable
-            onPress={handleSwitchFormula}
-            style={{ backgroundColor: theme.goldSoftBg }}
-            className="flex-row items-center gap-1 rounded-xl px-3 py-2"
-          >
-            <RefreshCw size={13} color={theme.gold} />
-            <Text style={{ color: theme.gold }} className="text-xs font-bold">
-              تدوير الصيغة
-            </Text>
-          </Pressable>
-          <View className="items-end flex-1">
+          <View className="flex-1">
             <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">
               {activeFormula.titleAr}
             </Text>
@@ -326,10 +337,21 @@ export default function FingerTasbihScreen() {
               {activeFormula.badgeAr}
             </Text>
           </View>
+          <Pressable
+            onPress={handleSwitchFormula}
+            style={{ backgroundColor: theme.goldSoftBg, minHeight: 38 }}
+            className="flex-row items-center justify-center gap-1.5 rounded-xl px-3 py-2 shrink-0"
+          >
+            <RefreshCw size={13} color={theme.gold} />
+            <Text style={{ color: theme.gold }} className="text-xs font-bold">
+              تدوير الصيغة
+            </Text>
+          </Pressable>
         </View>
       )}
 
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28 }}
         showsVerticalScrollIndicator={false}
       >
@@ -340,11 +362,11 @@ export default function FingerTasbihScreen() {
           }}
           className="rounded-3xl border p-4 mb-3"
         >
-          <View className="flex-row items-center justify-end gap-1.5 mb-1.5">
-            <Text style={{ color: theme.sage }} className="text-xs font-black">
+          <View className="flex-row items-center gap-1.5 mb-1.5">
+            <Sparkles size={14} color={theme.sage} />
+            <Text style={{ color: theme.sage }} className="text-xs font-black text-right flex-1">
               وش معنى هذا الذكر ببساطة؟
             </Text>
-            <Sparkles size={14} color={theme.sage} />
           </View>
           <Text
             style={{ color: theme.textPrimary }}
@@ -408,7 +430,7 @@ export default function FingerTasbihScreen() {
               </Text>
             </View>
 
-            <View className="flex-row-reverse flex-wrap justify-between gap-y-1.5">
+            <View className="flex-row flex-wrap justify-between gap-y-1.5">
               {ANAMEL_JOINTS.map((label, idx) => {
                 const isCurrent = idx === activeJointIdx;
                 const isPassed = activeJointIdx >= 0 && idx < activeJointIdx;
@@ -427,7 +449,7 @@ export default function FingerTasbihScreen() {
                           ? theme.sage
                           : theme.border,
                     }}
-                    className="w-[32%] rounded-xl border py-1.5 items-center"
+                    className="w-[32%] rounded-xl border py-2 items-center justify-center"
                   >
                     <Text
                       style={{
@@ -460,8 +482,17 @@ export default function FingerTasbihScreen() {
             backgroundColor: theme.surface,
             borderColor: theme.border,
           }}
-          className="rounded-2xl border p-3.5 flex-row items-center justify-between gap-2"
+          className="rounded-2xl border p-3.5 flex-row items-center justify-between gap-2.5"
         >
+          <Text
+            style={{ color: theme.textSecondary }}
+            className="flex-1 text-xs text-right leading-5"
+          >
+            {mode === 'cosmic'
+              ? activePreset.promisedRewardAr
+              : activeFormula.shariaRuleNoteAr}
+          </Text>
+
           <Pressable
             onPress={() => {
               if (mode === 'cosmic') {
@@ -484,23 +515,14 @@ export default function FingerTasbihScreen() {
                 });
               }
             }}
-            style={{ backgroundColor: theme.surfaceElevated }}
-            className="flex-row items-center gap-1 rounded-xl px-3.5 py-2"
+            style={{ backgroundColor: theme.surfaceElevated, minHeight: 38 }}
+            className="flex-row items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 shrink-0"
           >
             <BookOpen size={14} color={theme.sage} />
             <Text style={{ color: theme.sage }} className="text-xs font-bold">
               الدليل
             </Text>
           </Pressable>
-
-          <Text
-            style={{ color: theme.textSecondary }}
-            className="flex-1 text-xs text-right leading-5"
-          >
-            {mode === 'cosmic'
-              ? activePreset.promisedRewardAr
-              : activeFormula.shariaRuleNoteAr}
-          </Text>
         </View>
       </ScrollView>
 

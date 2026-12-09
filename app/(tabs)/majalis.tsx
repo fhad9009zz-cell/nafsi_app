@@ -259,25 +259,23 @@ export default function MajalisTab() {
       edges={['top', 'left', 'right']}
     >
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
-        <View className="flex-row items-center justify-between mb-4">
+        <View className="flex-row items-center justify-between gap-2 mb-4">
+          <Text
+            style={{ color: theme.textPrimary }}
+            className="text-2xl font-black text-right"
+          >
+            المجالس
+          </Text>
           <View className="flex-row items-center gap-2">
-            <Pressable
-              onPress={() => setCreateOpen(true)}
-              style={{ backgroundColor: theme.sage }}
-              className="flex-row items-center gap-1 rounded-full px-3.5 py-2"
-            >
-              <Plus size={14} color="#FFFFFF" />
-              <Text className="text-white text-xs font-bold">إنشاء مجلس</Text>
-            </Pressable>
-
             <View
               style={{
                 backgroundColor:
                   connectionStatus === 'connected'
                     ? theme.sageSoftBg
                     : theme.surfaceElevated,
+                minHeight: 36,
               }}
-              className="flex-row items-center gap-1 rounded-full px-3 py-1.5"
+              className="flex-row items-center justify-center gap-1 rounded-full px-3 py-1.5"
             >
               {connectionStatus === 'connected' ? (
                 <Wifi size={13} color={theme.sage} />
@@ -298,15 +296,17 @@ export default function MajalisTab() {
                   : 'غير منضم'}
               </Text>
             </View>
+            <Pressable
+              onPress={() => setCreateOpen(true)}
+              style={{ backgroundColor: theme.sage, minHeight: 36 }}
+              className="flex-row items-center justify-center gap-1 rounded-full px-3.5 py-1.5"
+            >
+              <Plus size={14} color="#FFFFFF" />
+              <Text className="text-white text-xs font-bold">إنشاء مجلس</Text>
+            </Pressable>
           </View>
-
-          <Text
-            style={{ color: theme.textPrimary }}
-            className="text-2xl font-black"
-          >
-            المجالس
-          </Text>
         </View>
+
         {activeRoom ? (
           <View
             style={{
@@ -315,22 +315,24 @@ export default function MajalisTab() {
             }}
             className="rounded-3xl border p-4 mb-5"
           >
-            <View className="flex-row items-center justify-between mb-2">
-              <View className="flex-row items-center gap-1.5">
-                <Pressable
-                  onPress={() => void leaveRoomPresence('مغادرة المجلس')}
-                  style={{ backgroundColor: theme.coralSoftBg }}
-                  className="rounded-xl px-3 py-1.5"
+            <View className="flex-row items-center justify-between gap-2 mb-2">
+              <View className="flex-1">
+                <Text
+                  style={{ color: theme.textPrimary }}
+                  className="text-base font-black text-right"
                 >
-                  <Text style={{ color: theme.coral }} className="text-xs font-bold">
-                    مغادرة
-                  </Text>
-                </Pressable>
+                  {activeRoom.titleAr}
+                </Text>
+                <Text style={{ color: theme.textMuted }} className="text-[11px] text-right">
+                  {activeRoom.topicAr}
+                </Text>
+              </View>
+              <View className="flex-row items-center gap-1.5 shrink-0">
                 {canLockSeats ? (
                   <Pressable
                     onPress={handleToggleLockNextEmpty}
-                    style={{ backgroundColor: theme.surfaceElevated }}
-                    className="rounded-xl px-2.5 py-1.5 flex-row items-center gap-1"
+                    style={{ backgroundColor: theme.surfaceElevated, minHeight: 34 }}
+                    className="rounded-xl px-2.5 py-1.5 flex-row items-center justify-center gap-1"
                   >
                     <Lock size={12} color={theme.gold} />
                     <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
@@ -338,22 +340,18 @@ export default function MajalisTab() {
                     </Text>
                   </Pressable>
                 ) : null}
-              </View>
-
-              <View className="items-end flex-1 ml-2">
-                <Text
-                  style={{ color: theme.textPrimary }}
-                  className="text-base font-black text-right"
+                <Pressable
+                  onPress={() => void leaveRoomPresence('مغادرة المجلس')}
+                  style={{ backgroundColor: theme.coralSoftBg, minHeight: 34 }}
+                  className="rounded-xl px-3 py-1.5 justify-center"
                 >
-                  {activeRoom.titleAr}
-                </Text>
-                <Text style={{ color: theme.textMuted }} className="text-[11px]">
-                  {activeRoom.topicAr}
-                </Text>
+                  <Text style={{ color: theme.coral }} className="text-xs font-bold">
+                    مغادرة
+                  </Text>
+                </Pressable>
               </View>
             </View>
 
-            {/* مقعد المشرف + 6 مقاعد شات */}
             <View
               style={{ backgroundColor: theme.surfaceElevated }}
               className="rounded-2xl p-3 items-center my-2"
@@ -378,7 +376,7 @@ export default function MajalisTab() {
               </Pressable>
             </View>
 
-            <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5 my-2">
+            <View className="flex-row flex-wrap justify-between gap-y-2.5 my-2">
               {[1, 2, 3, 4, 5, 6].map((seatIdx) => {
                 const occupant = roomParticipants.find(
                   (p) => p.seatIndex === seatIdx
@@ -430,7 +428,6 @@ export default function MajalisTab() {
               </Text>
             ) : null}
 
-            {/* شات المجلس المنظم (بدون مايك نهائياً) */}
             <View
               style={{
                 backgroundColor: theme.surfaceElevated,
@@ -438,25 +435,25 @@ export default function MajalisTab() {
               }}
               className="rounded-2xl border p-3 mt-1"
             >
-              <View className="flex-row items-center justify-between mb-2">
-                <Pressable
-                  onPress={() => setShowRiddlesPanel((v) => !v)}
-                  style={{ backgroundColor: theme.goldSoftBg }}
-                  className="rounded-xl px-2.5 py-1"
-                >
-                  <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
-                    {showRiddlesPanel ? 'إخفاء الألغاز' : 'فتح الألغاز المصورة'}
-                  </Text>
-                </Pressable>
+              <View className="flex-row items-center justify-between gap-2 mb-2">
                 <View className="flex-row items-center gap-1.5">
+                  <MessageSquare size={14} color={theme.sage} />
                   <Text
                     style={{ color: theme.textPrimary }}
                     className="text-xs font-black"
                   >
                     شات المجلس المباشر
                   </Text>
-                  <MessageSquare size={14} color={theme.sage} />
                 </View>
+                <Pressable
+                  onPress={() => setShowRiddlesPanel((v) => !v)}
+                  style={{ backgroundColor: theme.goldSoftBg, minHeight: 32 }}
+                  className="rounded-xl px-2.5 py-1 justify-center"
+                >
+                  <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
+                    {showRiddlesPanel ? 'إخفاء الألغاز' : 'فتح الألغاز المصورة'}
+                  </Text>
+                </Pressable>
               </View>
 
               <View className="gap-1.5 mb-2.5">
@@ -494,7 +491,8 @@ export default function MajalisTab() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6, marginBottom: 8 }}
+                contentContainerStyle={{ gap: 6, paddingVertical: 2, alignItems: 'center' }}
+                style={{ flexGrow: 0, marginBottom: 8 }}
               >
                 {QUICK_CHAT_PHRASES.map((phrase) => (
                   <Pressable
@@ -503,8 +501,9 @@ export default function MajalisTab() {
                     style={{
                       backgroundColor: theme.surface,
                       borderColor: theme.border,
+                      minHeight: 32,
                     }}
-                    className="rounded-full border px-2.5 py-1"
+                    className="rounded-full border px-2.5 py-1 justify-center"
                   >
                     <Text
                       style={{ color: theme.textSecondary }}
@@ -517,13 +516,6 @@ export default function MajalisTab() {
               </ScrollView>
 
               <View className="flex-row items-center gap-2">
-                <Pressable
-                  onPress={() => handleSendChat()}
-                  style={{ backgroundColor: theme.sage }}
-                  className="w-9 h-9 rounded-xl items-center justify-center"
-                >
-                  <Send size={15} color="#FFFFFF" />
-                </Pressable>
                 <TextInput
                   value={chatInput}
                   onChangeText={setChatInput}
@@ -533,9 +525,17 @@ export default function MajalisTab() {
                     backgroundColor: theme.surface,
                     borderColor: theme.border,
                     color: theme.textPrimary,
+                    minHeight: 40,
                   }}
                   className="flex-1 rounded-xl border px-3 py-2 text-xs text-right"
                 />
+                <Pressable
+                  onPress={() => handleSendChat()}
+                  style={{ backgroundColor: theme.sage }}
+                  className="w-10 h-10 rounded-xl items-center justify-center shrink-0"
+                >
+                  <Send size={15} color="#FFFFFF" />
+                </Pressable>
               </View>
             </View>
 
@@ -572,7 +572,6 @@ export default function MajalisTab() {
             </Text>
           </View>
         ) : (
-          /* عرض الألغاز الفردية فوراً بدون شاشة "استعد" */
           <View className="mb-5">
             <VisualRiddleCard
               riddle={currentRiddle}
@@ -597,10 +596,10 @@ export default function MajalisTab() {
         {!user ? (
           <Pressable
             onPress={() => router.push('/auth')}
-            style={{ backgroundColor: theme.goldSoftBg }}
-            className="rounded-2xl p-3 mb-4 items-center"
+            style={{ backgroundColor: theme.goldSoftBg, minHeight: 42 }}
+            className="rounded-2xl px-3.5 py-2.5 mb-4 items-center justify-center"
           >
-            <Text style={{ color: theme.gold }} className="text-xs font-bold">
+            <Text style={{ color: theme.gold }} className="text-xs font-bold text-center">
               سجّل بحساب جوجل للمزامنة الكاملة (أو شارك الآن بوضع الضيف)
             </Text>
           </Pressable>
@@ -610,6 +609,7 @@ export default function MajalisTab() {
           style={{
             backgroundColor: theme.surface,
             borderColor: theme.border,
+            minHeight: 44,
           }}
           className="flex-row items-center rounded-2xl border px-3.5 py-2 gap-2 mb-3"
         >
@@ -627,7 +627,8 @@ export default function MajalisTab() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingVertical: 6 }}
+          contentContainerStyle={{ gap: 8, paddingVertical: 6, alignItems: 'center' }}
+          style={{ flexGrow: 0 }}
           className="mb-3"
         >
           {MAJLIS_CATEGORY_TABS.map((tab) => {
@@ -639,12 +640,13 @@ export default function MajalisTab() {
                 style={{
                   backgroundColor: active ? theme.sage : theme.surface,
                   borderColor: active ? theme.sage : theme.border,
+                  minHeight: 38,
                 }}
-                className="rounded-full border px-3.5 py-2"
+                className="rounded-full border px-4 py-2 items-center justify-center"
               >
                 <Text
                   style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
-                  className="text-xs font-bold"
+                  className="text-xs font-bold leading-4"
                 >
                   {tab.label}
                 </Text>
@@ -681,10 +683,17 @@ export default function MajalisTab() {
                   }}
                   className="rounded-3xl border p-4"
                 >
-                  <View className="flex-row items-center justify-between mb-1.5">
+                  <View className="flex-row items-center justify-between gap-2 mb-1.5">
+                    <Text
+                      style={{ color: theme.textPrimary }}
+                      className="text-sm font-black text-right flex-1"
+                    >
+                      {room.titleAr}
+                    </Text>
+
                     <View
                       style={{ backgroundColor: theme.surfaceElevated }}
-                      className="rounded-full px-2.5 py-1 flex-row items-center gap-1"
+                      className="rounded-full px-2.5 py-1 flex-row items-center gap-1 shrink-0"
                     >
                       {room.category === 'quran' ? (
                         <BookOpen size={12} color={theme.sage} />
@@ -704,13 +713,6 @@ export default function MajalisTab() {
                             : 'مجلس العائلة'}
                       </Text>
                     </View>
-
-                    <Text
-                      style={{ color: theme.textPrimary }}
-                      className="text-sm font-black text-right flex-1 ml-2"
-                    >
-                      {room.titleAr}
-                    </Text>
                   </View>
 
                   <Text
@@ -720,23 +722,24 @@ export default function MajalisTab() {
                     {room.topicAr}
                   </Text>
 
-                  <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text style={{ color: theme.textMuted }} className="text-[11px] text-right flex-1">
+                      المشرف: {room.ownerName} • {room.maxSeats} مقاعد
+                    </Text>
+
                     <Pressable
                       onPress={() => void handleJoinRoom(room)}
                       style={{
                         backgroundColor: isJoined ? theme.gold : theme.sage,
+                        minHeight: 38,
                       }}
-                      className="flex-row items-center gap-1.5 rounded-2xl px-4 py-2"
+                      className="flex-row items-center justify-center gap-1.5 rounded-2xl px-4 py-2 shrink-0"
                     >
                       <Radio size={14} color="#FFFFFF" />
                       <Text className="text-white text-xs font-bold">
                         {isJoined ? 'أنت داخل المجلس' : 'دخول المجلس'}
                       </Text>
                     </Pressable>
-
-                    <Text style={{ color: theme.textMuted }} className="text-[11px]">
-                      المشرف: {room.ownerName} • {room.maxSeats} مقاعد
-                    </Text>
                   </View>
                 </View>
               );
@@ -768,16 +771,20 @@ export default function MajalisTab() {
             }}
             className="rounded-t-3xl border-t p-5 gap-3"
           >
-            <View className="flex-row items-center justify-between mb-1">
-              <Pressable onPress={() => setCreateOpen(false)}>
-                <X size={20} color={theme.textPrimary} />
-              </Pressable>
+            <View className="flex-row items-center justify-between gap-2 mb-1">
               <Text
                 style={{ color: theme.textPrimary }}
-                className="text-base font-black"
+                className="text-base font-black text-right flex-1"
               >
                 إنشاء مجلس شات جديد
               </Text>
+              <Pressable
+                onPress={() => setCreateOpen(false)}
+                style={{ minWidth: 36, minHeight: 36 }}
+                className="items-center justify-center"
+              >
+                <X size={20} color={theme.textPrimary} />
+              </Pressable>
             </View>
 
             <TextInput
@@ -789,6 +796,7 @@ export default function MajalisTab() {
                 backgroundColor: theme.surfaceElevated,
                 borderColor: theme.border,
                 color: theme.textPrimary,
+                minHeight: 44,
               }}
               className="rounded-2xl border px-3.5 py-2.5 text-xs text-right"
             />
@@ -802,11 +810,12 @@ export default function MajalisTab() {
                 backgroundColor: theme.surfaceElevated,
                 borderColor: theme.border,
                 color: theme.textPrimary,
+                minHeight: 44,
               }}
               className="rounded-2xl border px-3.5 py-2.5 text-xs text-right"
             />
 
-            <View className="flex-row-reverse gap-2">
+            <View className="flex-row gap-2">
               {(
                 [
                   { id: 'quran', label: 'قرآن وتلاوة' },
@@ -820,8 +829,9 @@ export default function MajalisTab() {
                   style={{
                     backgroundColor:
                       newCategory === c.id ? theme.sage : theme.surfaceElevated,
+                    minHeight: 40,
                   }}
-                  className="flex-1 rounded-xl py-2.5 items-center"
+                  className="flex-1 rounded-xl py-2.5 items-center justify-center"
                 >
                   <Text
                     style={{
@@ -837,8 +847,8 @@ export default function MajalisTab() {
 
             <Pressable
               onPress={() => void handleCreateRoom()}
-              style={{ backgroundColor: theme.sage }}
-              className="rounded-2xl py-3 items-center mt-1"
+              style={{ backgroundColor: theme.sage, minHeight: 46 }}
+              className="rounded-2xl py-3 items-center justify-center mt-1"
             >
               <Text className="text-white text-sm font-bold">
                 فتح المجلس والانضمام الآن
