@@ -67,7 +67,7 @@ export const AFTER_PRAYER_ROTATION_FORMULAS: readonly AfterPrayerFormula[] = [
       { phraseAr: 'الحمد لله', targetCount: 33 },
       { phraseAr: 'الله أكبر', targetCount: 34 },
     ],
-    sceneId: 'throne_treasure',
+    sceneId: 'heaven_treasure',
     sourceCitation: 'صحيح مسلم (596) عن كعب بن عجرة رضي الله عنه',
     shariaRuleNoteAr:
       'معقّبات لا يخيب قائلهن. ولا يُزاد معها التهليل في نفس الجلسة التزاماً بالعدد النبوي.',
@@ -120,8 +120,8 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneEndDescAr: 'تسقط الأوراق الجافة مع النسمة وتظهر براعم خضراء نضرة.',
   },
   {
-    id: 'scene_throne_treasure',
-    sceneId: 'throne_treasure',
+    id: 'scene_heaven_treasure',
+    sceneId: 'heaven_treasure',
     titleAr: 'كنز من كنوز الجنة',
     subtitleAr: 'لا حول ولا قوة إلا بالله',
     dhikrTextAr: 'لا حول ولا قوة إلا بالله',
@@ -134,8 +134,8 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneEndDescAr: 'يشع منه ضوء زمردي وذهبي هادئ يضيء أرجاء الروضة.',
   },
   {
-    id: 'scene_broken_ring',
-    sceneId: 'broken_ring',
+    id: 'scene_broken_chain',
+    sceneId: 'broken_chain',
     titleAr: 'عتق الرقاب والحرز والحصن',
     subtitleAr: 'وصية نوح عليه السلام وتهليل المئة',
     dhikrTextAr: 'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',

@@ -166,20 +166,20 @@ export function CosmicDhikrScene({
           </G>
         ) : null}
 
-        {sceneId === 'throne_treasure' ? (
+        {sceneId === 'heaven_treasure' ? (
           <G>
             <Defs>
-              <LinearGradient id="cosBg" x1="0" y1="0" x2="0" y2="1">
+              <LinearGradient id="treasureBg" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0%" stopColor="#0B1124" />
                 <Stop offset="100%" stopColor="#1D2B4F" />
               </LinearGradient>
-              <RadialGradient id="archGlow" cx="50%" cy="54%" r="50%">
+              <RadialGradient id="treasureGlow" cx="50%" cy="54%" r="50%">
                 <Stop offset="0%" stopColor="#FFE99B" stopOpacity={0.28 + progress * 0.7} />
                 <Stop offset="100%" stopColor="#FFE99B" stopOpacity={0} />
               </RadialGradient>
             </Defs>
-            <Rect x={0} y={0} width={w} height={h} fill="url(#cosBg)" />
-            <Rect x={0} y={0} width={w} height={h} fill="url(#archGlow)" />
+            <Rect x={0} y={0} width={w} height={h} fill="url(#treasureBg)" />
+            <Rect x={0} y={0} width={w} height={h} fill="url(#treasureGlow)" />
             <Path
               d={`M ${w * 0.36} ${h * 0.88} L ${w * 0.36} ${h * 0.44} Q ${w * 0.5} ${h * 0.16}, ${w * 0.64} ${h * 0.44} L ${w * 0.64} ${h * 0.88} Z`}
               fill={`rgba(255, 224, 140, ${(0.22 + progress * 0.68).toFixed(2)})`}
@@ -191,7 +191,7 @@ export function CosmicDhikrScene({
           </G>
         ) : null}
 
-        {sceneId === 'broken_ring' ? (
+        {sceneId === 'broken_chain' ? (
           <G>
             <Rect x={0} y={0} width={w} height={h} fill="#0F151E" />
             <Circle cx={w * 0.5} cy={h * 0.5} r={24 + progress * 62} fill={`rgba(255, 252, 235, ${(0.14 + progress * 0.55).toFixed(2)})`} />

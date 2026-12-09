@@ -84,15 +84,15 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
         h * 0.62
       } Z`
     );
-    const throneArch = Skia.Path.MakeFromSVGString(
+    const treasurePortal = Skia.Path.MakeFromSVGString(
       `M ${w * 0.36} ${h * 0.88} L ${w * 0.36} ${h * 0.44} Q ${w * 0.5} ${
         h * 0.16
       } ${w * 0.64} ${h * 0.44} L ${w * 0.64} ${h * 0.88} Z`
     );
-    const ringLeft = Skia.Path.MakeFromSVGString(
+    const chainLeft = Skia.Path.MakeFromSVGString(
       `M ${w * 0.5} ${h * 0.5 - 76} A 76 76 0 0 0 ${w * 0.5} ${h * 0.5 + 76}`
     );
-    const ringRight = Skia.Path.MakeFromSVGString(
+    const chainRight = Skia.Path.MakeFromSVGString(
       `M ${w * 0.5} ${h * 0.5 - 76} A 76 76 0 0 1 ${w * 0.5} ${h * 0.5 + 76}`
     );
     const scalePillar = Skia.Path.MakeFromSVGString(
@@ -104,9 +104,9 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
       seaWave,
       paradiseHill,
       branchMain,
-      throneArch,
-      ringLeft,
-      ringRight,
+      treasurePortal,
+      chainLeft,
+      chainRight,
       scalePillar,
     };
   }, [h, w]);
@@ -115,7 +115,7 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
   const foamOpacity = useDerivedValue(() =>
     Math.max(0, 1 - smoothProgress.value * 1.05)
   );
-  const ringGlowRadius = useDerivedValue(() => 24 + smoothProgress.value * 64);
+  const chainGlowRadius = useDerivedValue(() => 24 + smoothProgress.value * 64);
   const leftMistTransform = useDerivedValue(() => [
     { translateX: -smoothProgress.value * w * 0.34 },
   ]);
@@ -318,7 +318,7 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
           </Group>
         ) : null}
 
-        {sceneId === 'throne_treasure' ? (
+        {sceneId === 'heaven_treasure' ? (
           <Group>
             <Rect x={0} y={0} width={w} height={h}>
               <LinearGradient
@@ -337,9 +337,9 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
                 ]}
               />
             </Circle>
-            {paths.throneArch && (
+            {paths.treasurePortal && (
               <Path
-                path={paths.throneArch}
+                path={paths.treasurePortal}
                 color={`rgba(255, 224, 140, ${(0.24 + progress * 0.66).toFixed(2)})`}
               />
             )}
@@ -366,13 +366,13 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
           </Group>
         ) : null}
 
-        {sceneId === 'broken_ring' ? (
+        {sceneId === 'broken_chain' ? (
           <Group>
             <Rect x={0} y={0} width={w} height={h} color="#0F151E" />
             <Circle
               cx={w * 0.5}
               cy={h * 0.5}
-              r={ringGlowRadius}
+              r={chainGlowRadius}
               color={`rgba(255, 252, 235, ${(0.16 + progress * 0.54).toFixed(2)})`}
             >
               <BlurMask blur={18} style="normal" />
@@ -388,20 +388,20 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
                 color={progress >= 0.98 ? '#FFF3C4' : '#3C4B5E'}
               />
             ))}
-            {paths.ringLeft && (
+            {paths.chainLeft && (
               <Group transform={brokenLeftTransform}>
                 <Path
-                  path={paths.ringLeft}
+                  path={paths.chainLeft}
                   style="stroke"
                   strokeWidth={8}
                   color="#9AA6B4"
                 />
               </Group>
             )}
-            {paths.ringRight && (
+            {paths.chainRight && (
               <Group transform={brokenRightTransform}>
                 <Path
-                  path={paths.ringRight}
+                  path={paths.chainRight}
                   style="stroke"
                   strokeWidth={8}
                   color="#9AA6B4"

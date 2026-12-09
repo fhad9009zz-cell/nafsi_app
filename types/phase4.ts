@@ -4,8 +4,8 @@ export type TasbihVisualSceneId =
   | 'sea_foam'
   | 'paradise_plants'
   | 'autumn_tree'
-  | 'throne_treasure'
-  | 'broken_ring'
+  | 'heaven_treasure'
+  | 'broken_chain'
   | 'heavy_scale';
 
 export interface TasbihPhraseStep {

@@ -5,8 +5,8 @@ export type SceneAssetKey =
   | 'sea_foam'
   | 'paradise_plants'
   | 'autumn_tree'
-  | 'throne_treasure'
-  | 'broken_ring'
+  | 'heaven_treasure'
+  | 'broken_chain'
   | 'heavy_scale'
   | 'r1'
   | 'r2'
@@ -20,8 +20,8 @@ export const SCENE_ASSETS: Record<SceneAssetKey, ImageSourcePropType | null> = {
   sea_foam: null,
   paradise_plants: null,
   autumn_tree: null,
-  throne_treasure: null,
-  broken_ring: null,
+  heaven_treasure: null,
+  broken_chain: null,
   heavy_scale: null,
   r1: null,
   r2: null,
