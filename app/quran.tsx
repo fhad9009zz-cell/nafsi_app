@@ -49,6 +49,8 @@ import {
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 import { useQuranAudioStore, type HifzMaskMode } from '@/store/useQuranAudioStore';
+import { useQuranKeepAwake } from '@/hooks/useQuranKeepAwake';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { MushafViewMode, QuranAyahRecord, TajweedPaletteId, TajweedSpan, WaqfMarkInfo } from '@/types/quran';
 
@@ -144,6 +146,7 @@ const AyahCardItem = memo(function AyahCardItem({
   onOpenTafsir,
   onLayoutY,
 }: AyahCardItemProps) {
+  const lineMult = useAppPrefsStore((s) => s.quranLineHeightMultiplier);
   const ayahKey = `${ayah.surah}:${ayah.ayah}`;
   const themeMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight) : null;
   const isMaskedNow = isHifzMasked && !isRevealed;
@@ -217,7 +220,7 @@ const AyahCardItem = memo(function AyahCardItem({
             color: inkColor,
             fontFamily: 'UthmanicHafs',
             fontSize: cardFont,
-            lineHeight: Math.round(cardFont * (isCompact ? 1.75 : 1.85)),
+            lineHeight: Math.round(cardFont * (isCompact ? 1.75 : lineMult)),
             writingDirection: 'rtl',
           }}
           className="text-right"
@@ -302,6 +305,7 @@ const SurahMushafPageCard = memo(function SurahMushafPageCard({
   onSelectAyah,
   onTapTajweedHit,
 }: SurahMushafPageCardProps) {
+  const lineMult = useAppPrefsStore((s) => s.quranLineHeightMultiplier);
   const sMeta = getSurahMeta(group.surah);
   const startsHere = group.ayahs[0]?.ayah === 1;
   const isFatihah = group.surah === 1;
@@ -378,7 +382,7 @@ const SurahMushafPageCard = memo(function SurahMushafPageCard({
         <TajweedSkiaText
           segments={segments}
           fontSize={effectiveSize}
-          lineMultiplier={1.95}
+          lineMultiplier={lineMult}
           inkColor={inkColor}
           ayahNumberColor={accentGold}
           paletteId={tajweedPalette}
@@ -395,7 +399,7 @@ const SurahMushafPageCard = memo(function SurahMushafPageCard({
             color: inkColor,
             fontFamily: 'UthmanicHafs',
             fontSize: effectiveSize,
-            lineHeight: Math.round(effectiveSize * 2.0),
+            lineHeight: Math.round(effectiveSize * lineMult),
             writingDirection: 'rtl',
             textAlign: isFatihah ? 'center' : 'justify',
           }}
@@ -455,6 +459,9 @@ export default function QuranMushafScreen() {
   const lastSurah = useQuranStore((s) => s.lastSurah);
   const bookmarks = useQuranStore((s) => s.bookmarks);
   const fontSize = useQuranStore((s) => s.fontSize);
+  const keepScreenAwake = useQuranStore((s) => s.keepScreenAwake);
+  const lineMult = useAppPrefsStore((s) => s.quranLineHeightMultiplier);
+  useQuranKeepAwake(keepScreenAwake);
   const viewMode = useQuranStore((s) => s.viewMode);
   const mushafTheme = useQuranStore((s) => s.mushafTheme);
   const thematicColoringEnabled = useQuranStore((s) => s.thematicColoringEnabled);
@@ -1074,7 +1081,7 @@ export default function QuranMushafScreen() {
                             <TajweedSkiaText
                               segments={mushafSegments}
                               fontSize={effectiveSize}
-                              lineMultiplier={1.95}
+                              lineMultiplier={lineMult}
                               inkColor={inkColor}
                               ayahNumberColor={accentGold}
                               paletteId={tajweedPalette}
@@ -1086,7 +1093,7 @@ export default function QuranMushafScreen() {
                               onTapHit={(hit) => handleTapAyahHit(displayAyahs, hit)}
                             />
                           ) : (
-                            <Text style={{ color: inkColor, fontFamily: 'UthmanicHafs', fontSize: effectiveSize, lineHeight: Math.round(effectiveSize * 2.0), writingDirection: 'rtl', textAlign: isFatihah ? 'center' : 'justify' }}>
+                            <Text style={{ color: inkColor, fontFamily: 'UthmanicHafs', fontSize: effectiveSize, lineHeight: Math.round(effectiveSize * lineMult), writingDirection: 'rtl', textAlign: isFatihah ? 'center' : 'justify' }}>
                               {displayAyahs.map((ayah) => {
                                 const isHighlighted =
                                   (focusedTarget?.surah === ayah.surah && focusedTarget?.ayah === ayah.ayah) ||

@@ -1,45 +1,67 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { NAFSI_DARK_PALETTE, NAFSI_LIGHT_PALETTE, NAFSI_THEME_PRESETS, type AppThemeId } from '@/constants/themePalettes';
+import { useQuranStore } from '@/store/useQuranStore';
+import type { AppPrefsState, ManualPrayerOffsets, MuezzinChoice, NafilahRemindersMap } from '@/types/settings';
 
-export type MuezzinChoice =
-  | 'makkah'
-  | 'madinah'
-  | 'dosari'
-  | 'zahrani'
-  | 'raad'
-  | 'marwan'
-  | 'chime';
+export type { MuezzinChoice, AppPrefsState };
 
-export interface AppPrefsState {
-  preferredSoundEnabled: boolean;
-  adhanEnabled: boolean;
-  preReminderEnabled: boolean;
-  muezzin: MuezzinChoice;
-  togglePreferredSound: () => void;
-  setAdhanEnabled: (val: boolean) => void;
-  setPreReminderEnabled: (val: boolean) => void;
-  setMuezzin: (val: MuezzinChoice) => void;
-}
+const DEFAULT_OFFSETS: ManualPrayerOffsets = { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
+const DEFAULT_NAFILAH: NafilahRemindersMap = {
+  duha: false, lastThirdNight: false, witr: false, fridayLastHour: true,
+  morningAdhkar: true, eveningAdhkar: true, sleepAdhkar: true,
+};
+
+const DEFAULT_VALUES = {
+  preferredSoundEnabled: true, adhanEnabled: false, preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
+  locationMode: 'manual_city' as const, customCoords: null, calculationMethod: 'auto_city' as const,
+  asrJuristic: 'shafi' as const, manualMinuteOffsets: DEFAULT_OFFSETS,
+  preReminderMinutes: 5 as const, iqamahReminderMinutes: 0 as const,
+  nafilahReminders: DEFAULT_NAFILAH, quietDuringPrayer: false,
+  quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4,
+  hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
+  showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
+  appThemeId: 'auto_system' as AppThemeId, syncMushafWithAppTheme: true,
+  graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const,
+};
 
 export const useAppPrefsStore = create<AppPrefsState>()(
   persist(
-    (set) => ({
-      preferredSoundEnabled: true,
-      adhanEnabled: false,
-      preReminderEnabled: true,
-      muezzin: 'makkah',
-      togglePreferredSound: () =>
-        set((state) => ({
-          preferredSoundEnabled: !state.preferredSoundEnabled,
-        })),
+    (set, get) => ({
+      ...DEFAULT_VALUES,
+      togglePreferredSound: () => set((s) => ({ preferredSoundEnabled: !s.preferredSoundEnabled })),
       setAdhanEnabled: (val) => set({ adhanEnabled: val }),
-      setPreReminderEnabled: (val) => set({ preReminderEnabled: val }),
+      setPreReminderEnabled: (val) => set({ preReminderEnabled: val, preReminderMinutes: val ? (get().preReminderMinutes || 5) : 0 }),
       setMuezzin: (val) => set({ muezzin: val }),
+      updatePrefs: (partial) => set((s) => ({ ...s, ...partial })),
+      setManualPrayerOffset: (prayer, minutes) =>
+        set((s) => ({ manualMinuteOffsets: { ...s.manualMinuteOffsets, [prayer]: Math.max(-15, Math.min(15, Math.round(minutes))) } })),
+      toggleNafilahReminder: (key) =>
+        set((s) => ({ nafilahReminders: { ...s.nafilahReminders, [key]: !s.nafilahReminders[key] } })),
+      setAppThemeId: (id) => {
+        set({ appThemeId: id });
+        if (get().syncMushafWithAppTheme) {
+          const palette = id === 'auto_system'
+            ? (Appearance.getColorScheme() === 'dark' ? NAFSI_DARK_PALETTE : NAFSI_LIGHT_PALETTE)
+            : NAFSI_THEME_PRESETS[id];
+          if (palette) useQuranStore.getState().setMushafTheme(palette.recommendedMushafTheme);
+        }
+      },
+      resetPrefsToDefaults: () => set({ ...DEFAULT_VALUES }),
     }),
     {
       name: 'nafsi-app-prefs-v3',
       storage: createJSONStorage(() => AsyncStorage),
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<AppPrefsState>) || {};
+        return {
+          ...current, ...p,
+          manualMinuteOffsets: { ...DEFAULT_OFFSETS, ...(p.manualMinuteOffsets || {}) },
+          nafilahReminders: { ...DEFAULT_NAFILAH, ...(p.nafilahReminders || {}) },
+        };
+      },
     }
   )
 );

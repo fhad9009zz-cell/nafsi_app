@@ -282,3 +282,14 @@ export async function checkDeviceBanStatus(
     return cleanResult;
   }
 }
+
+export async function requestOwnAccountDeletion(): Promise<{ deleted: boolean; error: string | null }> {
+  try {
+    const { data, error } = await supabase.functions.invoke('delete-own-account', { method: 'POST' });
+    if (error) return { deleted: false, error: error.message };
+    await supabase.auth.signOut().catch(() => {});
+    return { deleted: Boolean((data as { deleted?: boolean } | null)?.deleted ?? true), error: null };
+  } catch (err) {
+    return { deleted: false, error: err instanceof Error ? err.message : 'تعذر حذف الحساب عبر الخادم.' };
+  }
+}

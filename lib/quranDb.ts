@@ -51,6 +51,7 @@ export interface QuranIntegrityReport {
   fingerprint: string;
 }
 
+const QURAN_DB_OPTIONS = { useNewConnection: true } as const;
 let bundleCache: RawQuranBundle | null = null;
 let dbInstance: SQLiteNS.SQLiteDatabase | null = null;
 let syncDbInstance: SQLiteNS.SQLiteDatabase | null = null;
@@ -71,7 +72,7 @@ function getSyncDb(): SQLiteNS.SQLiteDatabase | null {
   const SQLite = getSQLiteModule();
   if (!SQLite) return null;
   try {
-    syncDbInstance = SQLite.openDatabaseSync('nafsi_quran_v2.db');
+    syncDbInstance = SQLite.openDatabaseSync('nafsi_quran_v2.db', QURAN_DB_OPTIONS);
     return syncDbInstance;
   } catch {
     return null;
@@ -183,7 +184,7 @@ export async function ensureQuranDatabaseReady(): Promise<void> {
     const SQLite = getSQLiteModule();
     if (!SQLite) { buildWebMemoryIndices(); return; }
     try {
-      const db = await SQLite.openDatabaseAsync('nafsi_quran_v2.db');
+      const db = await SQLite.openDatabaseAsync('nafsi_quran_v2.db', QURAN_DB_OPTIONS);
       dbInstance = db;
       await db.execAsync(`
         PRAGMA journal_mode = WAL;
@@ -548,7 +549,8 @@ export async function getTafsirBySource(
   ayah: QuranAyahRecord
 ): Promise<{ text: string; cachedOffline: boolean; errorNotice?: string }> {
   if (source === 'muyassar') return { text: ayah.tafsirText, cachedOffline: true };
-  const slug = source === 'saadi' ? 'ar-tafsir-as-saadi' : 'ar-tafsir-ibn-kathir';
+  const slugMap: Record<Exclude<SelectedTafsirSource, 'muyassar'>, string> = { saadi: 'ar-tafsir-as-saadi', ibn_kathir: 'ar-tafsir-ibn-kathir', baghawi: 'ar-tafsir-al-baghawi', tabari: 'ar-tafsir-al-tabari' };
+  const slug = slugMap[source];
   await ensureQuranDatabaseReady();
 
   if (dbInstance && Platform.OS !== 'web') {
@@ -687,4 +689,16 @@ export function getAyahRangeSync(
   if (ayahRangeCache.size > 40) ayahRangeCache.clear();
   ayahRangeCache.set(key, list);
   return list;
+}
+
+export async function getTafsirCacheStatsAsync(): Promise<{ totalCachedAyahs: number }> {
+  await ensureQuranDatabaseReady();
+  if (!dbInstance || Platform.OS === 'web') return { totalCachedAyahs: 0 };
+  const row = await dbInstance.getFirstAsync<{ cnt: number }>('SELECT COUNT(*) as cnt FROM extra_tafsir_cache');
+  return { totalCachedAyahs: row?.cnt ?? 0 };
+}
+export async function clearExtraTafsirCacheAsync(): Promise<void> {
+  await ensureQuranDatabaseReady();
+  if (!dbInstance || Platform.OS === 'web') return;
+  await dbInstance.runAsync('DELETE FROM extra_tafsir_cache');
 }

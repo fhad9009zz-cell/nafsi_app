@@ -19,7 +19,9 @@
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها."
+        "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها.",
+        "NSLocationWhenInUseUsageDescription": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة بدقة.",
+        "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
       }
     },
     "android": {
@@ -34,14 +36,18 @@
         "POST_NOTIFICATIONS",
         "WAKE_LOCK",
         "SCHEDULE_EXACT_ALARM",
-        "USE_EXACT_ALARM",
         "VIBRATE",
         "INTERNET",
         "ACCESS_NETWORK_STATE",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
     "web": {
@@ -80,7 +86,22 @@
           "useSQLCipher": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing",
+      "./plugins/withNafsiAdhanSounds.js",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة.",
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

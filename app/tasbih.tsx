@@ -11,6 +11,7 @@ import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/Evidence
 import { useNafsiTheme } from '@/constants/theme';
 import { AFTER_PRAYER_ROTATION_FORMULAS, TASBIH_VISUAL_SCENES } from '@/data/tasbihScenesData';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { validateAfterPrayerCounts } from '@/store/useEncyclopediaStore';
 import type { TasbihVisualSceneId } from '@/types/phase4';
@@ -37,13 +38,14 @@ const SIMPLE_EXPLANATIONS: Record<TasbihVisualSceneId, string> = {
     'كلمتان خفيفتان جداً على اللسان ما تاخذ منك ثانيتين، لكنها ثقيلة جداً في ميزانك عند الله يوم القيامة وتجمع بين تنزيه الله وحمده.',
 };
 
-function hapticTap(isComplete: boolean) {
+function hapticTap(isComplete: boolean, countNow?: number) {
   if (Platform.OS === 'web') return;
-  if (isComplete) {
+  const prefs = useAppPrefsStore.getState();
+  if ((isComplete || countNow === 33 || countNow === 100) && prefs.hapticOnMilestone) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  } else {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    return;
   }
+  if (prefs.hapticOnEachTasbih) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
 export default function FingerTasbihScreen() {
@@ -110,7 +112,7 @@ export default function FingerTasbihScreen() {
       markPresetCompletedToday(activeFormula.id, formatGregorianDateKey(new Date()));
       return;
     }
-    hapticTap(hitStepTarget);
+    hapticTap(hitStepTarget, nextCount);
     setSessionCount(nextCount);
     if (hitStepTarget) markPresetCompletedToday(activePreset.id, formatGregorianDateKey(new Date()));
   };

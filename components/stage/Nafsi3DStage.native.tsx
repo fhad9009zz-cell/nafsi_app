@@ -16,6 +16,7 @@ import {
 import { Hero3DBackdrop } from '@/components/stage/Hero3DBackdrop.native';
 import { SkiaHeroStage } from '@/components/stage/SkiaHeroStage.native';
 import { SCENE_ASSETS } from '@/constants/sceneAssets';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import {
   buildNafsiThreeHtml,
   type CameraPresetMode,
@@ -58,6 +59,7 @@ export const Nafsi3DStage = React.forwardRef<
   const [engineReady, setEngineReady] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const isBatterySaver = useAppPrefsStore((s) => s.graphicsQuality) === 'battery_saver';
   const [cameraPreset, setCameraPreset] = useState<CameraPresetMode>('hero');
   const [actionTrigger, setActionTrigger] = useState<{
     type: StageActionType;

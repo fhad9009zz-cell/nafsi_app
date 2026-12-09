@@ -35,6 +35,7 @@ import {
 import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { useUmmahPulse } from '@/lib/ummahPulse';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import {
   computeEnvironmentEvolution,
   useNafsiStore,
@@ -52,7 +53,13 @@ export default function NafsiHomeTab() {
   const stageRef = useRef<Nafsi3DStageHandle>(null);
 
   const deviceId = useAuthStore((s) => s.deviceId);
-  const ummahPulse = useUmmahPulse(deviceId);
+  const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
+  const locationMode = useAppPrefsStore((s) => s.locationMode);
+  const customCoords = useAppPrefsStore((s) => s.customCoords);
+  const calculationMethod = useAppPrefsStore((s) => s.calculationMethod);
+  const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
+  const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
+  const ummahPulse = useUmmahPulse(deviceId, contributeUmmahPulse);
 
   const selectedCityId = useNafsiStore((s) => s.selectedCityId);
   const characterGender = useNafsiStore((s) => s.characterGender);
@@ -106,10 +113,9 @@ export default function NafsiHomeTab() {
     return () => clearTimeout(t);
   }, [whisperText]);
 
-  const snapshot = useMemo(
-    () => computePropheticDaySnapshot(selectedCityId, now),
-    [selectedCityId, now]
-  );
+  const snapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, now, {
+    customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets,
+  }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets]);
   const cityPreset = useMemo(
     () => getCityPresetById(selectedCityId),
     [selectedCityId]
@@ -212,7 +218,7 @@ export default function NafsiHomeTab() {
       : 'اليوم النبوي الحي';
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#0B0F14' }}>
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
       <Nafsi3DStage
         ref={stageRef}
         gender={characterGender}

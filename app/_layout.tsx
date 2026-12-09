@@ -11,7 +11,7 @@ import {
   type Theme,
 } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
@@ -22,6 +22,7 @@ import {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BannedGate } from '@/components/BannedGate';
+import { BiometricLockGate } from '@/components/settings/BiometricLockGate';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FloatingQuranMiniPlayer } from '@/components/quran/FloatingQuranMiniPlayer';
 import { GlobalQuranAudioHost } from '@/components/quran/GlobalQuranAudioHost';
@@ -31,6 +32,7 @@ import { completeOAuthCallbackUrl } from '@/lib/auth';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usePresenceStore } from '@/store/usePresenceStore';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 
 if (Platform.OS !== 'web' && !I18nManager.isRTL) {
   I18nManager.allowRTL(true);
@@ -57,6 +59,8 @@ function RootNavigatorShell() {
   const banInfo = useAuthStore((s) => s.banInfo);
   const initializeAuth = useAuthStore((s) => s.initializeAuth);
   const refreshSecurityStatus = useAuthStore((s) => s.refreshSecurityStatus);
+  const didApplyStartupRef = useRef(false);
+  const startupScreen = useAppPrefsStore((s) => s.startupScreen);
   const initializePresenceLifecycle = usePresenceStore(
     (s) => s.initializePresenceLifecycle
   );
@@ -116,12 +120,17 @@ function RootNavigatorShell() {
     );
   }
 
+  useEffect(() => {
+    if (didApplyStartupRef.current || !isInitialized || (!fontsLoaded && !fontError) || banInfo.isBanned) return;
+    didApplyStartupRef.current = true;
+    if (startupScreen === 'quran') router.push('/quran');
+  }, [isInitialized, fontsLoaded, fontError, banInfo.isBanned, startupScreen, router]);
   if (banInfo.isBanned) {
     return <BannedGate />;
   }
 
   return (
-    <>
+    <BiometricLockGate>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -150,7 +159,7 @@ function RootNavigatorShell() {
       </Stack>
       <GlobalQuranAudioHost />
       <FloatingQuranMiniPlayer />
-    </>
+    </BiometricLockGate>
   );
 }
 

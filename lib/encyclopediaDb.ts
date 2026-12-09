@@ -17,6 +17,7 @@ import type {
   WarningItem,
 } from '@/types/adhkar';
 
+const ENC_DB_OPTIONS = { useNewConnection: true } as const;
 const DB_NAME = 'nafsi_encyclopedia_v1.db';
 
 const SCHEMA_SQL = `
@@ -130,7 +131,7 @@ let ftsSupported = false;
 
 async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
-    dbPromise = SQLite.openDatabaseAsync(DB_NAME);
+    dbPromise = SQLite.openDatabaseAsync(DB_NAME, ENC_DB_OPTIONS);
   }
   return dbPromise;
 }

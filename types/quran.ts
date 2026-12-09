@@ -21,7 +21,7 @@ export type MushafThemeMode =
 
 export type TajweedPaletteId = 'calm_nafsi' | 'open_arabic' | 'easy_quran';
 
-export type SelectedTafsirSource = 'muyassar' | 'saadi' | 'ibn_kathir';
+export type SelectedTafsirSource = 'muyassar' | 'saadi' | 'ibn_kathir' | 'baghawi' | 'tabari';
 
 export type QuranReciterId =
   | 'Alafasy_128kbps'

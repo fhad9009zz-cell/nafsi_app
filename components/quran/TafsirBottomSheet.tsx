@@ -57,6 +57,8 @@ const TAFSIR_SOURCES: { id: SelectedTafsirSource; label: string }[] = [
   { id: 'muyassar', label: 'الميسر (أوفلاين)' },
   { id: 'saadi', label: 'السعدي' },
   { id: 'ibn_kathir', label: 'ابن كثير' },
+  { id: 'baghawi', label: 'البغوي' },
+  { id: 'tabari', label: 'الطبري' },
 ];
 
 export function TafsirBottomSheet({

@@ -8,13 +8,14 @@ export interface UmmahPulseState {
   isLiveConnected: boolean;
 }
 
-export function useUmmahPulse(deviceId: string): UmmahPulseState {
+export function useUmmahPulse(deviceId: string, enabled = true): UmmahPulseState {
   const [state, setState] = useState<UmmahPulseState>({
     activeCount: 1,
     isLiveConnected: false,
   });
 
   useEffect(() => {
+    if (!enabled) { setState({ activeCount: 1, isLiveConnected: false }); return undefined; }
     let isMounted = true;
     let channel: RealtimeChannel | null = null;
     const pulseKey = deviceId
@@ -87,7 +88,7 @@ export function useUmmahPulse(deviceId: string): UmmahPulseState {
       appSub.remove();
       cleanupChannel();
     };
-  }, [deviceId]);
+  }, [deviceId, enabled]);
 
   return state;
 }

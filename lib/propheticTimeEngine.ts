@@ -1,5 +1,5 @@
 import {
-  CalculationMethod, Coordinates, Prayer, PrayerTimes,
+  CalculationMethod, Coordinates, Madhab, Prayer, PrayerTimes,
   SunnahTimes, type CalculationParameters,
 } from 'adhan';
 import moment from 'moment-hijri';
@@ -145,10 +145,27 @@ function detectAnswerWindow(
   return null;
 }
 
-export function computePropheticDaySnapshot(cityId: string, now: Date = new Date()): PropheticDaySnapshot {
+export interface PropheticTimeOverrides {
+  customCoords?: { latitude: number; longitude: number; labelAr?: string } | null;
+  calculationMethod?: 'auto_city' | CalculationPresetKey;
+  asrJuristic?: 'shafi' | 'hanafi';
+  manualMinuteOffsets?: { fajr: number; dhuhr: number; asr: number; maghrib: number; isha: number };
+}
+export function computePropheticDaySnapshot(cityId: string, now: Date = new Date(), overrides?: PropheticTimeOverrides): PropheticDaySnapshot {
   const city = getCityPresetById(cityId);
-  const coordinates = new Coordinates(city.latitude, city.longitude);
-  const params = resolveCalculationParams(city.method);
+  const c = overrides?.customCoords;
+  const coordinates = c ? new Coordinates(c.latitude, c.longitude) : new Coordinates(city.latitude, city.longitude);
+  const methodKey = overrides?.calculationMethod && overrides.calculationMethod !== 'auto_city' ? overrides.calculationMethod : city.method;
+  const params = resolveCalculationParams(methodKey);
+  params.madhab = overrides?.asrJuristic === 'hanafi' ? Madhab.Hanafi : Madhab.Shafi;
+  if (overrides?.manualMinuteOffsets) {
+    const o = overrides.manualMinuteOffsets;
+    params.adjustments.fajr = Math.max(-15, Math.min(15, o.fajr || 0));
+    params.adjustments.dhuhr = Math.max(-15, Math.min(15, o.dhuhr || 0));
+    params.adjustments.asr = Math.max(-15, Math.min(15, o.asr || 0));
+    params.adjustments.maghrib = Math.max(-15, Math.min(15, o.maghrib || 0));
+    params.adjustments.isha = Math.max(-15, Math.min(15, o.isha || 0));
+  }
 
   const todayPrayers = new PrayerTimes(coordinates, now, params);
   const tomorrow = new Date(now.getTime() + 86_400_000);

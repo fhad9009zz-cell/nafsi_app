@@ -1,0 +1,40 @@
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+import type { MuezzinChoice } from '@/types/settings';
+
+export const CHANNEL_GENERATION = 'v3';
+export const PRE_REMINDER_CHANNEL_ID = `nafsi_pre_reminder_${CHANNEL_GENERATION}`;
+export const IQAMAH_CHANNEL_ID = `nafsi_iqamah_${CHANNEL_GENERATION}`;
+export const NAFILAH_CHANNEL_ID = `nafsi_nafilah_${CHANNEL_GENERATION}`;
+
+export const MUEZZIN_CHANNEL_MAP: Record<MuezzinChoice, { channelId: string; soundFile: string; labelAr: string }> = {
+  makkah: { channelId: `nafsi_adhan_makkah_${CHANNEL_GENERATION}`, soundFile: 'adhan_makkah_haram.mp3', labelAr: 'أذان الحرم المكي (علي ملا)' },
+  madinah: { channelId: `nafsi_adhan_madinah_${CHANNEL_GENERATION}`, soundFile: 'adhan_madinah_haram.mp3', labelAr: 'أذان المسجد النبوي' },
+  dosari: { channelId: `nafsi_adhan_dosari_${CHANNEL_GENERATION}`, soundFile: 'adhan_yasser_dosari.mp3', labelAr: 'أذان ياسر الدوسري' },
+  zahrani: { channelId: `nafsi_adhan_zahrani_${CHANNEL_GENERATION}`, soundFile: 'adhan_mansour_zahrani.mp3', labelAr: 'أذان منصور الزهراني' },
+  raad: { channelId: `nafsi_adhan_raad_${CHANNEL_GENERATION}`, soundFile: 'adhan_raad_kurdi.mp3', labelAr: 'أذان رعد الكردي' },
+  marwan: { channelId: `nafsi_adhan_marwan_${CHANNEL_GENERATION}`, soundFile: 'adhan_muhammad_marwan.mp3', labelAr: 'أذان محمد مروان' },
+  chime: { channelId: `nafsi_adhan_chime_${CHANNEL_GENERATION}`, soundFile: 'nafsi_adhan_chime.wav', labelAr: 'تنبيه هادئ للصلاة' },
+};
+
+export async function ensureAdhanPermissionsAndChannel(muezzin: MuezzinChoice): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    if (Platform.OS === 'android') {
+      const meta = MUEZZIN_CHANNEL_MAP[muezzin];
+      await Notifications.setNotificationChannelAsync(meta.channelId, {
+        name: meta.labelAr, importance: Notifications.AndroidImportance.MAX, sound: meta.soundFile,
+        vibrationPattern: [0, 300, 200, 300], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true,
+        audioAttributes: { usage: Notifications.AndroidAudioUsage.ALARM, contentType: Notifications.AndroidAudioContentType.SONIFICATION },
+      });
+      const chime = MUEZZIN_CHANNEL_MAP.chime.soundFile;
+      await Notifications.setNotificationChannelAsync(PRE_REMINDER_CHANNEL_ID, { name: 'تذكير ما قبل الصلاة', importance: Notifications.AndroidImportance.HIGH, sound: chime });
+      await Notifications.setNotificationChannelAsync(IQAMAH_CHANNEL_ID, { name: 'تنبيه الإقامة', importance: Notifications.AndroidImportance.HIGH, sound: chime });
+      await Notifications.setNotificationChannelAsync(NAFILAH_CHANNEL_ID, { name: 'تذكير النوافل والأذكار', importance: Notifications.AndroidImportance.DEFAULT, sound: chime });
+    }
+    const { status: existing } = await Notifications.getPermissionsAsync();
+    if (existing === 'granted') return true;
+    const { status } = await Notifications.requestPermissionsAsync();
+    return status === 'granted';
+  } catch { return false; }
+}
