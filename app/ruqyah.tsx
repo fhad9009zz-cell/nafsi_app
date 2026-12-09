@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SihrFoundationsAndBidahSection } from '@/components/discovery/ModestyShieldSections';
 import { RuqyahTrackerCard } from '@/components/discovery/RuqyahTrackerCard';
+import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 
@@ -83,6 +84,15 @@ export default function RuqyahAndSihrScreen() {
 
         {activeTab === 'ruqyah' ? <RuqyahTrackerCard onOpenInMushaf={handleOpenInMushaf} /> : null}
         {activeTab === 'bidah' ? <SihrFoundationsAndBidahSection /> : null}
+        <SectionLinksStrip
+          titleAr="أقسام مرتبطة بالتحصين والوقاية"
+          links={[
+            { labelAr: 'أذكار التحصين اليومية', pathname: '/duas', params: { tab: 'adhkar' }, tone: 'gold' },
+            { labelAr: 'مرصد التحذير', pathname: '/duas', params: { tab: 'radar' }, tone: 'coral' },
+            { labelAr: 'آداب الرؤيا والإسعاف', pathname: '/dreams', params: { tab: 'emergency', emergency: '1' }, tone: 'violet' },
+            { labelAr: 'المصحف الشريف', pathname: '/quran', tone: 'sage' },
+          ]}
+        />
       </ScrollView>
     </SafeAreaView>
   );

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ShieldAxisSection } from '@/components/discovery/ModestyShieldSections';
+import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 
@@ -108,6 +109,15 @@ export default function HijabModestyScreen() {
         showsVerticalScrollIndicator={false}
       >
         <ShieldAxisSection onOpenInMushaf={handleOpenInMushaf} controlledTab={activeTab} />
+        <SectionLinksStrip
+          titleAr="أقسام مرتبطة بالستر والعفاف"
+          links={[
+            { labelAr: 'غض البصر والعوض', pathname: '/gaze', params: { tab: 'covenant' }, tone: 'sage' },
+            { labelAr: 'اسم الله الستير', pathname: '/duas', params: { tab: 'asma', q: 'الستير' }, tone: 'gold' },
+            { labelAr: 'مرصد التحذير', pathname: '/duas', params: { tab: 'radar' }, tone: 'coral' },
+            { labelAr: 'المصحف الشريف', pathname: '/quran', tone: 'sage' },
+          ]}
+        />
       </ScrollView>
     </SafeAreaView>
   );

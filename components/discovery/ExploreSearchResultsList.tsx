@@ -28,6 +28,9 @@ export function ExploreSearchResultsList({
     if (s === 'asma_dua') {
       return { color: theme.gold, bg: theme.goldSoftBg };
     }
+    if (s === 'prophets') {
+      return { color: theme.sky, bg: 'rgba(78, 128, 152, 0.14)' };
+    }
     if (s === 'dreams') {
       return { color: theme.violet, bg: 'rgba(126, 107, 158, 0.14)' };
     }
@@ -122,7 +125,7 @@ export function ExploreSearchResultsList({
                     const retRoute =
                       item.target.kind === 'gaze'
                         ? '/gaze'
-                        : item.target.kind === 'ruqyah' ? '/ruqyah' : item.target.kind === 'dreams' ? '/dreams'
+                        : item.target.kind === 'ruqyah' ? '/ruqyah' : item.target.kind === 'dreams' ? '/dreams' : item.target.kind === 'prophets' ? '/prophets'
                           : item.target.kind === 'modesty'
                             ? '/modesty'
                             : '/duas';

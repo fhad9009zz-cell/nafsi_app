@@ -12,6 +12,7 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GazeShieldSection } from '@/components/discovery/GazeShieldSection';
 import { GentleDialogueSection } from '@/components/discovery/ModestyShieldSections';
+import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
 import { MODESTY_LEFT_FOR_ALLAH_BANK } from '@/data/duasAndAdhkarData';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
@@ -296,6 +297,15 @@ export default function GazeProtectionScreen() {
         ) : null}
 
         {activeTab === 'dialogue' ? <GentleDialogueSection /> : null}
+        <SectionLinksStrip
+          titleAr="أقسام مرتبطة بالعفة والثبات"
+          links={[
+            { labelAr: 'الحجاب والستر', pathname: '/modesty', params: { tab: 'quran' }, tone: 'gold' },
+            { labelAr: 'أدعية الثبات والعفة', pathname: '/duas', params: { tab: 'duas' }, tone: 'sage' },
+            { labelAr: 'التسبيح بالأنامل', pathname: '/tasbih', tone: 'sky' },
+            { labelAr: 'المصحف الشريف', pathname: '/quran', tone: 'sage' },
+          ]}
+        />
       </ScrollView>
     </SafeAreaView>
   );

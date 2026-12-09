@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DreamProtocolSection } from '@/components/discovery/DreamProtocolSection';
+import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 
@@ -89,6 +90,15 @@ export default function DreamsAndNightmaresScreen() {
           onOpenInMushaf={handleOpenInMushaf}
           autoOpenEmergency={params.emergency === '1' || activeTab === 'emergency'}
           activeSection={activeTab}
+        />
+        <SectionLinksStrip
+          titleAr="أقسام مرتبطة بالتحصين الليلي"
+          links={[
+            { labelAr: 'الأنبياء والمتون', pathname: '/prophets', params: { tab: 'timeline' }, tone: 'sky' },
+            { labelAr: 'أذكار النوم والاستيقاظ', pathname: '/duas', params: { tab: 'adhkar' }, tone: 'gold' },
+            { labelAr: 'السحر والرقية', pathname: '/ruqyah', params: { tab: 'ruqyah' }, tone: 'coral' },
+            { labelAr: 'المصحف الشريف', pathname: '/quran', tone: 'sage' },
+          ]}
         />
       </ScrollView>
     </SafeAreaView>

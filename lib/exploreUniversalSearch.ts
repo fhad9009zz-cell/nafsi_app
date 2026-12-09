@@ -6,6 +6,7 @@ import {
   DISCOVERY_SIHR_FOUNDATIONS, DISCOVERY_SIHR_PROTOCOL,
 } from '@/data/discoveryShieldData';
 import { DREAM_QURAN_MODELS, DREAM_SCHOLAR_GUIDANCE, DREAM_THREE_TYPES, NIGHTMARE_SIX_STEPS } from '@/data/dreamEtiquetteData';
+import { DEPICTION_BAN_RULINGS, ISRAILIYYAT_THREE_RULES, MUHAMMAD_PROPHETIC_PRIVILEGES, OFFLINE_HADITH_BOOKS_MAP, PROPHETS_PURIFICATION_TABLE, PROPHETS_QURAN_TIMELINE } from '@/data/prophetsEncyclopediaData';
 import { MODESTY_LEFT_FOR_ALLAH_BANK } from '@/data/duasAndAdhkarData';
 import { ALL_DUAS_ENCYCLOPEDIA } from '@/data/duasEncyclopedia';
 import { AFTER_PRAYER_ROTATION_FORMULAS, TASBIH_VISUAL_SCENES } from '@/data/tasbihScenesData';
@@ -14,11 +15,12 @@ import { normalizeArabicForSearch } from '@/lib/arabicNormalize';
 import { searchQuranOffline } from '@/lib/quranDb';
 import type { QuranVerseRef } from '@/types/adhkar';
 
-export type ExploreScope = 'all' | 'quran' | 'asma_dua' | 'adhkar_tasbih' | 'radar_modesty' | 'dreams';
+export type ExploreScope = 'all' | 'quran' | 'asma_dua' | 'adhkar_tasbih' | 'radar_modesty' | 'dreams' | 'prophets';
 export type GazeTargetTab = 'covenant' | 'verses' | 'dialogue';
 export type ModestyTargetTab = 'quran' | 'sunnah' | 'fiqh' | 'sources';
 export type RuqyahTargetTab = 'ruqyah' | 'bidah';
 export type DreamsTargetTab = 'emergency' | 'types' | 'scholars';
+export type ProphetsTargetTab = 'timeline' | 'muhammad' | 'purification' | 'books';
 
 export type ExploreResultTarget =
   | { kind: 'quran'; page: number; surah: number; ayah: number }
@@ -27,7 +29,8 @@ export type ExploreResultTarget =
   | { kind: 'gaze'; tab?: GazeTargetTab }
   | { kind: 'modesty'; tab?: ModestyTargetTab }
   | { kind: 'ruqyah'; tab?: RuqyahTargetTab }
-  | { kind: 'dreams'; tab?: DreamsTargetTab; emergency?: boolean };
+  | { kind: 'dreams'; tab?: DreamsTargetTab; emergency?: boolean }
+  | { kind: 'prophets'; tab?: ProphetsTargetTab };
 
 export interface ExploreSearchResult {
   id: string;
@@ -264,5 +267,60 @@ export async function searchAllExploreSections(rawQuery: string): Promise<Explor
     }
   }
 
+  for (const pt of PROPHETS_QURAN_TIMELINE) {
+    const h = normalizeArabicForSearch(`${pt.nameAr} ${pt.eraOrder} ${pt.summaryAr} ${pt.evidenceAr} انبياء رسل`);
+    if (h.includes(q)) {
+      results.push({
+        id: `prophet:${pt.id}`, scope: 'prophets', badgeAr: 'الأنبياء والرسل', titleAr: pt.nameAr,
+        bodyAr: pt.summaryAr, metaAr: pt.evidenceAr, target: { kind: 'prophets', tab: 'timeline' },
+        quranJump: pt.quranRef ? { surah: pt.quranRef.surah, ayah: pt.quranRef.ayah } : undefined,
+      });
+    }
+  }
+  for (const mp of MUHAMMAD_PROPHETIC_PRIVILEGES) {
+    const h = normalizeArabicForSearch(`${mp.titleAr} ${mp.detailAr} النبي محمد المعراج الشفاعة`);
+    if (h.includes(q)) {
+      results.push({
+        id: `muh:${mp.id}`, scope: 'prophets', badgeAr: 'خصائص النبي ﷺ', titleAr: mp.titleAr,
+        bodyAr: mp.detailAr, target: { kind: 'prophets', tab: 'muhammad' },
+      });
+    }
+  }
+  for (const db of DEPICTION_BAN_RULINGS) {
+    const h = normalizeArabicForSearch(`${db.titleAr} ${db.bodyAr} ${db.sourceAr} تجسيد تمثيل الانبياء الصحابة`);
+    if (h.includes(q)) {
+      results.push({
+        id: `ban:${db.id}`, scope: 'prophets', badgeAr: 'تحريم التجسيد', titleAr: db.titleAr,
+        bodyAr: db.bodyAr, metaAr: db.sourceAr, target: { kind: 'prophets', tab: 'muhammad' },
+      });
+    }
+  }
+  for (const pr of PROPHETS_PURIFICATION_TABLE) {
+    const h = normalizeArabicForSearch(`${pr.topicAr} ${pr.narrationAr} ${pr.verdictAr} اسرائيليات غرانيق مدين`);
+    if (h.includes(q)) {
+      results.push({
+        id: `pur:${pr.id}`, scope: 'prophets', badgeAr: 'تنقية الإسرائيليات', titleAr: pr.topicAr,
+        bodyAr: pr.verdictAr, metaAr: pr.narrationAr, target: { kind: 'prophets', tab: 'purification' },
+      });
+    }
+  }
+  for (const ir of ISRAILIYYAT_THREE_RULES) {
+    const h = normalizeArabicForSearch(`${ir.titleAr} ${ir.verdictAr} اسرائيليات`);
+    if (h.includes(q)) {
+      results.push({
+        id: `isr:${ir.id}`, scope: 'prophets', badgeAr: 'ميزان الإسرائيليات', titleAr: ir.titleAr,
+        bodyAr: ir.verdictAr, target: { kind: 'prophets', tab: 'purification' },
+      });
+    }
+  }
+  for (const bk of OFFLINE_HADITH_BOOKS_MAP) {
+    const h = normalizeArabicForSearch(`${bk.titleAr} ${bk.roleAr} ${bk.recommendedSharhAr} ${bk.methodNoteAr} بخاري مسلم رياض الصالحين اربعون بلوغ المرام`);
+    if (h.includes(q)) {
+      results.push({
+        id: `bk:${bk.id}`, scope: 'prophets', badgeAr: 'المتون الموثوقة', titleAr: bk.titleAr,
+        bodyAr: bk.recommendedSharhAr, metaAr: bk.methodNoteAr, target: { kind: 'prophets', tab: 'books' },
+      });
+    }
+  }
   return results;
 }

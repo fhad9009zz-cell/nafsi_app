@@ -10,6 +10,7 @@ import {
   WarningRadarSection,
 } from '@/components/duas/DuasAndAdhkarSections';
 import { PropheticDuaBuilder } from '@/components/duas/PropheticDuaBuilder';
+import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { useNafsiTheme } from '@/constants/theme';
 import { ADHKAR_DAILY_ENTRIES } from '@/data/adhkarDaily';
@@ -350,6 +351,19 @@ export default function DuasEncyclopediaPortalScreen() {
         <WarningRadarSection />
       )}
 
+      <View className="px-3 pb-1.5">
+        <SectionLinksStrip
+          titleAr="شبكة الربط بالأقسام"
+          links={[
+            { labelAr: 'الأنبياء والمتون', pathname: '/prophets', params: { tab: 'timeline' }, tone: 'sky' },
+            { labelAr: 'التسبيح بالأنامل', pathname: '/tasbih', tone: 'sage' },
+            { labelAr: 'آداب الرؤيا', pathname: '/dreams', params: { tab: 'emergency' }, tone: 'violet' },
+            { labelAr: 'السحر والرقية', pathname: '/ruqyah', params: { tab: 'ruqyah' }, tone: 'coral' },
+            { labelAr: 'غض البصر', pathname: '/gaze', params: { tab: 'covenant' }, tone: 'sage' },
+            { labelAr: 'المصحف الشريف', pathname: '/quran', tone: 'gold' },
+          ]}
+        />
+      </View>
       <EvidenceModal
         visible={Boolean(evidencePayload)}
         payload={evidencePayload}

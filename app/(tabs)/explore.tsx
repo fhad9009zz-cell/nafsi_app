@@ -29,6 +29,7 @@ const SCOPE_LABELS: { id: ExploreScope; label: string }[] = [
   { id: 'adhkar_tasbih', label: 'الأذكار والتسبيح' },
   { id: 'radar_modesty', label: 'العفة والستر والرقية' },
   { id: 'dreams', label: 'الرؤى والأحلام' },
+  { id: 'prophets', label: 'الأنبياء والمتون' },
 ];
 
 export default function ExploreTab() {
@@ -76,6 +77,7 @@ export default function ExploreTab() {
       adhkar_tasbih: 0,
       radar_modesty: 0,
       dreams: 0,
+      prophets: 0,
     };
     for (const r of results) map[r.scope] += 1;
     return map;
@@ -109,6 +111,10 @@ export default function ExploreTab() {
         pathname: '/gaze',
         params: item.target.tab ? { tab: item.target.tab } : undefined,
       } as never);
+      return;
+    }
+    if (item.target.kind === 'prophets') {
+      router.push({ pathname: '/prophets', params: item.target.tab ? { tab: item.target.tab } : undefined } as never);
       return;
     }
     if (item.target.kind === 'dreams') {
