@@ -1,12 +1,14 @@
-import { Tabs } from 'expo-router';
-import { Compass, Headphones, Sparkles, User, Users } from 'lucide-react-native';
+import { Tabs, useRouter } from 'expo-router';
+import { BookOpen, Compass, Sparkles, User, Users } from 'lucide-react-native';
 import React from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNafsiTheme } from '@/constants/theme';
 
 export default function TabsLayout() {
   const theme = useNafsiTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   return (
     <Tabs
@@ -18,9 +20,9 @@ export default function TabsLayout() {
           backgroundColor: theme.tabBarBg,
           borderTopColor: theme.tabBarBorder,
           borderTopWidth: 1,
-          height: 62 + insets.bottom,
+          height: 64 + insets.bottom,
           paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 8,
+          paddingTop: 6,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -29,12 +31,18 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="quran-tab"
         options={{
-          title: 'نفسي',
+          title: 'القرآن',
           tabBarIcon: ({ color, size }) => (
-            <Sparkles color={color} size={size} />
+            <BookOpen color={color} size={size} />
           ),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            router.push('/quran');
+          },
         }}
       />
       <Tabs.Screen
@@ -47,6 +55,23 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="index"
+        options={{
+          title: 'نفسي',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View
+              style={{
+                backgroundColor: focused ? theme.sageSoftBg : theme.surfaceElevated,
+                borderColor: focused ? theme.sage : theme.border,
+              }}
+              className="w-10 h-7 rounded-full border items-center justify-center"
+            >
+              <Sparkles color={focused ? theme.sage : color} size={size - 1} />
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="majalis"
         options={{
           title: 'المجالس',
@@ -54,19 +79,16 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="support"
-        options={{
-          title: 'الدعم',
-          tabBarIcon: ({ color, size }) => (
-            <Headphones color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
           title: 'أنا',
           tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="support"
+        options={{
+          href: null,
         }}
       />
     </Tabs>

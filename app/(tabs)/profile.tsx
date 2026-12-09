@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import {
   Bell,
   BookOpen,
+  Headphones,
   LogIn,
   LogOut,
   Play,
@@ -322,6 +323,27 @@ export default function ProfileTab() {
             </Text>
           </View>
         </View>
+
+        <Pressable
+          onPress={() => router.push('/support')}
+          style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
+          className="rounded-3xl border p-5 mt-4 flex-row items-center justify-between active:opacity-85"
+        >
+          <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-2xl px-3 py-1.5">
+            <Text style={{ color: theme.gold }} className="text-xs font-bold">فتح ↗</Text>
+          </View>
+          <View className="flex-1 items-end mx-3">
+            <Text style={{ color: theme.textPrimary }} className="text-base font-black">
+              الدعم والرسائل والإدارة
+            </Text>
+            <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right mt-0.5">
+              أرسل استفسارك أو اقتراحك أو بلاغك وتابع الردود بأمان
+            </Text>
+          </View>
+          <View style={{ backgroundColor: theme.goldSoftBg }} className="w-11 h-11 rounded-2xl items-center justify-center">
+            <Headphones size={20} color={theme.gold} />
+          </View>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,4 +1,4 @@
-import * as SQLite from 'expo-sqlite';
+import type * as SQLiteNS from 'expo-sqlite';
 import { Platform } from 'react-native';
 import {
   classifyQuranTheme,
@@ -15,6 +15,22 @@ import type {
   QuranSurahMeta,
   SelectedTafsirSource,
 } from '@/types/quran';
+
+type SQLiteModule = typeof SQLiteNS;
+let sqliteModuleCache: SQLiteModule | null | undefined;
+
+function getSQLiteModule(): SQLiteModule | null {
+  if (Platform.OS === 'web') return null;
+  if (sqliteModuleCache !== undefined) return sqliteModuleCache;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('expo-sqlite') as SQLiteModule;
+    sqliteModuleCache = mod ?? null;
+  } catch {
+    sqliteModuleCache = null;
+  }
+  return sqliteModuleCache;
+}
 
 type RawAyahTuple = [
   number,
@@ -48,7 +64,7 @@ export interface QuranIntegrityReport {
 }
 
 let bundleCache: RawQuranBundle | null = null;
-let dbInstance: SQLite.SQLiteDatabase | null = null;
+let dbInstance: SQLiteNS.SQLiteDatabase | null = null;
 let initPromise: Promise<void> | null = null;
 let surahListCache: QuranSurahMeta[] | null = null;
 let surahMapCache: Map<number, QuranSurahMeta> | null = null;
@@ -141,7 +157,8 @@ function buildWebMemoryIndices(): void {
 
 function loadSurahsSyncIfPossible(): boolean {
   if (surahMapCache && surahListCache) return true;
-  if (Platform.OS === 'web') return false;
+  const SQLite = getSQLiteModule();
+  if (!SQLite) return false;
 
   try {
     const syncDb = SQLite.openDatabaseSync('nafsi_quran_v2.db');
@@ -178,7 +195,8 @@ export async function ensureQuranDatabaseReady(): Promise<void> {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    if (Platform.OS === 'web') {
+    const SQLite = getSQLiteModule();
+    if (!SQLite) {
       buildWebMemoryIndices();
       return;
     }
@@ -554,7 +572,8 @@ export function getJuzStartPages(): {
 }[] {
   if (juzStartsCache) return juzStartsCache;
 
-  if (Platform.OS !== 'web') {
+  const SQLite = getSQLiteModule();
+  if (SQLite) {
     try {
       const syncDb = SQLite.openDatabaseSync('nafsi_quran_v2.db');
       const rows = syncDb.getAllSync<{

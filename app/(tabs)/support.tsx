@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
 import {
+  ArrowRight,
   CheckCircle2,
   Headphones,
   Lock,
@@ -54,13 +56,15 @@ const CATEGORY_LABELS: { id: TicketCategory; label: string }[] = [
 ];
 
 export default function SupportTab() {
+  const router = useRouter();
   const theme = useNafsiTheme();
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const role = useAuthStore((s) => s.role);
   const deviceId = useAuthStore((s) => s.deviceId);
 
-  const isStaff = role === 'owner' || role === 'moderator';
+  const isOwner = role === 'owner';
+  const isStaff = isOwner || role === 'moderator';
   const effectiveUserId = user?.id ?? `guest-${deviceId || 'local'}`;
   const effectiveName = profile?.displayName ?? 'ضيف نفسي';
 
@@ -75,17 +79,50 @@ export default function SupportTab() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [banDeviceInput, setBanDeviceInput] = useState('');
   const [banReasonInput, setBanReasonInput] = useState('');
+  const mapTicketRow = (r: Record<string, unknown>): SupportTicketItem => ({
+    id: String(r.id),
+    userId: String(r.user_id ?? ''),
+    deviceId: String(r.device_id ?? ''),
+    displayName: String(r.display_name ?? 'مستخدم'),
+    category: (r.category as TicketCategory) ?? 'question',
+    subject: String(r.subject ?? ''),
+    message: String(r.message ?? ''),
+    status: r.status === 'replied' ? 'replied' : 'open',
+    adminReply: typeof r.admin_reply === 'string' ? r.admin_reply : null,
+    createdAt: String(r.created_at ?? new Date().toISOString()),
+  });
 
   const loadData = useCallback(async () => {
+    let localList: SupportTicketItem[] = [];
     try {
       const raw = await AsyncStorage.getItem(LOCAL_TICKETS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as SupportTicketItem[];
-        if (Array.isArray(parsed)) setTickets(parsed);
+        if (Array.isArray(parsed)) localList = parsed;
       }
     } catch {
-      // تجاهل آمن
+      localList = [];
     }
+
+    if (user) {
+      try {
+        const { data: myRows } = await supabase
+          .from('support_tickets')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(25);
+        if (Array.isArray(myRows)) {
+          const cloudMine = myRows.map((r) => mapTicketRow(r as Record<string, unknown>));
+          const seenKeys = new Set(cloudMine.map((t) => `${t.subject}:::${t.message}`));
+          const unsyncedLocal = localList.filter((t) => !seenKeys.has(`${t.subject}:::${t.message}`));
+          localList = [...cloudMine, ...unsyncedLocal].slice(0, 25);
+        }
+      } catch {
+        // محفوظ محلياً قبل تفعيل SQL
+      }
+    }
+    setTickets(localList);
 
     if (isStaff && user) {
       try {
@@ -95,21 +132,7 @@ export default function SupportTab() {
           .order('created_at', { ascending: false })
           .limit(30);
         if (Array.isArray(sTickets)) {
-          setStaffTickets(
-            sTickets.map((r: Record<string, unknown>) => ({
-              id: String(r.id),
-              userId: String(r.user_id ?? ''),
-              deviceId: String(r.device_id ?? ''),
-              displayName: String(r.display_name ?? 'مستخدم'),
-              category: (r.category as TicketCategory) ?? 'question',
-              subject: String(r.subject ?? ''),
-              message: String(r.message ?? ''),
-              status: r.status === 'replied' ? 'replied' : 'open',
-              adminReply:
-                typeof r.admin_reply === 'string' ? r.admin_reply : null,
-              createdAt: String(r.created_at ?? new Date().toISOString()),
-            }))
-          );
+          setStaffTickets(sTickets.map((r) => mapTicketRow(r as Record<string, unknown>)));
         }
       } catch {
         // جدول التذاكر اختياري قبل تفعيل SQL
@@ -183,7 +206,6 @@ export default function SupportTab() {
       }
     }
   };
-
   const handleStaffReply = async (ticketId: string, presetText?: string) => {
     const replyText = (presetText ?? replyDrafts[ticketId] ?? '').trim();
     if (!replyText || !isStaff) return;
@@ -224,7 +246,7 @@ export default function SupportTab() {
   };
 
   const handleLiftBan = async (banId: number) => {
-    if (!isStaff) return;
+    if (!isOwner) return;
     setBannedList((prev) => prev.filter((b) => b.id !== banId));
     try {
       await supabase
@@ -252,26 +274,29 @@ export default function SupportTab() {
               محصور مع الإدارة فقط
             </Text>
           </View>
-          <Text
-            style={{ color: theme.textPrimary }}
-            className="text-2xl font-black"
-          >
-            الدعم والرسائل
-          </Text>
+          <View className="flex-row items-center gap-2.5">
+            <Text style={{ color: theme.textPrimary }} className="text-2xl font-black">
+              الدعم والرسائل
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace('/profile');
+              }}
+              style={{ backgroundColor: theme.surfaceElevated }}
+              className="w-9 h-9 rounded-full items-center justify-center"
+            >
+              <ArrowRight size={18} color={theme.textPrimary} />
+            </Pressable>
+          </View>
         </View>
 
         <View
-          style={{
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-          }}
+          style={{ backgroundColor: theme.surface, borderColor: theme.border }}
           className="rounded-3xl border p-4 mb-5"
         >
           <View className="flex-row items-center justify-end gap-2 mb-3">
-            <Text
-              style={{ color: theme.textPrimary }}
-              className="text-sm font-bold"
-            >
+            <Text style={{ color: theme.textPrimary }} className="text-sm font-bold">
               تذكرة تواصل مباشر مع الإدارة والدعم
             </Text>
             <Headphones size={18} color={theme.gold} />
@@ -285,16 +310,12 @@ export default function SupportTab() {
                   key={c.id}
                   onPress={() => setCategory(c.id)}
                   style={{
-                    backgroundColor: active
-                      ? theme.sage
-                      : theme.surfaceElevated,
+                    backgroundColor: active ? theme.sage : theme.surfaceElevated,
                   }}
                   className="flex-1 rounded-xl py-2 items-center"
                 >
                   <Text
-                    style={{
-                      color: active ? '#FFFFFF' : theme.textPrimary,
-                    }}
+                    style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
                     className="text-[11px] font-bold"
                   >
                     {c.label}
@@ -303,7 +324,6 @@ export default function SupportTab() {
               );
             })}
           </View>
-
           <TextInput
             value={subject}
             onChangeText={setSubject}
@@ -335,10 +355,7 @@ export default function SupportTab() {
           />
 
           {statusNotice ? (
-            <Text
-              style={{ color: theme.sage }}
-              className="text-[11px] font-bold text-right mb-2.5"
-            >
+            <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right mb-2.5">
               {statusNotice}
             </Text>
           ) : null}
@@ -349,71 +366,46 @@ export default function SupportTab() {
             className="flex-row items-center justify-center gap-2 rounded-2xl py-3"
           >
             <Send size={15} color="#FFFFFF" />
-            <Text className="text-white text-xs font-bold">
-              إرسال التذكرة للإدارة
-            </Text>
+            <Text className="text-white text-xs font-bold">إرسال التذكرة للإدارة</Text>
           </Pressable>
         </View>
+
         {tickets.length > 0 ? (
           <View className="mb-6">
-            <Text
-              style={{ color: theme.textPrimary }}
-              className="text-sm font-bold text-right mb-2.5"
-            >
+            <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right mb-2.5">
               رسائلك المرسلة ({tickets.length})
             </Text>
             <View className="gap-2.5">
               {tickets.map((t) => (
                 <View
                   key={t.id}
-                  style={{
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  }}
+                  style={{ backgroundColor: theme.surface, borderColor: theme.border }}
                   className="rounded-2xl border p-3.5"
                 >
                   <View className="flex-row items-center justify-between mb-1">
                     <View
                       style={{
-                        backgroundColor:
-                          t.status === 'replied'
-                            ? theme.sageSoftBg
-                            : theme.goldSoftBg,
+                        backgroundColor: t.status === 'replied' ? theme.sageSoftBg : theme.goldSoftBg,
                       }}
                       className="rounded-full px-2.5 py-0.5"
                     >
                       <Text
-                        style={{
-                          color:
-                            t.status === 'replied' ? theme.sage : theme.gold,
-                        }}
+                        style={{ color: t.status === 'replied' ? theme.sage : theme.gold }}
                         className="text-[10px] font-bold"
                       >
                         {t.status === 'replied' ? 'تم الرد' : 'قيد المراجعة'}
                       </Text>
                     </View>
-                    <Text
-                      style={{ color: theme.textPrimary }}
-                      className="text-xs font-bold"
-                    >
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">
                       {t.subject}
                     </Text>
                   </View>
-                  <Text
-                    style={{ color: theme.textSecondary }}
-                    className="text-xs text-right leading-5"
-                  >
+                  <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
                     {t.message}
                   </Text>
                   {t.adminReply ? (
-                    <View
-                      style={{ backgroundColor: theme.sageSoftBg }}
-                      className="mt-2 rounded-xl p-2.5"
-                    >
-                      <Text
-                        style={{ color: theme.sage }}
-                        className="text-[11px] font-bold text-right"
-                      >
+                    <View style={{ backgroundColor: theme.sageSoftBg }} className="mt-2 rounded-xl p-2.5">
+                      <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">
                         رد الإدارة: {t.adminReply}
                       </Text>
                     </View>
@@ -426,10 +418,7 @@ export default function SupportTab() {
 
         {isStaff ? (
           <View
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.gold,
-            }}
+            style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
             className="rounded-3xl border p-4 gap-4"
           >
             <View className="flex-row items-center justify-between">
@@ -437,10 +426,7 @@ export default function SupportTab() {
                 {profile?.roleLabelAr}
               </Text>
               <View className="flex-row items-center gap-1.5">
-                <Text
-                  style={{ color: theme.textPrimary }}
-                  className="text-sm font-black"
-                >
+                <Text style={{ color: theme.textPrimary }} className="text-sm font-black">
                   لوحة الإشراف الحصرية
                 </Text>
                 <ShieldCheck size={17} color={theme.gold} />
@@ -448,10 +434,7 @@ export default function SupportTab() {
             </View>
 
             <View>
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-xs font-bold text-right mb-2"
-              >
+              <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right mb-2">
                 إدارة حظر الأجهزة المخالفة (banned_devices)
               </Text>
               <TextInput
@@ -495,14 +478,15 @@ export default function SupportTab() {
                   style={{ backgroundColor: theme.surfaceElevated }}
                   className="flex-row items-center justify-between rounded-xl px-3 py-2 mt-1.5"
                 >
-                  <Pressable onPress={() => void handleLiftBan(b.id)}>
-                    <Trash2 size={15} color={theme.coral} />
-                  </Pressable>
+                  {isOwner ? (
+                    <Pressable onPress={() => void handleLiftBan(b.id)}>
+                      <Trash2 size={15} color={theme.coral} />
+                    </Pressable>
+                  ) : (
+                    <View />
+                  )}
                   <View className="items-end flex-1 ml-2">
-                    <Text
-                      style={{ color: theme.textPrimary }}
-                      className="text-[11px] font-mono"
-                    >
+                    <Text style={{ color: theme.textPrimary }} className="text-[11px] font-mono">
                       {b.device_id}
                     </Text>
                     <Text style={{ color: theme.textMuted }} className="text-[10px]">
@@ -514,10 +498,7 @@ export default function SupportTab() {
             </View>
 
             <View>
-              <Text
-                style={{ color: theme.textPrimary }}
-                className="text-xs font-bold text-right mb-2"
-              >
+              <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right mb-2">
                 تذاكر المستفيدين السحابية ({staffTickets.length})
               </Text>
               {staffTickets.map((st) => (
@@ -528,17 +509,11 @@ export default function SupportTab() {
                 >
                   <View className="flex-row items-center justify-between mb-1">
                     <MessageSquare size={13} color={theme.sage} />
-                    <Text
-                      style={{ color: theme.textPrimary }}
-                      className="text-xs font-bold"
-                    >
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">
                       {st.displayName}: {st.subject}
                     </Text>
                   </View>
-                  <Text
-                    style={{ color: theme.textSecondary }}
-                    className="text-[11px] text-right mb-2"
-                  >
+                  <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right mb-2">
                     {st.message}
                   </Text>
                   <View className="flex-row items-center gap-1.5">
@@ -564,10 +539,7 @@ export default function SupportTab() {
                       }
                       placeholder="أو اكتب رداً مخصصاً..."
                       placeholderTextColor={theme.textMuted}
-                      style={{
-                        backgroundColor: theme.surface,
-                        color: theme.textPrimary,
-                      }}
+                      style={{ backgroundColor: theme.surface, color: theme.textPrimary }}
                       className="flex-1 rounded-lg px-2.5 py-1 text-[11px] text-right"
                     />
                     <Pressable

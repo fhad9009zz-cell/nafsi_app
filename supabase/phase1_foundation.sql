@@ -1,9 +1,3 @@
--- ============================================================================
--- نفسي (Nafsi) - المرحلة 1: تأسيس الأمان، الصلاحيات الحصرية، ومنع اللاعب الشبح
--- نفّذ هذا السكربت مرة واحدة داخل Supabase -> SQL Editor
--- ============================================================================
-
--- 1) جدول صلاحيات فريق العمل (المالك والمشرف فقط)
 CREATE TABLE IF NOT EXISTS public.staff_roles (
   user_id UUID PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
@@ -21,7 +15,6 @@ CREATE POLICY "staff_roles_read_own"
   TO authenticated
   USING (auth.uid() = user_id);
 
--- إدراج حسابي المطورين الحصريين المعتمدين
 INSERT INTO public.staff_roles (user_id, email, role, display_name)
 VALUES
   ('16785863-83b3-4e48-ab30-8c1014e3b862', 'nafsicloud1@gmail.com', 'owner', 'مطور نفسي 1'),
@@ -31,7 +24,6 @@ SET email = EXCLUDED.email,
     role = EXCLUDED.role,
     display_name = EXCLUDED.display_name;
 
--- 2) جدول حظر الأجهزة المخالفة (banned_devices)
 CREATE TABLE IF NOT EXISTS public.banned_devices (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   device_id TEXT NOT NULL,
@@ -42,11 +34,6 @@ CREATE TABLE IF NOT EXISTS public.banned_devices (
   banned_by UUID NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
-ALTER TABLE public.banned_devices
-  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ NULL,
-  ADD COLUMN IF NOT EXISTS banned_by UUID NULL;
 
 CREATE INDEX IF NOT EXISTS idx_banned_devices_device_id
   ON public.banned_devices (device_id);
@@ -61,17 +48,11 @@ CREATE POLICY "banned_devices_public_read"
   USING (true);
 
 DROP POLICY IF EXISTS "banned_devices_staff_manage" ON public.banned_devices;
-CREATE POLICY "banned_devices_staff_manage"
+DROP POLICY IF EXISTS "banned_devices_staff_insert" ON public.banned_devices;
+CREATE POLICY "banned_devices_staff_insert"
   ON public.banned_devices
-  FOR ALL
+  FOR INSERT
   TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.staff_roles sr
-      WHERE sr.user_id = auth.uid()
-        AND sr.role IN ('owner', 'moderator')
-    )
-  )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.staff_roles sr
@@ -80,7 +61,36 @@ CREATE POLICY "banned_devices_staff_manage"
     )
   );
 
--- 3) جدول المشاركين الحي في المجالس (داعم لمحرك منع اللاعب الشبح)
+DROP POLICY IF EXISTS "banned_devices_owner_update" ON public.banned_devices;
+CREATE POLICY "banned_devices_owner_update"
+  ON public.banned_devices
+  FOR UPDATE
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.staff_roles sr
+      WHERE sr.user_id = auth.uid() AND sr.role = 'owner'
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.staff_roles sr
+      WHERE sr.user_id = auth.uid() AND sr.role = 'owner'
+    )
+  );
+
+DROP POLICY IF EXISTS "banned_devices_owner_delete" ON public.banned_devices;
+CREATE POLICY "banned_devices_owner_delete"
+  ON public.banned_devices
+  FOR DELETE
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.staff_roles sr
+      WHERE sr.user_id = auth.uid() AND sr.role = 'owner'
+    )
+  );
+
 CREATE TABLE IF NOT EXISTS public.room_participants (
   room_id TEXT NOT NULL,
   user_id TEXT NOT NULL,

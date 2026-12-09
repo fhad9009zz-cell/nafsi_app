@@ -15,6 +15,5 @@ jobs:
             echo "Secrets not set yet; skipping ping cleanly."
             exit 0
           fi
-          curl -s -f "${{ secrets.SUPABASE_URL }}/rest/v1/staff_roles?select=role&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
+          curl -s -f "${{ secrets.SUPABASE_URL }}/rest/v1/majlis_rooms?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}"
