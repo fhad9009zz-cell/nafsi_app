@@ -261,43 +261,52 @@ export function detectWaqfMarksInText(
   return found;
 }
 
+export const SIX_THEMATIC_AXES: readonly QuranThemeCategory[] = [
+  'aqeedah',
+  'ahkam',
+  'stories',
+  'paradise',
+  'hellfire',
+  'dua',
+];
+
 export function classifyQuranTheme(
   cleanText: string,
   surah?: number
 ): QuranThemeCategory {
   if (
     /^(ربنا|رب |ربي |اللهم|اهدنا|اغفر لنا|سبحان)/.test(cleanText) ||
-    /(ربنا اغفر|ربنا اتنا|ربنا لا تزغ|ربنا تقبل|رب اشرح لي|اني مسني|لا اله الا انت سبحانك)/.test(cleanText)
+    /(ربنا اغفر|ربنا اتنا|ربنا لا تزغ|ربنا تقبل|رب اشرح لي|اني مسني|لا اله الا انت سبحانك|يا ايها المزمل|يا ايها المدثر)/.test(cleanText)
   ) {
     return 'dua';
   }
   if (
-    /(كتب عليكم|حرمت عليكم|احل لكم|اقيموا الصلاه|اتوا الزكاه|فان طلقها|الميراث|الوصيه|القصاص|فكفارته|فديه|فاجلدوا|تلك حدود الله|واوفوا بالعهد|اذا تداينتم|يا ايها الذين امنوا اذا)/.test(cleanText)
-  ) {
-    return 'ahkam';
-  }
-  if (
-    /(اذ قال|واذ قال|وناديناه|فاوحينا الي|موسي|عيسي|ابراهيم|نوح|يوسف|داوود|سليمان|يونس|فرعون|بني اسرائيل|القي عصاك|قالت نمله|اصحاب الكهف|ذي القرنين|لقمان)/.test(cleanText)
+    /(اذ قال|واذ قال|وناديناه|فاوحينا الي|موسي|عيسي|ابراهيم|نوح|يوسف|داوود|سليمان|يونس|فرعون|بني اسرائيل|القي عصاك|قالت نمله|اصحاب الكهف|ذي القرنين|لقمان|شعيب|هود|صالح|لوط)/.test(cleanText)
   ) {
     return 'stories';
   }
   if (
-    /(خلق السماوات|والسماوات والارض|يجعل الليل|الشمس والقمر|والجبال|ينزل من السماء ماء|افلا ينظرون|افلا يتدبرون|افلا تعقلون|ايات لقوم|والفلك التي تجري|اختلاف الليل والنهار)/.test(cleanText)
+    /(جهنم|النار|السعير|الحطمه|سقر|الهاويه|عذاب اليم|عذاب مهين|عذاب عظيم|بئس المصير|ويل ل|الجحيم|الحميم|زقوم|اشهدوا)/.test(cleanText)
   ) {
-    return 'cosmic';
+    return 'hellfire';
   }
   if (
-    /(لا اله الا هو|لا اله الا الله|قل هو الله احد|توحيد|يعلم ما في السماوات|وهو علي كل شيء قدير|الرحمن الرحيم|الملك القدوس|يؤمنون بالغيب|البعث|القيامه|الحساب|جنات|جهنم|الملائكه)/.test(cleanText) ||
+    /(جنات|الجنه|الفردوس|النعيم|تبشر|بشري|طوبي|رضوان|المتقين لهم|اصحاب اليمين|لا خوف عليهم|نعم اجر|فاز|فوزا عظيما|حور عين)/.test(cleanText)
+  ) {
+    return 'paradise';
+  }
+  if (
+    /(كتب عليكم|حرمت عليكم|احل لكم|اقيموا الصلاه|اتوا الزكاه|فان طلقها|الميراث|الوصيه|القصاص|فكفارته|فديه|فاجلدوا|تلك حدود الله|واوفوا بالعهد|اذا تداينتم|يا ايها الذين امنوا|وبالوالدين|الامانات|العدل|ولا تجسسوا|ولا يغتب|الصدق|الصابرين)/.test(cleanText)
+  ) {
+    return 'ahkam';
+  }
+  if (
+    /(لا اله الا هو|لا اله الا الله|قل هو الله احد|توحيد|يعلم ما في السماوات|وهو علي كل شيء قدير|الرحمن الرحيم|الملك القدوس|يؤمنون بالغيب|البعث|القيامه|خلق السماوات|الشمس والقمر)/.test(cleanText) ||
     surah === 112
   ) {
     return 'aqeedah';
   }
-  if (
-    /(وبالوالدين احسانا|الصدق|الصابرين|المتقين|المحسنين|ولا تجسسوا|ولا يغتب|قولا معروفا|ادفع بالتي هي احسن|ولا تمش في الارض مرحا|الامانات|العدل والاحسان|الرحمه|التقوي)/.test(cleanText)
-  ) {
-    return 'akhlaq';
-  }
-  return 'general';
+  return 'aqeedah';
 }
 
 export function getQuranThemeMeta(
@@ -306,40 +315,42 @@ export function getQuranThemeMeta(
 ): { color: string; bgSoft: string; labelAr: string } | null {
   switch (category) {
     case 'aqeedah':
+    case 'cosmic':
       return {
-        color: isNight ? '#6BA3BE' : '#4E8098',
-        bgSoft: isNight ? 'rgba(107, 163, 190, 0.14)' : 'rgba(78, 128, 152, 0.10)',
-        labelAr: 'العقيدة والتوحيد',
+        color: isNight ? '#D1AC63' : '#B8924A',
+        bgSoft: isNight ? 'rgba(209, 172, 99, 0.12)' : 'rgba(184, 146, 74, 0.08)',
+        labelAr: 'العقيدة والتوحيد والأسماء',
       };
     case 'ahkam':
+    case 'akhlaq':
       return {
-        color: isNight ? '#C8A45D' : '#B8924A',
-        bgSoft: isNight ? 'rgba(200, 164, 93, 0.14)' : 'rgba(184, 146, 74, 0.10)',
-        labelAr: 'الأحكام والتشريعات',
+        color: isNight ? '#75B290' : '#5E8C72',
+        bgSoft: isNight ? 'rgba(117, 178, 144, 0.12)' : 'rgba(94, 140, 114, 0.08)',
+        labelAr: 'الأحكام والفرائض والآداب',
       };
     case 'stories':
       return {
-        color: isNight ? '#C9956B' : '#9C6842',
-        bgSoft: isNight ? 'rgba(201, 149, 107, 0.14)' : 'rgba(156, 104, 66, 0.10)',
-        labelAr: 'القصص والعِبر',
+        color: isNight ? '#7DA7BE' : '#5B8196',
+        bgSoft: isNight ? 'rgba(125, 167, 190, 0.12)' : 'rgba(91, 129, 150, 0.08)',
+        labelAr: 'القصص القرآني والأنبياء',
       };
-    case 'akhlaq':
+    case 'paradise':
       return {
-        color: isNight ? '#6EA888' : '#5E8C72',
-        bgSoft: isNight ? 'rgba(110, 168, 136, 0.14)' : 'rgba(94, 140, 114, 0.10)',
-        labelAr: 'الأخلاق والسلوك',
+        color: isNight ? '#45BA8A' : '#2E8E68',
+        bgSoft: isNight ? 'rgba(69, 186, 138, 0.12)' : 'rgba(46, 142, 104, 0.08)',
+        labelAr: 'الجنة والنعيم والبشائر',
       };
-    case 'cosmic':
+    case 'hellfire':
       return {
-        color: isNight ? '#5EB5AE' : '#3B827C',
-        bgSoft: isNight ? 'rgba(94, 181, 174, 0.14)' : 'rgba(59, 130, 124, 0.10)',
-        labelAr: 'السنن الكونية والتفكر',
+        color: isNight ? '#BD6D79' : '#944854',
+        bgSoft: isNight ? 'rgba(189, 109, 121, 0.13)' : 'rgba(148, 72, 84, 0.08)',
+        labelAr: 'النار والوعيد والإنذار',
       };
     case 'dua':
       return {
-        color: isNight ? '#9E8CC2' : '#7E6B9E',
-        bgSoft: isNight ? 'rgba(158, 140, 194, 0.14)' : 'rgba(126, 107, 158, 0.10)',
-        labelAr: 'الدعاء والمناجاة',
+        color: isNight ? '#A18EC4' : '#7A6898',
+        bgSoft: isNight ? 'rgba(161, 142, 196, 0.13)' : 'rgba(122, 104, 152, 0.09)',
+        labelAr: 'الدعاء والمناجاة والرقائق',
       };
     default:
       return null;

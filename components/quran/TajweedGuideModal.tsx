@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 import { getTajweedRuleColor, TAJWEED_PALETTES_INFO, TAJWEED_RULES_META } from '@/data/tajweedGlossary';
-import { getQuranThemeMeta } from '@/data/waqfGlossary';
+import { getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
 import { verifyQuranDatabaseIntegrity, type QuranIntegrityReport } from '@/lib/quranDb';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { QuranThemeCategory, TajweedRuleKey } from '@/types/quran';
@@ -19,7 +19,7 @@ const FEATURED_RULES: TajweedRuleKey[] = [
   'madd_2', 'hamzat_wasl', 'lam_shamsiyyah', 'silent',
 ];
 
-const THEME_CATEGORIES: QuranThemeCategory[] = ['aqeedah', 'ahkam', 'stories', 'akhlaq', 'cosmic', 'dua'];
+const THEME_CATEGORIES = SIX_THEMATIC_AXES;
 
 export function TajweedGuideModal({ visible, onClose }: TajweedGuideModalProps) {
   const theme = useNafsiTheme();
@@ -72,7 +72,7 @@ export function TajweedGuideModal({ visible, onClose }: TajweedGuideModalProps) 
                 <Switch value={tajweedEnabled} onValueChange={toggleTajweed} trackColor={{ false: theme.border, true: theme.sage }} />
                 <View className="flex-row items-center gap-2">
                   <Text style={{ color: theme.textPrimary }} className="text-sm font-bold">
-                    تلوين أحكام التجويد (Skia HarfBuzz)
+                    تلوين أحكام التجويد (نطق وتطبيق)
                   </Text>
                   <Sparkles size={16} color={theme.sage} />
                 </View>

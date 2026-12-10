@@ -16,6 +16,7 @@ export interface QuranAudioCommand {
   loopStartAyah?: number;
   loopEndAyah?: number;
   repeatTarget?: number;
+  playbackRate?: number;
 }
 
 interface QuranAudioState {
@@ -43,7 +44,8 @@ interface QuranAudioState {
   ) => void;
   playSingleAyah: (
     ayah: QuranAyahRecord,
-    reciterId: QuranReciterId
+    reciterId: QuranReciterId,
+    playbackRate?: number
   ) => void;
   startHifzLoop: (params: {
     surah: number;
@@ -107,7 +109,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
     });
   },
 
-  playSingleAyah: (ayah, reciterId) => {
+  playSingleAyah: (ayah, reciterId, playbackRate = 1) => {
     cmdSeq += 1;
     set({
       isActive: true,
@@ -127,6 +129,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
         ayah: ayah.ayah,
         page: ayah.page,
         mode: 'single_ayah',
+        playbackRate,
       },
     });
   },

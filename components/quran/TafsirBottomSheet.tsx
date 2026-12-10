@@ -363,6 +363,7 @@ export function TafsirBottomSheet({
             <QuranEncyclopediaLinkCard
               surah={ayah.surah}
               ayah={ayah.ayah}
+              themeCategory={ayah.themeCategory}
               onCloseSheet={onClose}
             />
             <View className="flex-row items-center gap-2">

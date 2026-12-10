@@ -1,0 +1,182 @@
+import * as Notifications from 'expo-notifications';
+import * as SQLite from 'expo-sqlite';
+import moment from 'moment-hijri';
+import { Platform } from 'react-native';
+import { NAFILAH_CHANNEL_ID } from '@/lib/adhanChannelMeta';
+import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { useNafsiStore } from '@/store/useNafsiStore';
+
+export type WirdPresetId = 'khatmah_30' | 'khatmah_15' | 'daily_quarter' | 'daily_page' | 'daily_surahs';
+
+export interface WirdPlanState {
+  preset: WirdPresetId;
+  currentPage: number;
+  dailyPages: number;
+  reminderHour: number;
+  wifiOnlyAudio: boolean;
+  lastCompletedHijri: string;
+  tajweedUnlockedStage: number;
+}
+
+export interface HifzSrsCard {
+  id: string;
+  surah: number;
+  startAyah: number;
+  endAyah: number;
+  page: number;
+  labelAr: string;
+  easeFactor: number;
+  intervalDays: number;
+  repetitions: number;
+  nextReviewMs: number;
+  lastRating: number;
+}
+
+export const WIRD_PRESETS: readonly { id: WirdPresetId; titleAr: string; dailyPages: number; descAr: string }[] = [
+  { id: 'khatmah_30', titleAr: 'ختمة شهرية', dailyPages: 20, descAr: 'جزء كامل يومياً (20 صفحة)' },
+  { id: 'khatmah_15', titleAr: 'ختمة في أسبوعين', dailyPages: 40, descAr: 'جزآن يومياً (40 صفحة)' },
+  { id: 'daily_quarter', titleAr: 'ربع حزب يومياً', dailyPages: 3, descAr: 'ورد ميسّر (~3 صفحات)' },
+  { id: 'daily_page', titleAr: 'صفحة يومياً', dailyPages: 1, descAr: 'أحب الأعمال أدومها وإن قل' },
+  { id: 'daily_surahs', titleAr: 'السور اليومية', dailyPages: 4, descAr: 'الملك والسجدة والكهف والمعوذات' },
+];
+
+const PLANNER_DB_NAME = 'nafsi_quran_planner_v1.db';
+const DB_OPTS = { useNewConnection: true } as const;
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let readyPromise: Promise<void> | null = null;
+
+async function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) dbPromise = SQLite.openDatabaseAsync(PLANNER_DB_NAME, DB_OPTS);
+  return dbPromise;
+}
+
+export function getTodayHijriKey(): string {
+  const m = moment();
+  return `${m.iYear()}-${m.iMonth() + 1}-${m.iDate()}`;
+}
+
+export async function ensurePlannerReady(): Promise<void> {
+  if (readyPromise) return readyPromise;
+  readyPromise = (async () => {
+    const db = await getDb();
+    await db.execAsync(`
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS wird_plan (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        preset TEXT NOT NULL, current_page INTEGER NOT NULL, daily_pages INTEGER NOT NULL,
+        reminder_hour INTEGER NOT NULL, wifi_only_audio INTEGER NOT NULL DEFAULT 1,
+        last_completed_hijri TEXT NOT NULL DEFAULT '', tajweed_stage INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE TABLE IF NOT EXISTS hifz_srs (
+        id TEXT PRIMARY KEY NOT NULL, surah INTEGER NOT NULL, start_ayah INTEGER NOT NULL,
+        end_ayah INTEGER NOT NULL, page INTEGER NOT NULL, label_ar TEXT NOT NULL,
+        ease_factor REAL NOT NULL, interval_days INTEGER NOT NULL, repetitions INTEGER NOT NULL,
+        next_review_ms INTEGER NOT NULL, last_rating INTEGER NOT NULL DEFAULT 0
+      );
+    `);
+    await db.runAsync(
+      'INSERT OR IGNORE INTO wird_plan (id, preset, current_page, daily_pages, reminder_hour, wifi_only_audio, last_completed_hijri, tajweed_stage) VALUES (1, ?, 1, 20, 6, 1, ?, 1)',
+      ['khatmah_30', '']
+    );
+  })();
+  return readyPromise;
+}
+
+export async function getWirdPlanStateAsync(): Promise<WirdPlanState> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const row = await db.getFirstAsync<{
+    preset: WirdPresetId; current_page: number; daily_pages: number;
+    reminder_hour: number; wifi_only_audio: number; last_completed_hijri: string; tajweed_stage: number;
+  }>('SELECT * FROM wird_plan WHERE id = 1');
+  if (!row) {
+    return { preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, lastCompletedHijri: '', tajweedUnlockedStage: 1 };
+  }
+  return {
+    preset: row.preset, currentPage: row.current_page, dailyPages: row.daily_pages,
+    reminderHour: row.reminder_hour, wifiOnlyAudio: row.wifi_only_audio === 1,
+    lastCompletedHijri: row.last_completed_hijri, tajweedUnlockedStage: row.tajweed_stage,
+  };
+}
+
+export async function saveWirdPlanSelectionAsync(preset: WirdPresetId, startPage: number, reminderHour: number, wifiOnlyAudio: boolean): Promise<WirdPlanState> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const meta = WIRD_PRESETS.find((p) => p.id === preset) ?? WIRD_PRESETS[0];
+  const safePage = Math.max(1, Math.min(604, startPage));
+  await db.runAsync(
+    'UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, reminder_hour = ?, wifi_only_audio = ? WHERE id = 1',
+    [preset, safePage, meta.dailyPages, Math.max(0, Math.min(23, reminderHour)), wifiOnlyAudio ? 1 : 0]
+  );
+  if (Platform.OS !== 'web') {
+    try {
+      await Notifications.scheduleNotificationAsync({
+        identifier: 'nafsi-daily-wird-plan',
+        content: { title: `وردك اليومي (${meta.titleAr})`, body: `مقدار اليوم: من ص ${safePage} (${meta.dailyPages} صفحة).` },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.max(0, Math.min(23, reminderHour)), minute: 0, channelId: NAFILAH_CHANNEL_ID },
+      });
+    } catch { /* ignore on unsupported */ }
+  }
+  return getWirdPlanStateAsync();
+}
+
+export async function checkAndAutoCompleteWirdOnPageAsync(viewedPage: number): Promise<boolean> {
+  const plan = await getWirdPlanStateAsync();
+  const todayHijri = getTodayHijriKey();
+  if (plan.lastCompletedHijri === todayHijri) return false;
+  const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
+  if (viewedPage < targetEnd) return false;
+  const db = await getDb();
+  const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
+  await db.runAsync('UPDATE wird_plan SET current_page = ?, last_completed_hijri = ? WHERE id = 1', [nextPage, todayHijri]);
+  const gKey = formatGregorianDateKey(new Date());
+  const store = useNafsiStore.getState();
+  if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
+    store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي ورحلة القارئ المتقن');
+  }
+  return true;
+}
+
+export async function unlockTajweedStageAsync(completedStage: number): Promise<number> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const cur = await getWirdPlanStateAsync();
+  const next = Math.min(6, Math.max(cur.tajweedUnlockedStage, completedStage + 1));
+  await db.runAsync('UPDATE wird_plan SET tajweed_stage = ? WHERE id = 1', [next]);
+  return next;
+}
+
+export async function addSrsCardAsync(surah: number, startAyah: number, endAyah: number, page: number, labelAr: string): Promise<void> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const id = `${surah}:${startAyah}-${endAyah}`;
+  await db.runAsync(
+    'INSERT OR IGNORE INTO hifz_srs (id, surah, start_ayah, end_ayah, page, label_ar, ease_factor, interval_days, repetitions, next_review_ms, last_rating) VALUES (?, ?, ?, ?, ?, ?, 2.5, 1, 0, ?, 0)',
+    [id, surah, startAyah, endAyah, page, labelAr, Date.now()]
+  );
+}
+
+export async function getDueAndAllSrsCardsAsync(): Promise<HifzSrsCard[]> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    id: string; surah: number; start_ayah: number; end_ayah: number; page: number; label_ar: string;
+    ease_factor: number; interval_days: number; repetitions: number; next_review_ms: number; last_rating: number;
+  }>('SELECT * FROM hifz_srs ORDER BY next_review_ms ASC');
+  return rows.map((r) => ({
+    id: r.id, surah: r.surah, startAyah: r.start_ayah, endAyah: r.end_ayah, page: r.page, labelAr: r.label_ar,
+    easeFactor: r.ease_factor, intervalDays: r.interval_days, repetitions: r.repetitions, nextReviewMs: r.next_review_ms, lastRating: r.last_rating,
+  }));
+}
+
+export async function reviewSrsCardAsync(id: string, rating: 1 | 2 | 3): Promise<void> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ ease_factor: number; interval_days: number; repetitions: number }>('SELECT ease_factor, interval_days, repetitions FROM hifz_srs WHERE id = ?', [id]);
+  if (!row) return;
+  let reps = rating === 1 ? 0 : row.repetitions + 1;
+  let interval = rating === 1 ? 1 : reps === 1 ? 1 : reps === 2 ? 3 : Math.round(row.interval_days * row.ease_factor);
+  if (rating === 3 && reps === 1) interval = 4;
+  const ease = Math.max(1.3, row.ease_factor + (rating === 3 ? 0.12 : rating === 2 ? 0 : -0.25));
+  await db.runAsync('UPDATE hifz_srs SET ease_factor = ?, interval_days = ?, repetitions = ?, next_review_ms = ?, last_rating = ? WHERE id = ?', [ease, interval, reps, Date.now() + interval * 86_400_000, rating, id]);
+}

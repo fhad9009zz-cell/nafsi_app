@@ -1,0 +1,91 @@
+import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
+import { getEveryAyahUrl } from '@/lib/quranAudioTimings';
+import { getSurahAyahs } from '@/lib/quranDb';
+import type { QuranReciterId } from '@/types/quran';
+
+export const DAILY_OFFLINE_SURAHS = [
+  { surah: 1, labelAr: 'سورة الفاتحة' },
+  { surah: 18, labelAr: 'سورة الكهف' },
+  { surah: 32, labelAr: 'سورة السجدة' },
+  { surah: 36, labelAr: 'سورة يس' },
+  { surah: 67, labelAr: 'سورة الملك' },
+  { surah: 112, labelAr: 'الإخلاص والمعوذتان' },
+] as const;
+
+const CACHE_BASE = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}nafsi_audio_cache/`;
+
+function ayahFilePath(reciterId: QuranReciterId, surah: number, ayah: number): string {
+  const sPad = String(surah).padStart(3, '0');
+  const aPad = String(ayah).padStart(3, '0');
+  return `${CACHE_BASE}${reciterId}/${sPad}${aPad}.mp3`;
+}
+
+export async function getCachedAyahAudioUriAsync(
+  reciterId: QuranReciterId,
+  surah: number,
+  ayah: number
+): Promise<string | null> {
+  if (Platform.OS === 'web' || !CACHE_BASE) return null;
+  try {
+    const uri = ayahFilePath(reciterId, surah, ayah);
+    const info = await FileSystem.getInfoAsync(uri);
+    return info.exists ? uri : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function downloadSurahForOfflineAsync(
+  reciterId: QuranReciterId,
+  surah: number,
+  onProgress?: (done: number, total: number) => void
+): Promise<{ ok: boolean; downloaded: number; messageAr: string }> {
+  if (Platform.OS === 'web') {
+    return { ok: false, downloaded: 0, messageAr: 'التنزيل متاح على تطبيق الهاتف فقط.' };
+  }
+  const effectiveReciter: QuranReciterId = getEveryAyahUrl(reciterId, surah, 1) ? reciterId : 'MaherAlMuaiqly128kbps';
+  const dir = `${CACHE_BASE}${effectiveReciter}/`;
+  try {
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+    const ayahs = await getSurahAyahs(surah);
+    let done = 0;
+    for (const a of ayahs) {
+      const dest = ayahFilePath(effectiveReciter, surah, a.ayah);
+      const info = await FileSystem.getInfoAsync(dest);
+      if (!info.exists) {
+        const url = getEveryAyahUrl(effectiveReciter, surah, a.ayah);
+        if (url) await FileSystem.downloadAsync(url, dest);
+      }
+      done += 1;
+      onProgress?.(done, ayahs.length);
+    }
+    return { ok: true, downloaded: done, messageAr: 'تم تنزيل السورة للقراءة والاستماع بلا إنترنت.' };
+  } catch {
+    return { ok: false, downloaded: 0, messageAr: 'تعذر الاتصال الآن؛ تأكد من شبكة Wi-Fi وأعد المحاولة.' };
+  }
+}
+
+export async function getAudioCacheStatsAsync(reciterId: QuranReciterId): Promise<{ filesCount: number }> {
+  if (Platform.OS === 'web') return { filesCount: 0 };
+  const effectiveReciter: QuranReciterId = getEveryAyahUrl(reciterId, 1, 1) ? reciterId : 'MaherAlMuaiqly128kbps';
+  try {
+    const dir = `${CACHE_BASE}${effectiveReciter}/`;
+    const info = await FileSystem.getInfoAsync(dir);
+    if (!info.exists) return { filesCount: 0 };
+    const files = await FileSystem.readDirectoryAsync(dir);
+    return { filesCount: files.length };
+  } catch {
+    return { filesCount: 0 };
+  }
+}
+
+export async function clearOfflineAudioCacheAsync(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const info = await FileSystem.getInfoAsync(CACHE_BASE);
+    if (info.exists) await FileSystem.deleteAsync(CACHE_BASE, { idempotent: true });
+  } catch {
+    // ignore
+  }
+}

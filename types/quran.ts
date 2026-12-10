@@ -2,9 +2,11 @@ export type QuranThemeCategory =
   | 'aqeedah'
   | 'ahkam'
   | 'stories'
+  | 'paradise'
+  | 'hellfire'
+  | 'dua'
   | 'akhlaq'
   | 'cosmic'
-  | 'dua'
   | 'general';
 
 export type MushafViewMode = 'mushaf_page' | 'verse_cards' | 'compact_flow';

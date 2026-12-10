@@ -11,16 +11,18 @@ import {
 import { DREAM_QURAN_MODELS } from '@/data/dreamEtiquetteData';
 import { PROPHETS_QURAN_TIMELINE } from '@/data/prophetsEncyclopediaData';
 import { getEncyclopediaLinksForAyah } from '@/lib/quranEncyclopediaBridge';
+import type { QuranThemeCategory } from '@/types/quran';
 
 interface QuranEncyclopediaLinkCardProps {
   surah: number;
   ayah: number;
+  themeCategory?: QuranThemeCategory;
   onCloseSheet: () => void;
 }
 
 const GAZE_ANCHOR_IDS = new Set(['mod_q_noor_30', 'mod_q_yusuf_23', 'mod_q_qasas_25']);
 
-export function QuranEncyclopediaLinkCard({ surah, ayah, onCloseSheet }: QuranEncyclopediaLinkCardProps) {
+export function QuranEncyclopediaLinkCard({ surah, ayah, themeCategory, onCloseSheet }: QuranEncyclopediaLinkCardProps) {
   const theme = useNafsiTheme();
   const router = useRouter();
   const links = useMemo(() => getEncyclopediaLinksForAyah(surah, ayah), [surah, ayah]);
@@ -49,8 +51,14 @@ export function QuranEncyclopediaLinkCard({ surah, ayah, onCloseSheet }: QuranEn
     if (sihr || ruq) {
       out.push({ labelAr: 'الرقية والتحصين', pathname: '/ruqyah', params: { tab: sihr ? 'bidah' : 'ruqyah' } });
     }
+    if (themeCategory === 'stories' && !out.some((o) => o.pathname === '/prophets')) {
+      out.push({ labelAr: 'قصص الأنبياء والمتون', pathname: '/prophets', params: { tab: 'timeline' } });
+    }
+    if (themeCategory === 'dua' && !out.some((o) => o.pathname === '/duas')) {
+      out.push({ labelAr: 'الأدعية والمناجاة', pathname: '/duas', params: { tab: 'duas' } });
+    }
     return out;
-  }, [surah, ayah]);
+  }, [surah, ayah, themeCategory]);
 
   if (!links.hasAny && sectionLinks.length === 0) return null;
 
