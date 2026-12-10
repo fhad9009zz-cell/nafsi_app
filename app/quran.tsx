@@ -194,7 +194,7 @@ export default function QuranMushafScreen() {
 
   useEffect(() => {
     if (!thematicColoringEnabled || thematicScheme === 'general_axes' || pageAyahs.length === 0) {
-      setQuranThemeRanges([]);
+      setQuranThemeRanges((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     let active = true;

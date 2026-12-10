@@ -1,9 +1,9 @@
 import { Compass } from 'lucide-react-native';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
+import { evaluateTravelStatus, type TravelStayIntent } from '@/lib/travelFiqh';
 import { useTravelStore } from '@/store/useTravelStore';
-import type { TravelStayIntent } from '@/lib/travelFiqh';
 
 const INTENT_BTNS: { id: TravelStayIntent; label: string }[] = [
   { id: 'four_days_or_less', label: '٤ أيام فأقل (قصر)' },
@@ -16,8 +16,7 @@ export function TravelStatusBanner() {
   const lastDistanceKm = useTravelStore((s) => s.lastDistanceKm);
   const stayIntent = useTravelStore((s) => s.stayIntent);
   const setStayIntent = useTravelStore((s) => s.setStayIntent);
-  const getTravelEvaluation = useTravelStore((s) => s.getTravelEvaluation);
-  const evalRes = getTravelEvaluation();
+  const evalRes = useMemo(() => evaluateTravelStatus(lastDistanceKm, stayIntent), [lastDistanceKm, stayIntent]);
 
   if (!evalRes.isTravelDistanceReached) return null;
 

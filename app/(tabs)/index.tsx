@@ -25,6 +25,7 @@ import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDail
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useFastingStore } from '@/store/useFastingStore';
 import { computeEnvironmentEvolution, useNafsiStore } from '@/store/useNafsiStore';
+import { evaluateTravelStatus } from '@/lib/travelFiqh';
 import { useTravelStore } from '@/store/useTravelStore';
 import type { SmartActionWindow } from '@/types/phase2';
 
@@ -67,7 +68,9 @@ export default function NafsiHomeTab() {
   const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
   const qadaOwed = useFastingStore((s) => s.qadaOwedCount);
   const excuseModeActive = useFastingStore((s) => s.excuseModeActive);
-  const travelEval = useTravelStore((s) => s.getTravelEvaluation());
+  const travelDistanceKm = useTravelStore((s) => s.lastDistanceKm);
+  const travelStayIntent = useTravelStore((s) => s.stayIntent);
+  const travelEval = useMemo(() => evaluateTravelStatus(travelDistanceKm, travelStayIntent), [travelDistanceKm, travelStayIntent]);
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [whisperText, setWhisperText] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState('');
