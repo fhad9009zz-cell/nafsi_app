@@ -52,7 +52,7 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
   height,
 }: CosmicDhikrSceneProps) {
   const w = Math.max(280, width);
-  const h = Math.max(190, height);
+  const h = Math.max(145, height);
   const graphicsQuality = useAppPrefsStore((s) => s.graphicsQuality);
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const progress = Math.max(0, Math.min(1, count / Math.max(1, target)));
@@ -100,12 +100,9 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
         h * 0.16
       } ${w * 0.64} ${h * 0.44} L ${w * 0.64} ${h * 0.88} Z`
     );
-    const chainLeft = Skia.Path.MakeFromSVGString(
-      `M ${w * 0.5} ${h * 0.5 - 76} A 76 76 0 0 0 ${w * 0.5} ${h * 0.5 + 76}`
-    );
-    const chainRight = Skia.Path.MakeFromSVGString(
-      `M ${w * 0.5} ${h * 0.5 - 76} A 76 76 0 0 1 ${w * 0.5} ${h * 0.5 + 76}`
-    );
+    const cr = Math.min(68, Math.round(h * 0.41));
+    const chainLeft = Skia.Path.MakeFromSVGString(`M ${w * 0.5} ${h * 0.5 - cr} A ${cr} ${cr} 0 0 0 ${w * 0.5} ${h * 0.5 + cr}`);
+    const chainRight = Skia.Path.MakeFromSVGString(`M ${w * 0.5} ${h * 0.5 - cr} A ${cr} ${cr} 0 0 1 ${w * 0.5} ${h * 0.5 + cr}`);
     const scalePillar = Skia.Path.MakeFromSVGString(
       `M ${w * 0.486} ${h * 0.76} L ${w * 0.493} ${h * 0.26} L ${
         w * 0.507

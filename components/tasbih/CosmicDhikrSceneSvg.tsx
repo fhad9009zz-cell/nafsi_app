@@ -52,7 +52,7 @@ export function CosmicDhikrSceneSvg({
   }));
 
   const w = Math.max(280, width);
-  const h = Math.max(190, height);
+  const h = Math.max(145, height);
   const tilt = progress * 14;
 
   return (

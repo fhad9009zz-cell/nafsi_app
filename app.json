@@ -73,7 +73,10 @@
             "./assets/sounds/adhan_mansour_zahrani.mp3",
             "./assets/sounds/adhan_raad_kurdi.mp3",
             "./assets/sounds/adhan_muhammad_marwan.mp3",
-            "./assets/sounds/nafsi_adhan_chime.wav"
+            "./assets/sounds/nafsi_adhan_chime.wav",
+            "./assets/sounds/adhan_alafasy.mp3",
+            "./assets/sounds/adhan_makkah_fajr.mp3",
+            "./assets/sounds/adhan_madinah_fajr.mp3"
           ]
         }
       ],

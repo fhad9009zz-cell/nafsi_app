@@ -7,7 +7,8 @@ import { SettingsBottomSheet, SettingToggleRow } from '@/components/settings/Set
 import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
-import { rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
+import { MUEZZIN_CHANNEL_MAP, rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
+import type { MuezzinChoice } from '@/types/settings';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
@@ -72,6 +73,15 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
       {locStatus ? <Text style={{ color: theme.sage }} className="text-[11px] text-right mb-1">{locStatus}</Text> : null}
 
       <SettingToggleRow label="تفعيل أذان الصلوات الخمس" hint="منبّه دخول الوقت بصوت المؤذن المختار" value={prefs.adhanEnabled} onValueChange={(v) => { prefs.setAdhanEnabled(v); syncAll(); }} />
+      <View className="py-2 gap-1.5">
+        <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">صوت المؤذن</Text>
+        <View className="flex-row-reverse flex-wrap gap-1.5">
+          {(Object.keys(MUEZZIN_CHANNEL_MAP) as MuezzinChoice[]).map((id) => {
+            const act = prefs.muezzin === id;
+            return <Pressable key={id} onPress={() => { prefs.setMuezzin(id); syncAll(); }} style={{ backgroundColor: act ? theme.gold : theme.surfaceElevated, borderColor: act ? theme.gold : theme.border }} className="rounded-xl border px-2.5 py-1.5"><Text style={{ color: act ? theme.onGold : theme.textPrimary }} className="text-[11px] font-bold">{MUEZZIN_CHANNEL_MAP[id].labelAr.replace('أذان ', '')}</Text></Pressable>;
+          })}
+        </View>
+      </View>
       <SettingToggleRow label="تذكير قبل الصلاة بـ 5 دقائق" value={prefs.preReminderMinutes > 0} onValueChange={(v) => { prefs.updatePrefs({ preReminderMinutes: v ? 5 : 0, preReminderEnabled: v }); syncAll(); }} />
       <SettingToggleRow label="تنبيه الإقامة (بعد الأذان بـ 15 دقيقة)" value={prefs.iqamahReminderMinutes > 0} onValueChange={(v) => { prefs.updatePrefs({ iqamahReminderMinutes: v ? 15 : 0 }); syncAll(); }} />
       <SettingToggleRow label="وضع الهدوء أثناء الصلاة (20 دقيقة)" value={prefs.quietDuringPrayer} onValueChange={(v) => prefs.updatePrefs({ quietDuringPrayer: v })} />

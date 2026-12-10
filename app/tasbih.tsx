@@ -214,17 +214,15 @@ export default function FingerTasbihScreen() {
         <Pressable
           onPress={handleTasbihTap}
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-          className={`${cardShape} px-3.5 py-3 active:opacity-90`}
+          className={`${cardShape} px-3.5 py-2.5 active:opacity-90`}
         >
-          <View style={{ height: 112, borderColor: theme.border }} className="rounded-2xl overflow-hidden border mb-2.5 justify-end">
-            <CosmicDhikrScene sceneId={activeSceneId} count={sessionCount} target={currentStep.targetCount} width={sceneWidth} height={112} />
-            <View style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)' }} className="px-2.5 py-1.5">
-              <Text maxFontSizeMultiplier={1.3} numberOfLines={2} className="text-[10px] font-bold text-white text-right leading-4">
-                {mode === 'cosmic'
-                  ? (isSessionDone ? activePreset.sceneEndDescAr : activePreset.sceneStartDescAr)
-                  : activeSceneMeta.titleAr}
-              </Text>
-            </View>
+          <View style={{ height: 156, borderColor: theme.border }} className="rounded-2xl overflow-hidden border mb-1.5">
+            <CosmicDhikrScene sceneId={activeSceneId} count={sessionCount} target={currentStep.targetCount} width={sceneWidth} height={156} />
+          </View>
+          <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-xl border px-3 py-1.5 mb-2">
+            <Text maxFontSizeMultiplier={1.25} numberOfLines={2} style={{ color: theme.textSecondary }} className="text-[11px] font-semibold text-right leading-4">
+              {mode === 'cosmic' ? (isSessionDone ? activePreset.sceneEndDescAr : activePreset.sceneStartDescAr) : activeSceneMeta.titleAr}
+            </Text>
           </View>
           <Text maxFontSizeMultiplier={1.35} style={{ color: theme.textPrimary, lineHeight: 26 }} className="text-sm font-black text-center mb-1">
             {currentStep.phraseAr}

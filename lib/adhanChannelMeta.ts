@@ -14,6 +14,9 @@ export const MUEZZIN_CHANNEL_MAP: Record<MuezzinChoice, { channelId: string; sou
   zahrani: { channelId: `nafsi_adhan_zahrani_${CHANNEL_GENERATION}`, soundFile: 'adhan_mansour_zahrani.mp3', labelAr: 'أذان منصور الزهراني' },
   raad: { channelId: `nafsi_adhan_raad_${CHANNEL_GENERATION}`, soundFile: 'adhan_raad_kurdi.mp3', labelAr: 'أذان رعد الكردي' },
   marwan: { channelId: `nafsi_adhan_marwan_${CHANNEL_GENERATION}`, soundFile: 'adhan_muhammad_marwan.mp3', labelAr: 'أذان محمد مروان' },
+  alafasy: { channelId: `nafsi_adhan_alafasy_${CHANNEL_GENERATION}`, soundFile: 'adhan_alafasy.mp3', labelAr: 'أذان مشاري العفاسي' },
+  makkah_fajr: { channelId: `nafsi_adhan_makkah_fajr_${CHANNEL_GENERATION}`, soundFile: 'adhan_makkah_fajr.mp3', labelAr: 'أذان الفجر — الحرم المكي' },
+  madinah_fajr: { channelId: `nafsi_adhan_madinah_fajr_${CHANNEL_GENERATION}`, soundFile: 'adhan_madinah_fajr.mp3', labelAr: 'أذان الفجر — الحرم المدني' },
   chime: { channelId: `nafsi_adhan_chime_${CHANNEL_GENERATION}`, soundFile: 'nafsi_adhan_chime.wav', labelAr: 'تنبيه هادئ للصلاة' },
 };
 

@@ -1,7 +1,7 @@
 import type { AppThemeId } from '@/constants/themePalettes';
 import type { CalculationPresetKey } from '@/types/phase2';
 
-export type MuezzinChoice = 'makkah' | 'madinah' | 'dosari' | 'zahrani' | 'raad' | 'marwan' | 'chime';
+export type MuezzinChoice = 'makkah' | 'madinah' | 'dosari' | 'zahrani' | 'raad' | 'marwan' | 'alafasy' | 'makkah_fajr' | 'madinah_fajr' | 'chime';
 export type LocationMode = 'manual_city' | 'auto_once';
 export type AsrJuristicMode = 'shafi' | 'hanafi';
 export type GraphicsQuality = 'high_3d' | 'balanced' | 'battery_saver';

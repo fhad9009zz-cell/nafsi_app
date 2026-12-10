@@ -15,7 +15,8 @@ import { useNafsiStore } from '@/store/useNafsiStore';
 const MUEZZIN_OPTIONS: { id: MuezzinChoice; label: string }[] = [
   { id: 'makkah', label: 'الحرم المكي' }, { id: 'madinah', label: 'المسجد النبوي' },
   { id: 'dosari', label: 'الدوسري' }, { id: 'zahrani', label: 'الزهراني' },
-  { id: 'raad', label: 'رعد الكردي' }, { id: 'marwan', label: 'محمد مروان' }, { id: 'chime', label: 'تنبيه هادئ' },
+  { id: 'raad', label: 'رعد الكردي' }, { id: 'marwan', label: 'محمد مروان' }, { id: 'alafasy', label: 'العفاسي' },
+  { id: 'makkah_fajr', label: 'فجر مكة' }, { id: 'madinah_fajr', label: 'فجر المدينة' }, { id: 'chime', label: 'تنبيه هادئ' },
 ];
 
 const ADHAN_ASSETS: Record<MuezzinChoice, number> = {
@@ -25,6 +26,9 @@ const ADHAN_ASSETS: Record<MuezzinChoice, number> = {
   zahrani: require('../../assets/sounds/adhan_mansour_zahrani.mp3'),
   raad: require('../../assets/sounds/adhan_raad_kurdi.mp3'),
   marwan: require('../../assets/sounds/adhan_muhammad_marwan.mp3'),
+  alafasy: require('../../assets/sounds/adhan_alafasy.mp3'),
+  makkah_fajr: require('../../assets/sounds/adhan_makkah_fajr.mp3'),
+  madinah_fajr: require('../../assets/sounds/adhan_madinah_fajr.mp3'),
   chime: require('../../assets/sounds/nafsi_adhan_chime.wav'),
 };
 
