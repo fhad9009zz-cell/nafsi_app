@@ -34,8 +34,8 @@ export function ProfileIdentityCard() {
         <View className="flex-row items-center gap-3 flex-1">
           <View style={{ backgroundColor: theme.sageSoftBg }} className="w-11 h-11 rounded-2xl items-center justify-center"><UserIcon size={22} color={theme.sage} /></View>
           <View className="flex-1">
-            <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">{profile?.displayName ?? 'ضيف نفسي'}</Text>
-            <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right" numberOfLines={1}>{user?.email ?? 'وضع محلي أوفلاين 100%'}</Text>
+            <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">{profile?.displayName ?? 'زائر كريم'}</Text>
+            <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right" numberOfLines={1}>{user?.email ?? 'يعمل على جهازك بلا إنترنت 100%'}</Text>
           </View>
         </View>
 
@@ -56,7 +56,7 @@ export function ProfileIdentityCard() {
         <View className="flex-row items-center gap-1.5">
           <ShieldCheck size={14} color={role === 'owner' ? theme.gold : theme.sage} />
           <Text style={{ color: theme.textMuted }} className="text-[11px] font-semibold">
-            {profile?.roleLabelAr ?? 'ضيف محلي'} • بيانات الجهاز والتحقق
+            {profile?.roleLabelAr ?? 'زائر كريم (وضع محلي)'} • معلومات المساعدة والتحقق
           </Text>
         </View>
         {showTech ? <ChevronUp size={15} color={theme.textMuted} /> : <ChevronDown size={15} color={theme.textMuted} />}

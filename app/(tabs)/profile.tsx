@@ -69,12 +69,13 @@ export default function ProfileTab() {
           <SettingsRow icon={<Bell size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المواقيت والأذان التلقائي" valueText={cityLabel} onPress={() => setActiveSheet('prayer')} />
           <SettingsRow icon={<BookOpen size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المصحف والتفاسير الخمسة" valueText={`${fontSize}px • ${TAFSIR_LABELS[tafsirSource]}`} onPress={() => setActiveSheet('quran')} />
           <SettingsRow icon={<ShieldCheck size={17} color={theme.sky} />} softBg={theme.sageSoftBg} accent={theme.sky} title="التزكية والخصوصية والبصمة" valueText={biometricLockEnabled ? 'محمي بالبصمة' : 'اهتزاز الأنامل والسرية'} onPress={() => setActiveSheet('tazkiyah')} />
-          <SettingsRow icon={<Database size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="النسخ الاحتياطي والحساب ($0)" valueText="تصدير/استيراد JSON • فحص المصحف" onPress={() => setActiveSheet('backup')} />
-          <SettingsRow icon={<Headphones size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="الدعم والرسائل والتواصل" valueText="nafsicloud1@gmail.com" isLast onPress={() => router.push('/support')} />
+          <SettingsRow icon={<Database size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="النسخ الاحتياطي وحذف الحساب" valueText="تصدير واستيراد النسخة • فحص سلامة المصحف" onPress={() => setActiveSheet('backup')} />
+          <SettingsRow icon={<Headphones size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="خدمة العملاء والمساندة" valueText="nafsicloud1@gmail.com" onPress={() => router.push('/support')} />
+          <SettingsRow icon={<ShieldCheck size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="سياسة الخصوصية والأذونات" valueText="بياناتك محلية بالكامل • بلا إعلانات" isLast onPress={() => router.push('/privacy' as never)} />
         </View>
 
         <Text style={{ color: theme.textMuted }} className="text-[11px] text-center">
-          {discreetHideCounters ? 'KFGQPC V2.2 • الأرقام مخفية للخصوصية' : `KFGQPC V2.2 • آخر صفحة ${lastPage} • مجموع التسبيح ${totalTasbeehCount}`}
+          {discreetHideCounters ? 'مصحف المدينة المعتمد • الأرقام مخفية للخصوصية' : `مصحف المدينة المعتمد • آخر صفحة ${lastPage} • مجموع التسبيح ${totalTasbeehCount}`}
         </Text>
       </ScrollView>
 

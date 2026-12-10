@@ -38,7 +38,7 @@ export function BackupAccountSheet({ visible, onClose }: { visible: boolean; onC
     try {
       const rep = await verifyQuranDatabaseIntegrity();
       setStatusMsg(rep.verified ? `سلامة المصحف مؤكدة ✓ (${rep.edition} • ${rep.surahCount} سورة • ${rep.ayahCount} آية)` : 'تعذر التحقق الكامل من عدد الآيات؛ أعد تشغيل التطبيق.');
-    } catch { setStatusMsg('تعذر فحص قاعدة بيانات SQLite.'); } finally { setBusy(false); }
+    } catch { setStatusMsg('تعذر التحقق من المحتوى المحفوظ على الجهاز.'); } finally { setBusy(false); }
   };
 
   const confirmDelete = () => Alert.alert('حذف الحساب نهائياً', 'سيُحذف حسابك السحابي نهائياً وفق متطلبات المتاجر، مع بقاء المصحف أوفلاين.', [
@@ -56,17 +56,17 @@ export function BackupAccountSheet({ visible, onClose }: { visible: boolean; onC
   ]);
 
   return (
-    <SettingsBottomSheet visible={visible} title="الحساب والنسخ الاحتياطي المحلي ($0)" onClose={onClose}>
-      <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-3">احفظ تقدمك (آخر صفحة، العلامات، التسبيح، والسنن) في ملف JSON محلي تنقله لأي هاتف مجاناً.</Text>
+    <SettingsBottomSheet visible={visible} title="الحساب والنسخ الاحتياطي الآمن" onClose={onClose}>
+      <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-3">احفظ تقدمك (آخر صفحة، العلامات، التسبيح، والسنن) في ملف نسخة احتياطية آمنة على جهازك تنقله لأي هاتف مجاناً.</Text>
       <View className="gap-2.5 mb-4">
-        <Pressable disabled={busy} onPress={() => { void handleExport(); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3 flex-row items-center justify-center gap-2"><Upload size={16} color={theme.onSage} /><Text style={{ color: theme.onSage }} className="text-xs font-bold">تصدير نسخة احتياطية (.json)</Text></Pressable>
+        <Pressable disabled={busy} onPress={() => { void handleExport(); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3 flex-row items-center justify-center gap-2"><Upload size={16} color={theme.onSage} /><Text style={{ color: theme.onSage }} className="text-xs font-bold">تصدير ملف النسخة الاحتياطية</Text></Pressable>
         <Pressable disabled={busy} onPress={() => { void handleImport(); }} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-2xl border py-3 flex-row items-center justify-center gap-2"><Download size={16} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-bold">استيراد نسخة احتياطية</Text></Pressable>
-        <Pressable disabled={busy} onPress={() => { void handleVerifyDb(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border py-3 flex-row items-center justify-center gap-2"><CheckCircle2 size={16} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">فحص سلامة قاعدة بيانات المصحف SQLite</Text></Pressable>
+        <Pressable disabled={busy} onPress={() => { void handleVerifyDb(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border py-3 flex-row items-center justify-center gap-2"><CheckCircle2 size={16} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">فحص سلامة نص المصحف المحفوظ على الجهاز</Text></Pressable>
       </View>
       {user ? (
         <View style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border p-4 gap-2 mb-3">
-          <View className="flex-row items-center gap-2"><ShieldAlert size={16} color={theme.coral} /><Text style={{ color: theme.coral }} className="text-xs font-black">حذف الحساب نهائياً (متطلب Huawei AppGallery)</Text></View>
-          <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">تسجيل الخروج لا يغني عن حذف الحساب؛ هذا الزر يحذف بياناتك من الخادم فوراً عبر Edge Function.</Text>
+          <View className="flex-row items-center gap-2"><ShieldAlert size={16} color={theme.coral} /><Text style={{ color: theme.coral }} className="text-xs font-black">حذف الحساب نهائياً</Text></View>
+          <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">تسجيل الخروج لا يغني عن حذف الحساب؛ هذا الزر يحذف بياناتك من الخادم فوراً بشكل آمن وفوري.</Text>
           <Pressable disabled={busy} onPress={confirmDelete} style={{ backgroundColor: theme.coral }} className="rounded-xl py-2.5 flex-row items-center justify-center gap-2"><Trash2 size={14} color="#FFFFFF" /><Text className="text-white text-xs font-bold">حذف الحساب نهائياً</Text></Pressable>
         </View>
       ) : null}
