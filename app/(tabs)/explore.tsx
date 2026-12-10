@@ -243,7 +243,7 @@ export default function ExploreTab() {
 
           <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-4">
             نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد الحديث، مع تلوين
-            التجويد الآمن بـ Skia، التفسير الميسر والسعدي وابن كثير، 7 قراء،
+            التجويد المريح للعين، التفسير الميسر والسعدي وابن كثير، 7 قراء،
             وموسوعة الوقف والسكت.
           </Text>
 

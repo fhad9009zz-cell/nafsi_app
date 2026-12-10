@@ -80,6 +80,10 @@ export type DhikrPeriod =
   | 'SLEEP'
   | 'WAKEUP'
   | 'POST_PRAYER'
+  | 'ADHAN_MOSQUE'
+  | 'WUDU_FOOD_DRESS'
+  | 'TRAVEL_MAJLIS'
+  | 'SEASONS_DAYS'
   | 'ABSOLUTE';
 
 export type PostPrayerVariant = '10x3' | '25x4' | '33x3_TAHLIL' | '33_33_34';

@@ -226,6 +226,10 @@ const PERIOD_LABELS: { id: DhikrPeriod; label: string }[] = [
   { id: 'POST_PRAYER', label: 'دبر الصلاة' },
   { id: 'SLEEP', label: 'النوم' },
   { id: 'WAKEUP', label: 'الاستيقاظ' },
+  { id: 'ADHAN_MOSQUE', label: 'الأذان والمسجد' },
+  { id: 'WUDU_FOOD_DRESS', label: 'الوضوء والطعام واللباس' },
+  { id: 'TRAVEL_MAJLIS', label: 'كفارة المجلس والسفر' },
+  { id: 'SEASONS_DAYS', label: 'سنن الفصول والأيام' },
   { id: 'ABSOLUTE', label: 'التسبيحات العظمى' },
 ];
 
