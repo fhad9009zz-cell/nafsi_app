@@ -1,5 +1,5 @@
 import type { VisualSceneAsset } from '@/types/adhkar';
-import type { AfterPrayerFormula, TasbihScenePreset } from '@/types/phase4';
+import type { AfterPrayerFormula, TasbihScenePreset, TasbihVisualSceneId } from '@/types/phase4';
 
 export const AFTER_PRAYER_ROTATION_FORMULAS: readonly AfterPrayerFormula[] = [
   {
@@ -161,6 +161,32 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
     sceneStartDescAr: 'ميزان ذهبي أثري موقر متزن في فضاء داكن فخم.',
     sceneEndDescAr: 'ترجح الكفة المضيئة بإشعاع ذهبي هادئ وثبات ووقار.',
   },
+  {
+    id: 'scene_rain_bloom', sceneId: 'rain_bloom', titleAr: 'غيث الاستغفار',
+    subtitleAr: 'أستغفر الله وأتوب إليه — 100 مرة', dhikrTextAr: 'أستغفر الله وأتوب إليه',
+    targetCount: 100,
+    promisedRewardAr: 'كان النبي ﷺ يتوب إلى الله في اليوم مئة مرة؛ وبالاستغفار تنشرح الصدور ويرسل الله السماء مدراراً.',
+    sourceCitation: 'متفق عليه: صحيح البخاري (6307) وصحيح مسلم (2702)', grade: 'sahih',
+    sceneStartDescAr: 'أرض جدباء هادئة تحت غيم خفيف ينتظر الغيث.',
+    sceneEndDescAr: 'يهطل الغيث الصافي فتخضرّ الأرض وتنبت البراعم.',
+  },
+  {
+    id: 'scene_salawat_lanterns', sceneId: 'salawat_lanterns', titleAr: 'تضاعف النور بالصلاة ﷺ',
+    subtitleAr: 'صلاة واحدة بعشر صلوات', dhikrTextAr: 'اللهم صلّ وسلّم على نبينا محمد',
+    targetCount: 10, promisedRewardAr: 'من صلى عليّ واحدة صلى الله عليه عشراً.',
+    sourceCitation: 'صحيح مسلم (408) عن أبي هريرة رضي الله عنه', grade: 'sahih',
+    sceneStartDescAr: 'مشكاة هندسية هادئة في سكون الليل.',
+    sceneEndDescAr: 'يتضاعف حولها عشر أنوار ذهبية متناسقة.',
+  },
+  {
+    id: 'scene_card_scale', sceneId: 'card_scale', titleAr: 'رجحان بطاقة التوحيد',
+    subtitleAr: 'ثقل لا إله إلا الله في الميزان', dhikrTextAr: 'أشهد أن لا إله إلا الله وأشهد أن محمداً عبده ورسوله',
+    targetCount: 10,
+    promisedRewardAr: 'تُخرج له بطاقة التوحيد فتثقل أمام تسعة وتسعين سجلاً ولا يثقل مع اسم الله شيء.',
+    sourceCitation: 'سنن الترمذي (2639) وابن ماجه وصححه الألباني', grade: 'sahih',
+    sceneStartDescAr: 'ميزان ذهبي موقر بين سجلات متراكمة وبطاقة واحدة.',
+    sceneEndDescAr: 'تشع البطاقة بنور التوحيد وترجح كفتها بثبات ووقار.',
+  },
 ] as const;
 
 export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
@@ -297,3 +323,17 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
       '3D dramatic still-life render, a grand antique golden balance scale in a dark obsidian hall; on the left pan rests a tall stack of ninety-nine rolled aged parchment scrolls, while the right pan holds a single small luminous parchment card glowing warmly and outweighing the left pan firmly to the floor, clean symbolic still-life render, soft golden dust motes',
   },
 ];
+
+const VALID_SCENE_IDS: readonly TasbihVisualSceneId[] = [
+  'sea_foam', 'paradise_plants', 'autumn_tree', 'heaven_treasure',
+  'broken_chain', 'heavy_scale', 'rain_bloom', 'salawat_lanterns',
+  'dawn_horizon', 'dusk_sanctuary', 'still_lake', 'card_scale',
+];
+export function resolveCosmicSceneId(rawId?: string | null): TasbihVisualSceneId {
+  const clean = (rawId ?? '').replace(/^vs_/, '') as TasbihVisualSceneId;
+  return VALID_SCENE_IDS.includes(clean) ? clean : 'sea_foam';
+}
+export function getEncyclopediaSceneMeta(rawId?: string | null): VisualSceneAsset {
+  const id = resolveCosmicSceneId(rawId);
+  return ENCYCLOPEDIA_VISUAL_SCENES_12.find((s) => s.id === 'vs_' + id) ?? ENCYCLOPEDIA_VISUAL_SCENES_12[0];
+}

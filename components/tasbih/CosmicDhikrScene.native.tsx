@@ -11,7 +11,7 @@ import {
   Skia,
   vec,
 } from '@shopify/react-native-skia';
-import React, { memo, useEffect, useMemo } from 'react';
+import React, { Component, memo, useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
@@ -21,7 +21,16 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { CosmicDhikrExtraNative } from '@/components/tasbih/CosmicDhikrExtraNative';
+import { CosmicDhikrSceneSvg } from '@/components/tasbih/CosmicDhikrSceneSvg';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import type { TasbihVisualSceneId } from '@/types/phase4';
+
+class DhikrSkiaBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  constructor(props: { fallback: ReactNode; children: ReactNode }) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
 
 interface CosmicDhikrSceneProps {
   sceneId: TasbihVisualSceneId;
@@ -44,6 +53,8 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
 }: CosmicDhikrSceneProps) {
   const w = Math.max(280, width);
   const h = Math.max(190, height);
+  const graphicsQuality = useAppPrefsStore((s) => s.graphicsQuality);
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const progress = Math.max(0, Math.min(1, count / Math.max(1, target)));
 
   const tapPop = useSharedValue(1);
@@ -54,13 +65,13 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
       duration: 200,
       easing: Easing.out(Easing.quad),
     });
-    if (count > 0) {
+    if (count > 0 && !reduceMotion) {
       tapPop.value = withSequence(
         withTiming(1.018, { duration: 65 }),
         withTiming(1, { duration: 120 })
       );
     }
-  }, [count, progress, smoothProgress, tapPop]);
+  }, [count, progress, reduceMotion, smoothProgress, tapPop]);
 
   const animatedWrapStyle = useAnimatedStyle(() => ({
     transform: [{ scale: tapPop.value }],
@@ -173,7 +184,11 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
     [h, scaleTilt, w]
   );
 
+  const svgFallback = <CosmicDhikrSceneSvg sceneId={sceneId} count={count} target={target} width={w} height={h} />;
+  if (graphicsQuality === 'battery_saver') return svgFallback;
+
   return (
+    <DhikrSkiaBoundary fallback={svgFallback}>
     <Animated.View
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, animatedWrapStyle]}
@@ -470,7 +485,9 @@ export const CosmicDhikrScene = memo(function CosmicDhikrScene({
             {rightPanPath && <Path path={rightPanPath} color="#D4AA52" />}
           </Group>
         ) : null}
+              <CosmicDhikrExtraNative sceneId={sceneId} progress={progress} w={w} h={h} />
       </Canvas>
     </Animated.View>
+    </DhikrSkiaBoundary>
   );
 });

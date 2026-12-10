@@ -5,11 +5,13 @@ import {
   HandHeart, RefreshCw, RotateCcw, Sparkles,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
-import { useNafsiTheme } from '@/constants/theme';
-import { AFTER_PRAYER_ROTATION_FORMULAS, TASBIH_VISUAL_SCENES } from '@/data/tasbihScenesData';
+import { CosmicDhikrScene } from '@/components/tasbih/CosmicDhikrScene';
+import { FingerTasbihHand } from '@/components/tasbih/FingerTasbihHand';
+import { useNafsiCardShapeClass, useNafsiTheme } from '@/constants/theme';
+import { AFTER_PRAYER_ROTATION_FORMULAS, TASBIH_VISUAL_SCENES, getEncyclopediaSceneMeta } from '@/data/tasbihScenesData';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
@@ -36,6 +38,12 @@ const SIMPLE_EXPLANATIONS: Record<TasbihVisualSceneId, string> = {
     'كلمة التوحيد «لا إله إلا الله» أعظم ما في الوجود؛ تفتح الأبواب المغلقة وتقوي القلب وتربط العبد بخالقه وحده.',
   heavy_scale:
     'كلمتان خفيفتان جداً على اللسان ما تاخذ منك ثانيتين، لكنها ثقيلة جداً في ميزانك عند الله يوم القيامة وتجمع بين تنزيه الله وحمده.',
+  rain_bloom: 'الاستغفار يفتح أبواب الرحمة والغيث ويبدّل جفاف القلب إلى حياة وطمأنينة.',
+  salawat_lanterns: 'كل صلاة على النبي ﷺ يردّ الله بها عليك عشراً من الرحمة والبركة والنور.',
+  dawn_horizon: 'أذكار الصباح تملأ بداية يومك بنور التوكل والحفظ قبل أن تبدأ أعمالك.',
+  dusk_sanctuary: 'أذكار المساء حصن رباني يحوطك بالسكينة والأمان طوال الليل.',
+  still_lake: 'أذكار النوم تسلّم قلبك وجسدك إلى الله فتنام مطمئناً في حفظه.',
+  card_scale: 'كلمة التوحيد المخلصة من القلب ترجح أمام كل السجلات في ميزان الآخرة.',
 };
 
 function hapticTap(isComplete: boolean, countNow?: number) {
@@ -50,6 +58,10 @@ function hapticTap(isComplete: boolean, countNow?: number) {
 
 export default function FingerTasbihScreen() {
   const theme = useNafsiTheme();
+  const cardShape = useNafsiCardShapeClass();
+  const { width: winWidth } = useWindowDimensions();
+  const showPhalangesGuide = useAppPrefsStore((s) => s.showPhalangesGuide);
+  const sceneWidth = Math.max(250, Math.min(440, winWidth - 58));
   const router = useRouter();
 
   const totalTasbeehCount = useDhikrStore((s) => s.totalTasbeehCount);
@@ -84,6 +96,7 @@ export default function FingerTasbihScreen() {
   }, [activeFormula]);
 
   const activeSceneId = mode === 'after_prayer' ? activeFormula.sceneId : activePreset.sceneId;
+  const activeSceneMeta = getEncyclopediaSceneMeta(activeSceneId);
   const isSessionDone =
     mode === 'cosmic'
       ? sessionCount >= currentStep.targetCount
@@ -232,9 +245,19 @@ export default function FingerTasbihScreen() {
         <Pressable
           onPress={handleTasbihTap}
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-          className="rounded-3xl border px-3.5 py-3 active:opacity-90"
+          className={`${cardShape} px-3.5 py-3 active:opacity-90`}
         >
-          <Text style={{ color: theme.textPrimary, lineHeight: 26 }} className="text-base font-black text-center mb-1.5">
+          <View style={{ height: 150, borderColor: theme.border }} className="rounded-2xl overflow-hidden border mb-2.5 justify-end">
+            <CosmicDhikrScene sceneId={activeSceneId} count={sessionCount} target={currentStep.targetCount} width={sceneWidth} height={150} />
+            <View style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)' }} className="px-2.5 py-1.5">
+              <Text maxFontSizeMultiplier={1.3} numberOfLines={2} className="text-[10px] font-bold text-white text-right leading-4">
+                {mode === 'cosmic'
+                  ? (isSessionDone ? activePreset.sceneEndDescAr : activePreset.sceneStartDescAr)
+                  : activeSceneMeta.titleAr}
+              </Text>
+            </View>
+          </View>
+          <Text maxFontSizeMultiplier={1.35} style={{ color: theme.textPrimary, lineHeight: 26 }} className="text-base font-black text-center mb-1.5">
             {currentStep.phraseAr}
           </Text>
 
@@ -257,6 +280,7 @@ export default function FingerTasbihScreen() {
           </View>
 
           <View style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl p-2.5">
+            {showPhalangesGuide ? <FingerTasbihHand count={sessionCount} /> : null}
             <View className="flex-row items-center justify-center gap-1.5 mb-1.5">
               <Hand size={13} color={theme.gold} />
               <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">

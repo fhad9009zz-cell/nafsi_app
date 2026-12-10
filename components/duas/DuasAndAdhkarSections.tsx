@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { AlertTriangle, BookOpen, Clock, HandHeart, ShieldAlert, Sparkles } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
+import { AdhkarSceneModal } from '@/components/duas/AdhkarSceneModal';
 import { GradeAndQuranFooter } from '@/components/duas/GradeAndQuranFooter';
 import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { useNafsiTheme } from '@/constants/theme';
@@ -243,6 +244,7 @@ export function AdhkarDailySection({
   const [period, setPeriod] = useState<DhikrPeriod>('MORNING');
   const counts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
   const incrementDhikr = useEncyclopediaStore((s) => s.incrementDhikrProgress);
+  const [sceneItem, setSceneItem] = useState<DhikrEntry | null>(null);
 
   const list = useMemo(
     () => ADHKAR_DAILY_ENTRIES.filter((z) => z.period === period),
@@ -289,6 +291,7 @@ export function AdhkarDailySection({
   );
 
   return (
+    <>
     <FlatList
       data={list}
       keyExtractor={(item) => item.id}
@@ -326,6 +329,17 @@ export function AdhkarDailySection({
               </Text>
             ) : null}
 
+            <Pressable
+              onPress={() => setSceneItem(item)}
+              style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+              className="self-end rounded-xl border px-2.5 py-1 flex-row-reverse items-center gap-1 mt-1.5"
+            >
+              <Sparkles size={12} color={theme.gold} />
+              <Text maxFontSizeMultiplier={1.3} style={{ color: theme.gold }} className="text-[10px] font-bold">
+                تأمل المشهد التفاعلي
+              </Text>
+            </Pressable>
+
             <GradeAndQuranFooter
               titleAr={item.title}
               shareBodyAr={`${item.textDiacritized}\n\nالتكرار: ${item.repeatCount}`}
@@ -349,6 +363,13 @@ export function AdhkarDailySection({
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 }}
     />
+    <AdhkarSceneModal
+      item={sceneItem}
+      currentCount={sceneItem ? (counts[sceneItem.id] ?? 0) : 0}
+      onIncrement={() => { if (sceneItem) incrementDhikr(sceneItem.id, sceneItem.repeatCount); }}
+      onClose={() => setSceneItem(null)}
+    />
+    </>
   );
 }
 

@@ -1,12 +1,10 @@
 import type { HadithGrade } from '@/types/nafsi';
 
 export type TasbihVisualSceneId =
-  | 'sea_foam'
-  | 'paradise_plants'
-  | 'autumn_tree'
-  | 'heaven_treasure'
-  | 'broken_chain'
-  | 'heavy_scale';
+  | 'sea_foam' | 'paradise_plants' | 'autumn_tree'
+  | 'heaven_treasure' | 'broken_chain' | 'heavy_scale'
+  | 'rain_bloom' | 'salawat_lanterns' | 'dawn_horizon'
+  | 'dusk_sanctuary' | 'still_lake' | 'card_scale';
 
 export interface TasbihPhraseStep {
   phraseAr: string;
