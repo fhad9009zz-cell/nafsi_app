@@ -4,16 +4,13 @@ import { Pressable, Text, View } from 'react-native';
 import { SettingsBottomSheet, SettingToggleRow } from '@/components/settings/SettingsPrimitives';
 import { APP_THEME_LIST, useNafsiTheme } from '@/constants/theme';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
-import type { CardShapePreset, GraphicsQuality, StartupScreen } from '@/types/settings';
+import type { CardShapePreset, GraphicsQuality } from '@/types/settings';
 
 const QUALITIES: { id: GraphicsQuality; label: string }[] = [
   { id: 'high_3d', label: 'المشهد التفاعلي' }, { id: 'balanced', label: 'متوازن' }, { id: 'battery_saver', label: 'العرض الهادئ' },
 ];
 const CARD_SHAPES: { id: CardShapePreset; label: string }[] = [
   { id: 'modern_soft', label: 'حواف ناعمة عصرية' }, { id: 'islamic_framed', label: 'إطار هندسي إسلامي' },
-];
-const STARTUPS: { id: StartupScreen; label: string }[] = [
-  { id: 'nafsi_scene', label: 'مشهد «نفسي»' }, { id: 'quran', label: 'المصحف الشريف' },
 ];
 
 export function ThemeAppearanceSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -23,7 +20,6 @@ export function ThemeAppearanceSheet({ visible, onClose }: { visible: boolean; o
   const syncMushaf = useAppPrefsStore((s) => s.syncMushafWithAppTheme);
   const graphicsQuality = useAppPrefsStore((s) => s.graphicsQuality);
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
-  const startupScreen = useAppPrefsStore((s) => s.startupScreen);
   const preferredSoundEnabled = useAppPrefsStore((s) => s.preferredSoundEnabled);
   const setAppThemeId = useAppPrefsStore((s) => s.setAppThemeId);
   const updatePrefs = useAppPrefsStore((s) => s.updatePrefs);
@@ -78,7 +74,7 @@ export function ThemeAppearanceSheet({ visible, onClose }: { visible: boolean; o
       <SettingToggleRow label="مزامنة لون المصحف تلقائياً مع النمط" value={syncMushaf} onValueChange={(v) => updatePrefs({ syncMushafWithAppTheme: v })} />
 
       <Pressable onPress={() => setShowAdv((v) => !v)} className="flex-row items-center justify-between py-3">
-        <Text style={{ color: theme.textMuted }} className="text-xs font-bold">خيارات متقدمة (الأداء وشاشة البدء)</Text>
+        <Text style={{ color: theme.textMuted }} className="text-xs font-bold">خيارات متقدمة (الأداء والحركة)</Text>
         {showAdv ? <ChevronUp size={16} color={theme.textMuted} /> : <ChevronDown size={16} color={theme.textMuted} />}
       </Pressable>
 
@@ -92,13 +88,6 @@ export function ThemeAppearanceSheet({ visible, onClose }: { visible: boolean; o
             ))}
           </View>
           <SettingToggleRow label="تقليل الحركة والتأثيرات" value={reduceMotion} onValueChange={(v) => updatePrefs({ reduceMotion: v })} />
-          <View className="flex-row gap-2">
-            {STARTUPS.map((opt) => (
-              <Pressable key={opt.id} onPress={() => updatePrefs({ startupScreen: opt.id })} style={{ backgroundColor: startupScreen === opt.id ? theme.sage : theme.surface, borderColor: startupScreen === opt.id ? theme.sage : theme.border }} className="flex-1 rounded-xl border py-2 items-center">
-                <Text style={{ color: startupScreen === opt.id ? theme.onSage : theme.textPrimary }} className="text-[11px] font-bold">{opt.label}</Text>
-              </Pressable>
-            ))}
-          </View>
         </View>
       ) : null}
     </SettingsBottomSheet>

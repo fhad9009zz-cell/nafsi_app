@@ -62,7 +62,7 @@ export const useNafsiStore = create<NafsiStoreState>()(
           lastActiveDateKey: dateKey,
           lastActivityFeedback: alreadyDone
             ? `تم إلغاء توثيق «${labelAr}» لليوم.`
-            : `أحسنت! حُفظت «${labelAr}» في سجلك السري «خلوتي مع الله» وصفَت واجهتك.`,
+            : `أحسنت! حُفظت «${labelAr}» في سجل يومك وأضاءت واجهتك.`,
         });
 
         return !alreadyDone;
