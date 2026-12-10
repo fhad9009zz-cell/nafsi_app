@@ -74,16 +74,15 @@ export function ExploreSearchResultsList({
           >
             <View className="flex-row items-center justify-between gap-2">
               <Text
-                style={{ color: theme.gold }}
-                className="text-xs font-bold text-right flex-1"
+                maxFontSizeMultiplier={1.3} style={{ color: theme.gold, lineHeight: 21 }} className="text-xs font-bold text-right flex-1"
               >
                 {item.titleAr}
               </Text>
               <View
                 style={{ backgroundColor: badge.bg }}
-                className="rounded-xl px-2 py-0.5 shrink-0"
+                className="rounded-xl px-2.5 py-1 shrink-0"
               >
-                <Text style={{ color: badge.color }} className="text-[10px] font-bold">
+                <Text maxFontSizeMultiplier={1.25} style={{ color: badge.color, lineHeight: 16 }} className="text-[10px] font-bold">
                   {item.badgeAr}
                 </Text>
               </View>
@@ -100,7 +99,7 @@ export function ExploreSearchResultsList({
                     }
                   : { color: theme.textPrimary }
               }
-              className={item.isUthmani ? 'text-right' : 'text-xs text-right leading-5'}
+              maxFontSizeMultiplier={1.3} className={item.isUthmani ? 'text-right' : 'text-xs text-right leading-6'}
             >
               {item.bodyAr}
             </Text>
