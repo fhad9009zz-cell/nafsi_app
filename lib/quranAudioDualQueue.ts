@@ -1,0 +1,95 @@
+import type { AudioPlayer } from 'expo-audio';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { getCachedAyahAudioUriAsync, prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
+import { getEveryAyahUrl, getReciterMeta, type SurahAudioBundle } from '@/lib/quranAudioTimings';
+import { getSurahMeta } from '@/lib/quranDb';
+import type { QuranAyahRecord, QuranReciterId } from '@/types/quran';
+
+export const IS_EXPO_GO =
+  Constants.appOwnership === 'expo' ||
+  String(Constants.executionEnvironment) === 'storeClient' ||
+  Boolean(Constants.expoVersion) ||
+  Boolean((Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig);
+
+export interface PreloadedAyahSlot {
+  slot: 0 | 1;
+  surah: number;
+  ayah: number;
+  uri: string;
+}
+
+export interface EngineRuntime {
+  sessionSeq: number;
+  activeSlot: 0 | 1;
+  surah: number;
+  reciterId: QuranReciterId;
+  surahAyahs: QuranAyahRecord[];
+  bundle: SurahAudioBundle | null;
+  isEveryAyahFallback: boolean;
+  loadedUrl: string | null;
+  pendingSeekSec: number | null;
+  expectedStartSec: number;
+  expectedEndSec: number;
+  hasEnteredRange: boolean;
+  lastCompletionMs: number;
+  wasPlaying: boolean;
+  advancing: boolean;
+  isPausedForGap: boolean;
+  lockScreenOn: boolean;
+  lockScreenFailed: boolean;
+  lastNonce: number;
+  lastSyncedClockSec: number;
+  gapTimer: ReturnType<typeof setTimeout> | null;
+  preloaded: PreloadedAyahSlot | null;
+}
+
+export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ayah: QuranAyahRecord, reciterId: QuranReciterId) {
+  if (Platform.OS === 'web' || IS_EXPO_GO || rt.lockScreenFailed) return;
+  const meta = {
+    title: `${getSurahMeta(ayah.surah).name} • آية ${ayah.ayah}`,
+    artist: getReciterMeta(reciterId).label,
+    albumTitle: 'تطبيق نفسي — القرآن الكريم',
+  };
+  try {
+    if (!rt.lockScreenOn) {
+      rt.lockScreenOn = true;
+      player.setActiveForLockScreen(true, meta, {
+        showSeekForward: true, showSeekBackward: true,
+        seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10,
+      });
+    } else {
+      player.updateLockScreenMetadata(meta);
+    }
+  } catch { rt.lockScreenFailed = true; }
+}
+
+export function clearAudioLockScreen(rt: EngineRuntime, player: AudioPlayer) {
+  if (Platform.OS === 'web' || !rt.lockScreenOn) return;
+  rt.lockScreenOn = false;
+  try { player.clearLockScreenControls(); } catch {}
+}
+
+export async function prepareStandbyAyah(params: {
+  rt: EngineRuntime;
+  sessionSeq: number;
+  standbySlot: 0 | 1;
+  standbyPlayer: AudioPlayer;
+  surah: number;
+  nextAyah: number;
+  reciterId: QuranReciterId;
+}) {
+  const { rt, sessionSeq, standbySlot, standbyPlayer, surah, nextAyah, reciterId } = params;
+  if (!getEveryAyahUrl(reciterId, surah, nextAyah)) return;
+  void prefetchAyahAudioAsync(reciterId, surah, nextAyah + 1).catch(() => {});
+  await prefetchAyahAudioAsync(reciterId, surah, nextAyah);
+  if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
+
+  const uri = (await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah)) ?? getEveryAyahUrl(reciterId, surah, nextAyah);
+  if (!uri || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
+
+  try {
+    standbyPlayer.replace({ uri });
+    rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri };
+  } catch {}
+}

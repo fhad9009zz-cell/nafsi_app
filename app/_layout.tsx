@@ -138,7 +138,7 @@ function RootNavigatorShell() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.background },
-          animation: 'none',
+          animation: 'fade_from_bottom',
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -241,7 +241,7 @@ export default function ExploreTab() {
             <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-3 py-1"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">604 صفحات كاملة</Text></View>
           </View>
           <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-3.5">
-            نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد، مع التفسير الميسر والسعدي وابن كثير، 21 قارئاً آية بآية، وأحكام التجويد والوقف.
+            نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد، مع التفسير الميسر والسعدي وابن كثير، 17 قارئاً نقياً آية بآية، وأحكام التجويد والوقف.
           </Text>
           <View className="flex-row items-center justify-between gap-2 mb-3">
             <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">آخر موضع: {lastSurahMeta.name}</Text>
@@ -298,12 +298,18 @@ export default function ExploreTab() {
             <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><BookOpen size={22} color={theme.sage} /></View>
           </Pressable>
 
-          <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
-            <View className="flex-1">
-              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">مفكرة الصيام والقضاء ورمضان</Text>
-              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">العد التنازلي لرمضان 1448 هـ، جدول أيام القضاء المتبقية، وصيام الإثنين والخميس والأيام البيض</Text>
+          <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2.5 active:opacity-85">
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="flex-1">
+                <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">موسوعة رمضان والاعتكاف وزكاة الفطر</Text>
+                <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">العد التنازلي لرمضان، أحكام الصيام والطائرة وكفارة التأخير، فقه الاعتكاف وليلة القدر، زكاة الفطر، ووضع العذر والقضاء</Text>
+              </View>
+              <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Sparkles size={22} color={theme.gold} /></View>
             </View>
-            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Sparkles size={22} color={theme.gold} /></View>
+            <View className="flex-row-reverse flex-wrap gap-2">
+              <Pressable onPress={(e) => { e.stopPropagation(); router.push('/fasting' as never); }} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">موسوعة رمضان والقضاء</Text></Pressable>
+              <Pressable onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/verify', params: { cat: 'fiqh_worship' } } as never); }} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.sage }} className="text-[11px] font-bold">اسأل وتحقق الفقهي</Text></Pressable>
+            </View>
           </Pressable>
           <ExploreEssentialCards />
           <ExploreShieldCards leftForAllahCount={leftForAllahCount} />

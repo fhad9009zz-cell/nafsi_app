@@ -17,7 +17,7 @@ export default function TabsLayout() {
         headerShown: false,
         lazy: true,
         freezeOnBlur: false,
-        animation: 'none',
+        animation: 'fade',
         sceneStyle: { backgroundColor: theme.background },
         tabBarActiveTintColor: theme.tabActive,
         tabBarInactiveTintColor: theme.tabInactive,
