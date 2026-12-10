@@ -145,3 +145,16 @@ export const SAUDI_VERIFY_KB_ITEMS: readonly SaudiVerifyEntry[] = [
 ];
 
 export const SAUDI_VERIFY_KB_VERSION = 'nafsi_verify_kb_2026_12_v1';
+
+export function buildLibrarySearchUrl(portalId: string, rawQuery: string): string {
+  const q = rawQuery.trim();
+  if (!q) return SAUDI_OFFICIAL_PORTALS.find((x) => x.id === portalId)?.url ?? 'https://dorar.net';
+  const enc = encodeURIComponent(q);
+  if (portalId === 'dorar') return `https://dorar.net/hadith/search?q=${enc}`;
+  if (portalId === 'binbaz') return `https://binbaz.org.sa/search?q=${enc}`;
+  if (portalId === 'islamqa') return `https://islamqa.info/ar/search?q=${enc}`;
+  if (portalId === 'alifta') return `https://www.google.com/search?q=${encodeURIComponent('site:alifta.gov.sa ' + q)}`;
+  if (portalId === 'uthaymeen') return `https://www.google.com/search?q=${encodeURIComponent('site:binothaimeen.net ' + q)}`;
+  if (portalId === 'fawzan') return `https://www.google.com/search?q=${encodeURIComponent('site:alfawzan.af.org.sa ' + q)}`;
+  return 'https://qurancomplex.gov.sa';
+}
