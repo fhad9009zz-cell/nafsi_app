@@ -32,7 +32,7 @@ export function FingerTasbihHand({ count }: FingerTasbihHandProps) {
   return (
     <View className="items-center justify-center py-1">
       <Animated.View style={pulseStyle}>
-        <Svg width={228} height={98} viewBox="0 0 228 98">
+        <Svg width={206} height={82} viewBox="0 0 228 98">
           <Rect x={8} y={6} width={212} height={86} rx={16} fill={theme.surface} stroke={theme.border} strokeWidth={1.2} />
           {COLS.map((cx, i) => (
             <Line key={cx} x1={cx} y1={i === 3 ? 24 : i === 0 ? 32 : 18} x2={cx} y2={80} stroke={theme.border} strokeWidth={2.5} strokeLinecap="round" />
@@ -49,7 +49,7 @@ export function FingerTasbihHand({ count }: FingerTasbihHandProps) {
           })}
         </Svg>
       </Animated.View>
-      <View style={{ direction: 'ltr', width: 228 }} className="flex-row justify-around px-2 mt-1">
+      <View style={{ direction: 'ltr', width: 206 }} className="flex-row justify-around px-2 mt-1">
         {FINGERS.map((f) => <Text key={f} style={{ color: theme.textMuted }} className="text-[10px] font-bold">{f}</Text>)}
       </View>
       <Text style={{ color: activeNode ? theme.gold : theme.textSecondary }} className="text-xs font-bold mt-1">

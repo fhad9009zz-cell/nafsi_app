@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { AlertTriangle, BookOpen, Clock, HandHeart, ShieldAlert, Sparkles } from 'lucide-react-native';
+import { AlertTriangle, ArrowRight, BookOpen, Clock, ShieldAlert, Sparkles } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
+import { ADHKAR_GROUPS, AdhkarCategoryGrid } from '@/components/duas/AdhkarCategoryGrid';
 import { AdhkarSceneModal } from '@/components/duas/AdhkarSceneModal';
 import { GradeAndQuranFooter } from '@/components/duas/GradeAndQuranFooter';
 import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
@@ -23,7 +24,7 @@ import { toLegacyHadithGrade } from '@/lib/arabicNormalize';
 import { getAyahPageNumber } from '@/lib/quranDb';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
-import type { DhikrEntry, DhikrPeriod, DuaEntry, WarningItem } from '@/types/adhkar';
+import type { DhikrEntry, DuaEntry, WarningItem } from '@/types/adhkar';
 
 type DuasSubTab = 'thana' | 'quranic' | 'prophets' | 'jawami' | 'sahaba' | 'times';
 
@@ -221,75 +222,24 @@ export function DuasEncyclopediaSection({
   );
 }
 
-const PERIOD_LABELS: { id: DhikrPeriod; label: string }[] = [
-  { id: 'MORNING', label: 'الصباح' },
-  { id: 'EVENING', label: 'المساء' },
-  { id: 'POST_PRAYER', label: 'دبر الصلاة' },
-  { id: 'SLEEP', label: 'النوم' },
-  { id: 'WAKEUP', label: 'الاستيقاظ' },
-  { id: 'ADHAN_MOSQUE', label: 'الأذان والمسجد' },
-  { id: 'WUDU_FOOD_DRESS', label: 'الوضوء والطعام واللباس' },
-  { id: 'TRAVEL_MAJLIS', label: 'كفارة المجلس والسفر' },
-  { id: 'SEASONS_DAYS', label: 'سنن الفصول والأيام' },
-  { id: 'ABSOLUTE', label: 'التسبيحات العظمى' },
-];
-
-export function AdhkarDailySection({
-  onOpenEvidence,
-}: {
-  onOpenEvidence: (payload: EvidencePayload) => void;
-}) {
+export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payload: EvidencePayload) => void }) {
   const theme = useNafsiTheme();
-  const router = useRouter();
-  const [period, setPeriod] = useState<DhikrPeriod>('MORNING');
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const counts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
   const incrementDhikr = useEncyclopediaStore((s) => s.incrementDhikrProgress);
   const [sceneItem, setSceneItem] = useState<DhikrEntry | null>(null);
-
-  const list = useMemo(
-    () => ADHKAR_DAILY_ENTRIES.filter((z) => z.period === period),
-    [period]
-  );
-
+  const activeGroup = useMemo(() => ADHKAR_GROUPS.find((g) => g.id === selectedGroupId) ?? null, [selectedGroupId]);
+  const list = useMemo(() => (activeGroup ? ADHKAR_DAILY_ENTRIES.filter(activeGroup.match) : []), [activeGroup]);
+  if (!activeGroup) return <AdhkarCategoryGrid onSelectGroup={setSelectedGroupId} />;
   const header = (
-    <View className="gap-2.5 mb-3">
-      <View className="flex-row-reverse flex-wrap gap-1.5">
-        {PERIOD_LABELS.map((p) => {
-          const active = period === p.id;
-          return (
-            <Pressable
-              key={p.id}
-              onPress={() => setPeriod(p.id)}
-              style={{
-                backgroundColor: active ? theme.sage : theme.surface,
-                borderColor: active ? theme.sage : theme.border,
-              }}
-              className="rounded-2xl border px-3 py-1.5"
-            >
-              <Text style={{ color: active ? '#FFFFFF' : theme.textPrimary }} className="text-xs font-bold">
-                {p.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Pressable
-        onPress={() => router.push('/tasbih')}
-        style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-        className="rounded-2xl border px-3.5 py-2.5 flex-row-reverse items-center justify-between"
-      >
-        <View className="flex-row-reverse items-center gap-2">
-          <HandHeart size={15} color={theme.gold} />
-          <Text style={{ color: theme.gold }} className="text-xs font-bold">
-            انتقل للتسبيح بعقد الأنامل الـ 12 والمشاهد البصرية
-          </Text>
-        </View>
-        <Text style={{ color: theme.gold }} className="text-xs font-bold">↗</Text>
+    <View className="flex-row-reverse items-center justify-between mb-3 gap-2">
+      <Pressable onPress={() => setSelectedGroupId(null)} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5">
+        <ArrowRight size={14} color={theme.textPrimary} />
+        <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">كل أقسام الأذكار</Text>
       </Pressable>
+      <Text style={{ color: theme.gold }} className="text-sm font-black">{activeGroup.label} ({list.length})</Text>
     </View>
   );
-
   return (
     <>
     <FlatList

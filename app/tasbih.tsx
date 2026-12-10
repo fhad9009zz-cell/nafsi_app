@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
-  ArrowRight, BookOpen, CheckCircle2, Hand,
-  HandHeart, RefreshCw, RotateCcw, Sparkles,
+  ArrowRight, BookOpen, CheckCircle2,
+  RefreshCw, RotateCcw, Sparkles,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -17,13 +17,6 @@ import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { validateAfterPrayerCounts } from '@/store/useEncyclopediaStore';
 import type { TasbihVisualSceneId } from '@/types/phase4';
-
-const ANAMEL_JOINTS = [
-  'السبابة ١', 'السبابة ٢', 'السبابة ٣',
-  'الوسطى ٤', 'الوسطى ٥', 'الوسطى ٦',
-  'البنصر ٧', 'البنصر ٨', 'البنصر ٩',
-  'الخنصر ١٠', 'الخنصر ١١', 'الخنصر ١٢',
-];
 
 const SIMPLE_EXPLANATIONS: Record<TasbihVisualSceneId, string> = {
   sea_foam:
@@ -106,7 +99,6 @@ export default function FingerTasbihScreen() {
     100,
     Math.round((sessionCount / Math.max(1, currentStep.targetCount)) * 100)
   );
-  const activeJointIdx = sessionCount > 0 ? (sessionCount - 1) % ANAMEL_JOINTS.length : -1;
 
   const handleTasbihTap = () => {
     if (isSessionDone) return;
@@ -145,25 +137,6 @@ export default function FingerTasbihScreen() {
         </View>
         <Pressable onPress={handleReset} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center">
           <RotateCcw size={15} color={theme.textPrimary} />
-        </Pressable>
-      </View>
-
-      <View className="px-3.5 pt-1.5 flex-row items-center gap-2">
-        <Pressable
-          onPress={() => router.push('/quran')}
-          style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage, minHeight: 34 }}
-          className="flex-1 rounded-xl border py-1.5 px-2.5 flex-row items-center justify-center gap-1.5"
-        >
-          <BookOpen size={13} color={theme.sage} />
-          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">المصحف الشريف</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })}
-          style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold, minHeight: 34 }}
-          className="flex-1 rounded-xl border py-1.5 px-2.5 flex-row items-center justify-center gap-1.5"
-        >
-          <HandHeart size={13} color={theme.gold} />
-          <Text style={{ color: theme.gold }} className="text-[11px] font-bold">الأذكار والموسوعة</Text>
         </Pressable>
       </View>
 
@@ -220,11 +193,7 @@ export default function FingerTasbihScreen() {
         </View>
       )}
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 4, paddingBottom: 8, gap: 6 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <View className="flex-1 justify-between px-3.5 pt-1 pb-2 gap-1.5">
         <Pressable
           onPress={() => setMeaningExpanded((v) => !v)}
           style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
@@ -247,8 +216,8 @@ export default function FingerTasbihScreen() {
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
           className={`${cardShape} px-3.5 py-3 active:opacity-90`}
         >
-          <View style={{ height: 150, borderColor: theme.border }} className="rounded-2xl overflow-hidden border mb-2.5 justify-end">
-            <CosmicDhikrScene sceneId={activeSceneId} count={sessionCount} target={currentStep.targetCount} width={sceneWidth} height={150} />
+          <View style={{ height: 112, borderColor: theme.border }} className="rounded-2xl overflow-hidden border mb-2.5 justify-end">
+            <CosmicDhikrScene sceneId={activeSceneId} count={sessionCount} target={currentStep.targetCount} width={sceneWidth} height={112} />
             <View style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)' }} className="px-2.5 py-1.5">
               <Text maxFontSizeMultiplier={1.3} numberOfLines={2} className="text-[10px] font-bold text-white text-right leading-4">
                 {mode === 'cosmic'
@@ -257,7 +226,7 @@ export default function FingerTasbihScreen() {
               </Text>
             </View>
           </View>
-          <Text maxFontSizeMultiplier={1.35} style={{ color: theme.textPrimary, lineHeight: 26 }} className="text-base font-black text-center mb-1.5">
+          <Text maxFontSizeMultiplier={1.35} style={{ color: theme.textPrimary, lineHeight: 26 }} className="text-sm font-black text-center mb-1">
             {currentStep.phraseAr}
           </Text>
 
@@ -275,41 +244,12 @@ export default function FingerTasbihScreen() {
             ) : null}
           </View>
 
-          <View style={{ backgroundColor: theme.surfaceElevated }} className="h-2 w-full rounded-full overflow-hidden mb-2.5">
+          <View style={{ backgroundColor: theme.surfaceElevated }} className="h-1.5 w-full rounded-full overflow-hidden mb-1.5">
             <View style={{ width: `${progressPct}%`, backgroundColor: theme.sage }} className="h-full rounded-full" />
           </View>
 
-          <View style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl p-2.5">
+          <View style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl py-1.5 px-2">
             {showPhalangesGuide ? <FingerTasbihHand count={sessionCount} /> : null}
-            <View className="flex-row items-center justify-center gap-1.5 mb-1.5">
-              <Hand size={13} color={theme.gold} />
-              <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">
-                التسبيح بعقد الأنامل الـ 12 (بدلاً من السبحة)
-              </Text>
-            </View>
-            <View className="flex-row flex-wrap justify-between gap-y-1">
-              {ANAMEL_JOINTS.map((label, idx) => {
-                const isCurrent = idx === activeJointIdx;
-                const isPassed = activeJointIdx >= 0 && idx < activeJointIdx;
-                return (
-                  <View
-                    key={label}
-                    style={{
-                      backgroundColor: isCurrent ? theme.gold : isPassed ? theme.sageSoftBg : theme.surface,
-                      borderColor: isCurrent ? theme.gold : isPassed ? theme.sage : theme.border,
-                    }}
-                    className="w-[32%] rounded-lg border py-1.5 items-center justify-center"
-                  >
-                    <Text style={{ color: isCurrent ? '#FFFFFF' : isPassed ? theme.sage : theme.textMuted }} className="text-[10px] font-bold">
-                      {label}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <Text style={{ color: theme.textMuted }} className="text-[10px] text-center mt-1.5">
-              المس أي مكان في البطاقة لعقد التسبيحة بالأنامل
-            </Text>
           </View>
         </Pressable>
 
@@ -346,7 +286,7 @@ export default function FingerTasbihScreen() {
             <Text style={{ color: theme.sage }} className="text-[11px] font-bold">الدليل</Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </View>
 
       <EvidenceModal visible={Boolean(evidencePayload)} payload={evidencePayload} onClose={() => setEvidencePayload(null)} />
     </SafeAreaView>

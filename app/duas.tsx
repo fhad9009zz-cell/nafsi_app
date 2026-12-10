@@ -234,8 +234,9 @@ export default function DuasEncyclopediaPortalScreen() {
             onChangeText={setSearchQuery}
             placeholder="ابحث بدون تشكيل في الأسماء الـ 99 والأدعية والأذكار..."
             placeholderTextColor={theme.textMuted}
-            style={{ color: theme.textPrimary, textAlign: 'right' }}
-            className="flex-1 text-xs py-0.5"
+            maxFontSizeMultiplier={1.3}
+            style={{ color: theme.textPrimary, textAlign: 'right', minHeight: 40, paddingVertical: 6, fontSize: 13, lineHeight: 20, textAlignVertical: 'center' }}
+            className="flex-1"
           />
           {isSearching ? (
             <Pressable onPress={() => setSearchQuery('')} className="p-1">
@@ -256,10 +257,10 @@ export default function DuasEncyclopediaPortalScreen() {
                     backgroundColor: active ? theme.sage : theme.surface,
                     borderColor: active ? theme.sage : theme.border,
                   }}
-                  className="rounded-2xl border px-3 py-1.5"
+                  className="rounded-2xl border px-3.5 py-2"
                 >
                   <Text
-                    style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
+                    maxFontSizeMultiplier={1.25} style={{ color: active ? '#FFFFFF' : theme.textPrimary, lineHeight: 19 }}
                     className="text-xs font-bold"
                   >
                     {t.label}
