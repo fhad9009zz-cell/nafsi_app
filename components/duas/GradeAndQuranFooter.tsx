@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { BookOpen, Heart, Info, Share2 } from 'lucide-react-native';
+import { BookOpen, Heart, Info, Share2, ShieldCheck } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
@@ -74,6 +74,16 @@ export function GradeAndQuranFooter({
             <Info size={12} color={theme.gold} />
             <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">
               لماذا؟ (الدليل)
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push({ pathname: '/verify', params: { q: titleAr } } as never)}
+            style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+            className="flex-row-reverse items-center gap-1 rounded-xl border px-2.5 py-1"
+          >
+            <ShieldCheck size={12} color={theme.gold} />
+            <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
+              توثيق سريع
             </Text>
           </Pressable>
         </View>

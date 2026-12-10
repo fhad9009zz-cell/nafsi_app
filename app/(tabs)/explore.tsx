@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExploreSearchResultsList } from '@/components/discovery/ExploreSearchResultsList';
+import { ExploreEssentialCards } from '@/components/discovery/ExploreEssentialCards';
 import { ExploreShieldCards } from '@/components/discovery/ExploreShieldCards';
 import { useNafsiTheme } from '@/constants/theme';
 import {
@@ -25,6 +26,7 @@ import { useQuranStore } from '@/store/useQuranStore';
 const SCOPE_LABELS: { id: ExploreScope; label: string }[] = [
   { id: 'all', label: 'الكل' },
   { id: 'quran', label: 'القرآن' },
+  { id: 'verify', label: 'اسأل وتحقق والفقه' },
   { id: 'asma_dua', label: 'الأسماء والدعاء' },
   { id: 'adhkar_tasbih', label: 'الأذكار والتسبيح' },
   { id: 'radar_modesty', label: 'العفة والستر والرقية' },
@@ -73,6 +75,7 @@ export default function ExploreTab() {
     const map: Record<ExploreScope, number> = {
       all: results.length,
       quran: 0,
+      verify: 0,
       asma_dua: 0,
       adhkar_tasbih: 0,
       radar_modesty: 0,
@@ -119,6 +122,10 @@ export default function ExploreTab() {
     }
     if (item.target.kind === 'dreams') {
       router.push({ pathname: '/dreams', params: item.target.tab ? { tab: item.target.tab, ...(item.target.emergency ? { emergency: '1' } : {}) } : undefined } as never);
+      return;
+    }
+    if (item.target.kind === 'verify') {
+      router.push({ pathname: '/verify', params: { ...(item.target.cat ? { cat: item.target.cat } : {}), ...(item.target.q ? { q: item.target.q } : {}) } } as never);
       return;
     }
     if (item.target.kind === 'ruqyah') {
@@ -332,6 +339,7 @@ export default function ExploreTab() {
             </View>
           </Pressable>
 
+          <ExploreEssentialCards leftForAllahCount={leftForAllahCount} />
           <ExploreShieldCards leftForAllahCount={leftForAllahCount} />
         </View>
       </ScrollView>

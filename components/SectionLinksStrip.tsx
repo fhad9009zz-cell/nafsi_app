@@ -6,7 +6,7 @@ import { useNafsiTheme } from '@/constants/theme';
 
 export interface SectionCrossLink {
   labelAr: string;
-  pathname: '/quran' | '/tasbih' | '/duas' | '/gaze' | '/modesty' | '/ruqyah' | '/dreams' | '/prophets';
+  pathname: '/quran' | '/tasbih' | '/duas' | '/gaze' | '/modesty' | '/ruqyah' | '/dreams' | '/prophets' | '/verify';
   params?: Record<string, string>;
   tone?: 'sage' | 'gold' | 'coral' | 'violet' | 'sky';
 }

@@ -149,6 +149,7 @@ function RootNavigatorShell() {
         <Stack.Screen name="ruqyah" options={{ headerShown: false }} />
         <Stack.Screen name="dreams" options={{ headerShown: false }} />
         <Stack.Screen name="prophets" options={{ headerShown: false }} />
+        <Stack.Screen name="verify" options={{ headerShown: false }} />
         <Stack.Screen
           name="auth"
           options={{

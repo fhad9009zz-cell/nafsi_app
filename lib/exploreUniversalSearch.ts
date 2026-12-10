@@ -10,12 +10,13 @@ import { DEPICTION_BAN_RULINGS, ISRAILIYYAT_THREE_RULES, MUHAMMAD_PROPHETIC_PRIV
 import { MODESTY_LEFT_FOR_ALLAH_BANK } from '@/data/duasAndAdhkarData';
 import { ALL_DUAS_ENCYCLOPEDIA } from '@/data/duasEncyclopedia';
 import { AFTER_PRAYER_ROTATION_FORMULAS, TASBIH_VISUAL_SCENES } from '@/data/tasbihScenesData';
+import { SAUDI_VERIFY_KB_ITEMS, type VerifyCategory } from '@/data/saudiVerifyKb';
 import { WARNING_OBSERVER_ITEMS } from '@/data/warningObserver';
 import { normalizeArabicForSearch } from '@/lib/arabicNormalize';
 import { searchQuranOffline } from '@/lib/quranDb';
 import type { QuranVerseRef } from '@/types/adhkar';
 
-export type ExploreScope = 'all' | 'quran' | 'asma_dua' | 'adhkar_tasbih' | 'radar_modesty' | 'dreams' | 'prophets';
+export type ExploreScope = 'all' | 'quran' | 'verify' | 'asma_dua' | 'adhkar_tasbih' | 'radar_modesty' | 'dreams' | 'prophets';
 export type GazeTargetTab = 'covenant' | 'verses' | 'dialogue';
 export type ModestyTargetTab = 'quran' | 'sunnah' | 'fiqh' | 'sources';
 export type RuqyahTargetTab = 'ruqyah' | 'bidah';
@@ -30,7 +31,8 @@ export type ExploreResultTarget =
   | { kind: 'modesty'; tab?: ModestyTargetTab }
   | { kind: 'ruqyah'; tab?: RuqyahTargetTab }
   | { kind: 'dreams'; tab?: DreamsTargetTab; emergency?: boolean }
-  | { kind: 'prophets'; tab?: ProphetsTargetTab };
+  | { kind: 'prophets'; tab?: ProphetsTargetTab }
+  | { kind: 'verify'; cat?: VerifyCategory; q?: string };
 
 export interface ExploreSearchResult {
   id: string;
@@ -319,6 +321,16 @@ export async function searchAllExploreSections(rawQuery: string): Promise<Explor
       results.push({
         id: `bk:${bk.id}`, scope: 'prophets', badgeAr: 'المتون الموثوقة', titleAr: bk.titleAr,
         bodyAr: bk.recommendedSharhAr, metaAr: bk.methodNoteAr, target: { kind: 'prophets', tab: 'books' },
+      });
+    }
+  }
+  for (const v of SAUDI_VERIFY_KB_ITEMS) {
+    const h = normalizeArabicForSearch(`${v.subTopicAr} ${v.questionOrTitleAr} ${v.summaryVerdictAr} ${v.evidenceDetailsAr} ${v.keywordsAr} ${v.scholarRefAr}`);
+    if (h.includes(q)) {
+      results.push({
+        id: `verify:${v.id}`, scope: 'verify', badgeAr: v.category === 'fiqh_worship' ? 'دليلك الفقهي' : v.category === 'shubuhat' ? 'رد شبهة' : 'فحص حديثي',
+        titleAr: v.questionOrTitleAr, bodyAr: v.summaryVerdictAr, metaAr: v.scholarRefAr,
+        target: { kind: 'verify', cat: v.category, q: v.questionOrTitleAr }, quranJump: v.quranRef,
       });
     }
   }

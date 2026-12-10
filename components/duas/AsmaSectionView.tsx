@@ -89,7 +89,7 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
           </View>
         ) : (
           <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-1">
-            اضغط لعرض ضوابط التوقيف عند علماء المملكة وسبب استبعاد الرواية المدرجة
+            بمرجعية السعدي وابن باز وابن عثيمين وعبد الرزاق البدر — اضغط لعرض ضوابط التوقيف
           </Text>
         )}
       </Pressable>
