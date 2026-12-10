@@ -1,16 +1,12 @@
 import { useRouter } from 'expo-router';
 import { BookOpen } from 'lucide-react-native';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 
 export default function QuranTabBridgeScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
-
-  useEffect(() => {
-    router.push('/quran');
-  }, [router]);
 
   return (
     <View

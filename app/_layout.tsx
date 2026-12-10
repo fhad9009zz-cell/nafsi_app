@@ -11,7 +11,7 @@ import {
   type Theme,
 } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
   I18nManager,
@@ -34,7 +34,6 @@ import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usePresenceStore } from '@/store/usePresenceStore';
-import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 
 if (Platform.OS !== 'web' && !I18nManager.isRTL) {
   I18nManager.allowRTL(true);
@@ -64,8 +63,6 @@ function RootNavigatorShell() {
   const banInfo = useAuthStore((s) => s.banInfo);
   const initializeAuth = useAuthStore((s) => s.initializeAuth);
   const refreshSecurityStatus = useAuthStore((s) => s.refreshSecurityStatus);
-  const didApplyStartupRef = useRef(false);
-  const startupScreen = useAppPrefsStore((s) => s.startupScreen);
   const initializePresenceLifecycle = usePresenceStore(
     (s) => s.initializePresenceLifecycle
   );
@@ -108,12 +105,6 @@ function RootNavigatorShell() {
     router,
   ]);
 
-  useEffect(() => {
-    if (didApplyStartupRef.current || !isInitialized || (!fontsLoaded && !fontError) || banInfo.isBanned) return;
-    didApplyStartupRef.current = true;
-    if (startupScreen === 'quran') router.push('/quran');
-  }, [isInitialized, fontsLoaded, fontError, banInfo.isBanned, startupScreen, router]);
-
   if (!isInitialized || (!fontsLoaded && !fontError)) {
     return (
       <View
@@ -155,6 +146,7 @@ function RootNavigatorShell() {
         <Stack.Screen name="prophets" options={{ headerShown: false }} />
         <Stack.Screen name="verify" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ headerShown: false }} />
+        <Stack.Screen name="support" options={{ headerShown: false }} />
         <Stack.Screen
           name="auth"
           options={{

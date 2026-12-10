@@ -1,10 +1,11 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { Bell, MapPin, Play, Square } from 'lucide-react-native';
+import { Bell, MapPin, Play, ShieldAlert, ShieldCheck, Square } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
+import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { useStopPreviewOnBackground } from '@/hooks/useStopPreviewOnBackground';
 import { rescheduleAdhanNotifications, triggerTestAdhanNotification } from '@/lib/adhanNotifications';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
@@ -39,6 +40,8 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setMuezzin = useAppPrefsStore((s) => s.setMuezzin);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [oemGuideOpen, setOemGuideOpen] = useState(false);
+  const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
+  const adhanReady = notificationsGranted && exactAlarmGranted;
   const previewPlayer = useAudioPlayer(null);
   const isPreviewPlaying = useAudioPlayerStatus(previewPlayer).playing;
 
@@ -105,11 +108,22 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
         <Pressable onPress={() => { void triggerTestAdhanNotification(muezzin).then((ok) => setStatusMsg(ok ? 'سيصل إشعار تجريبي خلال 3ث.' : 'فعّل إذن الإشعارات.')); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2">
           <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">إشعار 3ث</Text>
         </Pressable>
-        <Pressable onPress={() => setOemGuideOpen(true)} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-2.5 py-2">
-          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">دليل هاتفك</Text>
-        </Pressable>
+
       </View>
       {statusMsg ? <Text style={{ color: theme.sage }} className="text-[11px] text-right font-semibold">{statusMsg}</Text> : null}
+      <Pressable
+        onPress={() => setOemGuideOpen(true)}
+        style={{ backgroundColor: adhanReady ? theme.sageSoftBg : theme.goldSoftBg, borderColor: adhanReady ? theme.sage : theme.gold }}
+        className="rounded-2xl border px-3 py-2.5 flex-row-reverse items-center justify-between"
+      >
+        <View className="flex-row-reverse items-center gap-2">
+          {adhanReady ? <ShieldCheck size={15} color={theme.sage} /> : <ShieldAlert size={15} color={theme.gold} />}
+          <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تأكد من وصول الأذان واستثناء البطارية</Text>
+        </View>
+        <Text style={{ color: adhanReady ? theme.sage : theme.gold }} className="text-[11px] font-black">
+          {adhanReady ? 'مُؤمَّن ✓' : 'مراجعة'}
+        </Text>
+      </Pressable>
       <OemAdhanGuideModal visible={oemGuideOpen} onClose={() => setOemGuideOpen(false)} />
     </View>
   );
