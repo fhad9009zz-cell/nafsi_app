@@ -112,7 +112,10 @@ export async function fetchSalafiTafsirPassage(
   if (!surahMap) {
     try {
       const url = `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@v1.2.3/tafsir/${slug}/${surah}.json`;
-      const res = await fetch(url);
+      const ctrl = new AbortController();
+      const tId = setTimeout(() => ctrl.abort(), 5000);
+      let res: Response;
+      try { res = await fetch(url, { signal: ctrl.signal }); } finally { clearTimeout(tId); }
       if (!res.ok) throw new Error('HTTP_FAIL');
       const data = (await res.json()) as { ayahs?: { ayah: number; text: string }[] };
       const list = Array.isArray(data.ayahs) ? data.ayahs : [];
@@ -127,7 +130,7 @@ export async function fetchSalafiTafsirPassage(
     } catch {
       return {
         text: local.muyassarJoined,
-        notice: `يتطلب جلب ${meta?.labelAr ?? 'التفسير'} أول مرة اتصالاً بالإنترنت (يُحفظ بعدها أوفلاين)؛ عُرض الميسر المحلي.`,
+        notice: 'تعذر الاتصال الآن؛ يعمل التفسير الميسر المحفوظ على جهازك بالكامل.',
       };
     }
   }

@@ -567,7 +567,10 @@ export async function getTafsirBySource(
 
   try {
     const url = `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@v1.2.3/tafsir/${slug}/${ayah.surah}.json`;
-    const res = await fetch(url);
+    const ctrl = new AbortController();
+    const tId = setTimeout(() => ctrl.abort(), 5000);
+    let res: Response;
+    try { res = await fetch(url, { signal: ctrl.signal }); } finally { clearTimeout(tId); }
     if (!res.ok) throw new Error('HTTP_FAIL');
     const data = (await res.json()) as { ayahs?: { ayah: number; text: string }[] };
     const list = Array.isArray(data.ayahs) ? data.ayahs : [];
@@ -602,7 +605,7 @@ export async function getTafsirBySource(
     return {
       text: ayah.tafsirText,
       cachedOffline: true,
-      errorNotice: 'تحميل السعدي أو ابن كثير للمرة الأولى يتطلب اتصالاً بالإنترنت (يُحفظ بعدها أوفلاين للسورة كاملة).',
+      errorNotice: 'تعذر الاتصال الآن؛ يعمل التفسير الميسر المحفوظ على جهازك بالكامل.',
     };
   }
 }

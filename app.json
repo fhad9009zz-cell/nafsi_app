@@ -41,7 +41,6 @@
         "ACCESS_NETWORK_STATE",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
         "USE_BIOMETRIC",
         "USE_FINGERPRINT"
       ],
@@ -89,6 +88,7 @@
       "expo-secure-store",
       "expo-sharing",
       "./plugins/withNafsiAdhanSounds.js",
+      "./plugins/withNafsi16KbAndRelease.js",
       [
         "expo-location",
         {

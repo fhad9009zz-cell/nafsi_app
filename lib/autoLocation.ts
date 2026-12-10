@@ -6,6 +6,10 @@ import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 import type { CalculationPresetKey, CityPreset } from '@/types/phase2';
 
+async function withShortTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+}
+
 function distSq(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const dLat = lat1 - lat2;
   const dLon = (lon1 - lon2) * Math.cos((lat1 * Math.PI) / 180);
@@ -47,13 +51,14 @@ export async function detectAndApplyAutoLocationAsync(opts?: { requestIfDenied?:
 
     const pos =
       (await Location.getLastKnownPositionAsync({ maxAge: 21_600_000 })) ??
-      (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      (await withShortTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), 4000));
+    if (!pos) return { ok: false, cityId: fallbackCityId, labelAr: '' };
     const nearest = findNearestOfflineCity(pos.coords.latitude, pos.coords.longitude);
     let labelAr = nearest.nameAr;
     let method: CalculationPresetKey = nearest.method;
 
     try {
-      const geo = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      const geo = await withShortTimeout(Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }), 3000) ?? [];
       const first = geo[0];
       if (first) {
         labelAr = first.city || first.subregion || first.region || nearest.nameAr;

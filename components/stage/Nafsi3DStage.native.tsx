@@ -16,6 +16,7 @@ import {
 import { Hero3DBackdrop } from '@/components/stage/Hero3DBackdrop.native';
 import { SkiaHeroStage } from '@/components/stage/SkiaHeroStage.native';
 import { SCENE_ASSETS } from '@/constants/sceneAssets';
+import { shouldPreferLightSkia } from '@/lib/deviceCapability';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import {
   buildNafsiThreeHtml,
@@ -59,14 +60,16 @@ export const Nafsi3DStage = React.forwardRef<
   const [engineReady, setEngineReady] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
   const [isScreenFocused, setIsScreenFocused] = useState(true);
-  const isBatterySaver = useAppPrefsStore((s) => s.graphicsQuality) === 'battery_saver';
+  const graphicsQuality = useAppPrefsStore((s) => s.graphicsQuality);
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
+  const preferLightSkia = shouldPreferLightSkia(graphicsQuality, reduceMotion);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetMode>('hero');
   const [actionTrigger, setActionTrigger] = useState<{
     type: StageActionType;
     seq: number;
   } | null>(null);
 
-  const shouldRenderWebView = hasCustomGlb && !fallbackActive;
+  const shouldRenderWebView = hasCustomGlb && !fallbackActive && !preferLightSkia;
 
   const initialHtml = useMemo(
     () =>
@@ -89,7 +92,7 @@ export const Nafsi3DStage = React.forwardRef<
     if (!shouldRenderWebView || engineReady) return;
     const timeout = setTimeout(() => {
       if (!engineReady) setFallbackActive(true);
-    }, 5000);
+    }, 1800);
     return () => clearTimeout(timeout);
   }, [engineReady, shouldRenderWebView]);
 
@@ -200,7 +203,7 @@ export const Nafsi3DStage = React.forwardRef<
   };
 
   if (!shouldRenderWebView) {
-    if (SCENE_ASSETS.hero_oasis) {
+    if (!preferLightSkia && SCENE_ASSETS.hero_oasis) {
       return (
         <Hero3DBackdrop
           gender={gender}

@@ -60,6 +60,7 @@ export function buildNafsiThreeHtml(initial: ThreeScenePropsPayload): string {
   html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#0B0F14; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
   canvas { display:block; width:100%; height:100%; }
 </style>
+<script>setTimeout(function(){ if(typeof THREE==="undefined"){ var msg=JSON.stringify({type:"ENGINE_FALLBACK",reason:"THREE_TIMEOUT"}); if(window.ReactNativeWebView&&window.ReactNativeWebView.postMessage) window.ReactNativeWebView.postMessage(msg); } }, 1200);</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 </head>
