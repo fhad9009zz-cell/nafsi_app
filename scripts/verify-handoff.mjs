@@ -22,6 +22,7 @@ if (fs.existsSync(appJsonPath)) {
   } else {
     ok('صلاحية RECORD_AUDIO محظورة بوضوح');
   }
+  if (parsed?.expo?.splash) fail('app.json يحتوي splash القديم بدل plugin expo-splash-screen');
   if ('newArchEnabled' in (parsed?.expo ?? {})) fail('app.json يحتوي newArchEnabled الملغى في SDK 55+');
   if (raw.includes('enableSceneSupport')) fail('app.json يحتوي enableSceneSupport الممنوع في SDK 58');
 }
