@@ -183,12 +183,12 @@ export const TAJWEED_PALETTES_INFO: readonly TajweedPaletteMeta[] = [
   },
   {
     id: 'open_arabic',
-    labelAr: 'نظام OpenArabic',
+    labelAr: 'نظام الترميز اللوني المعتدل',
     descAr: 'أخضر للغنة والإخفاء، أزرق للقلقلة، أحمر للمدود، رمادي للصامت.',
   },
   {
     id: 'easy_quran',
-    labelAr: 'نظام EasyQuran',
+    labelAr: 'نظام التدرج الملوّن الكلاسيكي',
     descAr: 'تمييز تدرجات المدود بالبرتقالي والقرمزي والقلقلة بالأزرق الفاتح.',
   },
 ];

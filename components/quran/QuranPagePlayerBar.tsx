@@ -58,7 +58,7 @@ export function QuranPagePlayerBar({
   accentSage,
   accentGold,
 }: QuranPagePlayerBarProps) {
-  const storedReciterId = useQuranStore((s) => s.reciterId ?? 'Alafasy_128kbps');
+  const storedReciterId = useQuranStore((s) => s.reciterId ?? 'MaherAlMuaiqly128kbps');
   const setStoredReciterId = useQuranStore((s) => s.setReciterId);
 
   const isActive = useQuranAudioStore((s) => s.isActive);

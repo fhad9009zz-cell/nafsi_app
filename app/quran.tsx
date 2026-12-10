@@ -19,7 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  SlidersHorizontal,
+  Menu,
   Sparkles,
   X,
 } from 'lucide-react-native';
@@ -41,11 +41,11 @@ import {
 } from '@/components/quran/QuranMushafCards';
 import { getMushafThemePreset, QuranThemePickerModal } from '@/components/quran/QuranMushafThemes';
 import { QuranNavigatorModal, type QuranNavigationTarget } from '@/components/quran/QuranNavigatorModal';
+import { QuranOptionsModal } from '@/components/quran/QuranOptionsModal';
 import { QuranPagePlayerBar } from '@/components/quran/QuranPagePlayerBar';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
 import { QuranWirdSrsModal } from '@/components/quran/QuranWirdSrsModal';
 import { TajweedGuideModal } from '@/components/quran/TajweedGuideModal';
-import { TajweedJourneyModal } from '@/components/quran/TajweedJourneyModal';
 import {
   TajweedSkiaText,
   useQuranSkiaFont,
@@ -55,7 +55,7 @@ import {
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
 import { detectWaqfMarksInText, getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
-import { checkAndAutoCompleteWirdOnPageAsync } from '@/lib/quranPlannerDb';
+import { checkAndAutoCompleteWirdOnPageAsync, completeTodayWirdManuallyAsync } from '@/lib/quranPlannerDb';
 import {
   getAyahNeighbor,
   getAyahPageNumber,
@@ -156,7 +156,7 @@ export default function QuranMushafScreen() {
   const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
   const [immersiveHidden, setImmersiveHidden] = useState(false);
   const [showTajweedNoticeBanner, setShowTajweedNoticeBanner] = useState(false);
-  const [journeyOpen, setJourneyOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [wirdModalOpen, setWirdModalOpen] = useState(false);
   const [thematicBarExpanded, setThematicBarExpanded] = useState(true);
   const [wirdDoneToast, setWirdDoneToast] = useState(false);
@@ -167,12 +167,12 @@ export default function QuranMushafScreen() {
   const slideOffsetX = useSharedValue(0);
 
   useEffect(() => {
-    if (params.modal === 'journey') setJourneyOpen(true);
+    if (params.modal === 'journey') router.replace('/tajweed' as never);
     else if (params.modal === 'wird') setWirdModalOpen(true);
     if (params.thematic === '1' && !useQuranStore.getState().thematicColoringEnabled) {
       useQuranStore.getState().toggleThematicColoring();
     }
-  }, [params.modal, params.thematic]);
+  }, [params.modal, params.thematic, router]);
 
   useEffect(() => {
     setCurrentPage(initialTargetPage);
@@ -377,7 +377,10 @@ export default function QuranMushafScreen() {
   }, [hifzMaskMode, setHifzMaskMode]);
 
   const handleMarkWirdDone = useCallback(() => {
-    if (!isWirdDoneToday) toggleWindowCompletion(todayKey, 'daily_wird', 'افتح وردك اليومي من القرآن الكريم');
+    if (!isWirdDoneToday) {
+      toggleWindowCompletion(todayKey, 'daily_wird', 'افتح وردك اليومي من القرآن الكريم');
+      void completeTodayWirdManuallyAsync().catch(() => {});
+    }
   }, [isWirdDoneToday, toggleWindowCompletion, todayKey]);
 
   const handleTapAyahHit = useCallback((ayahList: QuranAyahRecord[], hit: TajweedTapHit) => {
@@ -452,12 +455,8 @@ export default function QuranMushafScreen() {
             >
               <Bookmark size={16} color={isBookmarked ? accentGold : mutedInk} />
             </Pressable>
-            <Pressable
-              onPress={() => setGuideOpen(true)}
-              style={{ backgroundColor: tajweedEnabled || thematicColoringEnabled ? 'rgba(94, 140, 114, 0.18)' : paperSurface }}
-              className="w-9 h-9 rounded-full items-center justify-center"
-            >
-              <SlidersHorizontal size={15} color={tajweedEnabled || thematicColoringEnabled ? accentSage : mutedInk} />
+            <Pressable onPress={() => setOptionsOpen(true)} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
+              <Menu size={17} color={inkColor} />
             </Pressable>
           </View>
 
@@ -929,52 +928,6 @@ export default function QuranMushafScreen() {
             accentGold={accentGold}
           />
 
-          <View className="flex-row-reverse items-center gap-1.5">
-            <Pressable onPress={() => setJourneyOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="flex-1 rounded-xl border py-1.5 flex-row items-center justify-center gap-1">
-              <Compass size={12} color={accentGold} />
-              <Text style={{ color: inkColor }} className="text-[10px] font-bold">رحلة التجويد</Text>
-            </Pressable>
-            <Pressable onPress={() => setWirdModalOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="flex-1 rounded-xl border py-1.5 flex-row items-center justify-center gap-1">
-              <Calendar size={12} color={accentSage} />
-              <Text style={{ color: inkColor }} className="text-[10px] font-bold">الأوراد والحفظ</Text>
-            </Pressable>
-            <Pressable onPress={toggleThematicColoring} style={{ backgroundColor: thematicColoringEnabled ? 'rgba(184, 146, 74, 0.2)' : paperSurface, borderColor: thematicColoringEnabled ? accentGold : borderCol }} className="flex-1 rounded-xl border py-1.5 items-center justify-center">
-              <Text style={{ color: thematicColoringEnabled ? accentGold : mutedInk }} className="text-[10px] font-bold">المحاور الموضوعية</Text>
-            </Pressable>
-          </View>
-
-          <View className="flex-row items-center justify-between gap-1">
-            <View className="flex-row items-center gap-1">
-              <Pressable onPress={() => setFontSize(fontSize - 2)} style={{ backgroundColor: paperSurface }} className="w-8 h-8 rounded-xl items-center justify-center">
-                <Minus size={14} color={inkColor} />
-              </Pressable>
-              <Pressable onPress={() => setFontSize(fontSize + 2)} style={{ backgroundColor: paperSurface }} className="w-8 h-8 rounded-xl items-center justify-center">
-                <Plus size={14} color={inkColor} />
-              </Pressable>
-              <Pressable onPress={() => setIsThemePickerOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="flex-row items-center gap-1 rounded-xl border px-2 h-8 justify-center">
-                <Palette size={14} color={accentGold} />
-                <Text style={{ color: inkColor }} className="text-[10px] font-bold">النمط</Text>
-              </Pressable>
-            </View>
-
-            <View className="flex-row items-center gap-1">
-              <Pressable onPress={handleCycleHifzMask} style={{ backgroundColor: isHifzMasked ? 'rgba(94, 140, 114, 0.2)' : paperSurface }} className="rounded-xl px-2 py-1.5">
-                <Text style={{ color: isHifzMasked ? accentSage : mutedInk }} className="text-[10px] font-bold">تسميع</Text>
-              </Pressable>
-              <Pressable onPress={() => setIsolateSurah((v) => !v)} style={{ backgroundColor: isolateSurah ? 'rgba(184, 146, 74, 0.2)' : paperSurface }} className="rounded-xl px-2 py-1.5">
-                <Text style={{ color: isolateSurah ? accentGold : inkColor }} className="text-[10px] font-bold">{isolateSurah ? 'سورة' : 'مصحف'}</Text>
-              </Pressable>
-              <Pressable onPress={handleToggleTajweed} style={{ backgroundColor: tajweedEnabled ? 'rgba(94, 140, 114, 0.2)' : paperSurface }} className="flex-row items-center gap-1 rounded-xl px-2 py-1.5">
-                <Sparkles size={11} color={tajweedEnabled ? accentSage : mutedInk} />
-                <Text style={{ color: tajweedEnabled ? accentSage : mutedInk }} className="text-[10px] font-bold">تجويد</Text>
-              </Pressable>
-              <Pressable onPress={() => setViewMode(VIEW_MODE_CYCLE[viewMode])} style={{ backgroundColor: paperSurface }} className="flex-row items-center gap-1 rounded-xl px-2 py-1.5">
-                <BookOpen size={11} color={accentGold} />
-                <Text style={{ color: inkColor }} className="text-[10px] font-bold">{VIEW_MODE_LABELS[viewMode]}</Text>
-              </Pressable>
-            </View>
-          </View>
-
           <View style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }} className="items-center justify-between gap-2">
             <Pressable onPress={() => stepSection(-1)} style={{ backgroundColor: paperSurface }} className="flex-row items-center gap-1 rounded-xl px-3.5 py-2">
               <ChevronRight size={16} color={inkColor} />
@@ -1018,16 +971,18 @@ export default function QuranMushafScreen() {
         <TajweedGuideModal visible onClose={() => setGuideOpen(false)} />
       ) : null}
 
-      {journeyOpen ? (
-        <TajweedJourneyModal
-          visible
-          onJumpToAyah={(surah, ayah) => {
-            setJourneyOpen(false);
-            handleJumpToTarget({ page: getAyahPageNumber(surah, ayah), surah, ayah, isolateSurah: false });
-          }}
-          onClose={() => setJourneyOpen(false)}
-        />
-      ) : null}
+      <QuranOptionsModal
+        visible={optionsOpen} paperSurface={paperSurface} inkColor={inkColor} mutedInk={mutedInk}
+        borderCol={borderCol} accentSage={accentSage} accentGold={accentGold} fontSize={fontSize}
+        onChangeFontSize={setFontSize} tajweedEnabled={tajweedEnabled} onToggleTajweed={handleToggleTajweed}
+        thematicEnabled={thematicColoringEnabled} onToggleThematic={toggleThematicColoring}
+        isHifzMasked={isHifzMasked} onCycleHifzMask={handleCycleHifzMask}
+        isolateSurah={isolateSurah} onToggleIsolateSurah={() => setIsolateSurah((v) => !v)}
+        viewModeLabel={VIEW_MODE_LABELS[viewMode]} onCycleViewMode={() => setViewMode(VIEW_MODE_CYCLE[viewMode])}
+        onOpenTajweedGuide={() => setGuideOpen(true)} onOpenThemes={() => setIsThemePickerOpen(true)}
+        onOpenWirdPlanner={() => setWirdModalOpen(true)} onOpenTajweedJourney={() => router.push('/tajweed' as never)}
+        onClose={() => setOptionsOpen(false)}
+      />
 
       {wirdModalOpen ? (
         <QuranWirdSrsModal

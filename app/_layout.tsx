@@ -137,6 +137,7 @@ function RootNavigatorShell() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="quran" options={{ headerShown: false }} />
+        <Stack.Screen name="tajweed" options={{ headerShown: false }} />
         <Stack.Screen name="tasbih" options={{ headerShown: false }} />
         <Stack.Screen name="duas" options={{ headerShown: false }} />
         <Stack.Screen name="gaze" options={{ headerShown: false }} />

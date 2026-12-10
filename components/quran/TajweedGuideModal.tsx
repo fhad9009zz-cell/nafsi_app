@@ -187,7 +187,7 @@ export function TajweedGuideModal({ visible, onClose }: TajweedGuideModalProps) 
                   <ShieldCheck size={15} color={theme.sage} />
                 </View>
                 <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">
-                  الإصدار: {integrity.edition} • {integrity.surahCount} سورة • {integrity.ayahCount} آية • {integrity.pageCount} صفحة • بصمة: #{integrity.fingerprint} ({integrity.verified ? 'سليم ومتطابق' : 'قيد المراجعة'})
+                  الإصدار: {integrity.edition} • {integrity.surahCount} سورة • {integrity.ayahCount} آية • {integrity.pageCount} صفحة • رمز التوثيق: {integrity.fingerprint} ({integrity.verified ? 'سليم ومتطابق' : 'قيد المراجعة'})
                 </Text>
               </View>
             ) : null}
