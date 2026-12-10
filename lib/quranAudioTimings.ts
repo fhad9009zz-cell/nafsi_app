@@ -44,6 +44,7 @@ export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
     badge: 'متصل • آية بآية',
     mp3QuranReadId: 92,
     mp3QuranServer: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
+    everyAyahFolder: 'Yasser_Ad-Dussary_128kbps',
   },
   {
     id: 'Saood_ash-Shuraym_128kbps',
@@ -52,13 +53,7 @@ export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
     qcomId: 10,
     mp3QuranReadId: 31,
     mp3QuranServer: 'https://cdn.mp3quran.net/audio/saud-shuraim/r1/',
-  },
-  {
-    id: 'mp3q_khalid_jalil',
-    label: 'خالد الجليل',
-    badge: 'متصل • آية بآية',
-    mp3QuranReadId: 20,
-    mp3QuranServer: 'https://cdn.mp3quran.net/audio/khalid-jalil/r1/',
+    everyAyahFolder: 'Saood_ash-Shuraym_128kbps',
   },
   { id: 'Abdurrahmaan_As-Sudais_192kbps', label: 'عبد الرحمن السديس', badge: 'متصل • آية بآية', qcomId: 3, everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps' },
   { id: 'Nasser_Alqatami_128kbps', label: 'ناصر القطامي', badge: 'متصل • آية بآية', everyAyahFolder: 'Nasser_Alqatami_128kbps' },

@@ -67,6 +67,9 @@ interface QuranAudioState {
 }
 
 let cmdSeq = 1;
+let externalAudioStopper: (() => void) | null = null;
+export function registerExternalAudioStopper(fn: (() => void) | null): void { externalAudioStopper = fn; }
+export function stopExternalAudioPreview(): void { try { externalAudioStopper?.(); } catch {} }
 
 export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
   isActive: false,
@@ -88,6 +91,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
   command: null,
 
   startContinuousFrom: (ayah, reciterId) => {
+    stopExternalAudioPreview();
     cmdSeq += 1;
     set({
       isActive: true,
@@ -112,6 +116,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
   },
 
   playSingleAyah: (ayah, reciterId, playbackRate = 1, fastSingle = false) => {
+    stopExternalAudioPreview();
     cmdSeq += 1;
     set({
       isActive: true,
@@ -145,6 +150,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
     repeatTarget,
     reciterId,
   }) => {
+    stopExternalAudioPreview();
     cmdSeq += 1;
     const minA = Math.min(startAyah, endAyah);
     const maxA = Math.max(startAyah, endAyah);
@@ -176,6 +182,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
   togglePlayPause: () => {
     const { isActive, isPlaying } = get();
     if (!isActive) return;
+    if (!isPlaying) stopExternalAudioPreview();
     cmdSeq += 1;
     set({
       command: {
@@ -208,6 +215,7 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
     const { isActive, activeAyah, mode, loopStartAyah, loopEndAyah, repeatTarget } = get();
     set({ reciterId });
     if (!isActive || !activeAyah) return;
+    stopExternalAudioPreview();
     cmdSeq += 1;
     set({
       isLoading: true,

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, BookOpen, ChevronLeft, Database, Headphones, Palette, ShieldCheck } from 'lucide-react-native';
+import { Bell, BookOpen, Sparkles, ChevronLeft, Database, Headphones, Palette, ShieldCheck } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -70,8 +70,10 @@ export default function ProfileTab() {
           <SettingsRow icon={<BookOpen size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المصحف والتفاسير الخمسة" valueText={`${fontSize}px • ${TAFSIR_LABELS[tafsirSource]}`} onPress={() => setActiveSheet('quran')} />
           <SettingsRow icon={<ShieldCheck size={17} color={theme.sky} />} softBg={theme.sageSoftBg} accent={theme.sky} title="التزكية والخصوصية والبصمة" valueText={biometricLockEnabled ? 'محمي بالبصمة' : 'اهتزاز الأنامل والسرية'} onPress={() => setActiveSheet('tazkiyah')} />
           <SettingsRow icon={<Database size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="النسخ الاحتياطي وحذف الحساب" valueText="تصدير واستيراد النسخة • فحص سلامة المصحف" onPress={() => setActiveSheet('backup')} />
+          <SettingsRow icon={<Sparkles size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="واجهة الترحيب وجولة البداية" valueText="عرض شاشة البداية والأذونات التدرجية" onPress={() => router.push('/welcome' as never)} />
           <SettingsRow icon={<Headphones size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="خدمة العملاء والمساندة" valueText="nafsicloud1@gmail.com" onPress={() => router.push('/support')} />
-          <SettingsRow icon={<ShieldCheck size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="سياسة الخصوصية والأذونات" valueText="بياناتك محلية بالكامل • بلا إعلانات" isLast onPress={() => router.push('/privacy' as never)} />
+          <SettingsRow icon={<ShieldCheck size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="سياسة الخصوصية والأذونات" valueText="بياناتك محلية بالكامل • بلا إعلانات" onPress={() => router.push('/privacy' as never)} />
+          <SettingsRow icon={<BookOpen size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="الحقوق والتراخيص والمصادر" valueText="خط مصحف المدينة، EveryAyah، والمصدر المفتوح" isLast onPress={() => router.push('/licenses' as never)} />
         </View>
 
         <Text style={{ color: theme.textMuted }} className="text-[11px] text-center">

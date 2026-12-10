@@ -241,7 +241,7 @@ export default function ExploreTab() {
             <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-3 py-1"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">604 صفحات كاملة</Text></View>
           </View>
           <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-3.5">
-            نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد، مع التفسير الميسر والسعدي وابن كثير، 17 قارئاً نقياً آية بآية، وأحكام التجويد والوقف.
+            نص عثماني مضبوط برواية حفص وبخط مجمع الملك فهد، مع التفسير الميسر والسعدي وابن كثير، 16 قارئاً نقياً آية بآية، وأحكام التجويد والوقف.
           </Text>
           <View className="flex-row items-center justify-between gap-2 mb-3">
             <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">آخر موضع: {lastSurahMeta.name}</Text>

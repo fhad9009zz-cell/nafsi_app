@@ -29,13 +29,18 @@ export function findNearestOfflineCity(lat: number, lon: number): CityPreset {
 
 function inferMethodFromCountry(iso: string | null | undefined, fallback: CalculationPresetKey): CalculationPresetKey {
   const code = (iso ?? '').toUpperCase();
-  if (code === 'SA' || code === 'BH' || code === 'OM') return 'UmmAlQura';
+  if (['SA', 'BH', 'OM', 'YE'].includes(code)) return 'UmmAlQura';
   if (code === 'AE') return 'Dubai';
-  if (code === 'EG') return 'Egyptian';
+  if (['EG', 'SD', 'LY', 'TN', 'DZ', 'MA', 'SY', 'LB', 'IQ'].includes(code)) return 'Egyptian';
   if (code === 'KW') return 'Kuwait';
   if (code === 'QA') return 'Qatar';
   if (code === 'TR') return 'Turkey';
-  if (code === 'MY' || code === 'SG' || code === 'ID') return 'Singapore';
+  if (['MY', 'SG', 'ID', 'BN'].includes(code)) return 'Singapore';
+  if (['US', 'CA', 'MX'].includes(code)) return 'NorthAmerica';
+  if (['PK', 'IN', 'BD', 'AF'].includes(code)) return 'Karachi';
+  if (code === 'IR') return 'Tehran';
+  if (code === 'GB') return 'MoonsightingCommittee';
+  if (['FR', 'DE', 'NL', 'BE', 'SE', 'NO', 'DK', 'FI', 'ES', 'IT', 'AT', 'CH', 'AU', 'NZ'].includes(code)) return 'MuslimWorldLeague';
   return fallback;
 }
 

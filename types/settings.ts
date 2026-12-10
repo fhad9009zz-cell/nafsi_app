@@ -1,5 +1,5 @@
 import type { AppThemeId } from '@/constants/themePalettes';
-import type { CalculationPresetKey } from '@/types/phase2';
+import type { CalculationPresetKey, HighLatitudeRulePreset } from '@/types/phase2';
 
 export type MuezzinChoice = 'makkah' | 'madinah' | 'dosari' | 'zahrani' | 'raad' | 'marwan' | 'alafasy' | 'makkah_fajr' | 'madinah_fajr' | 'chime';
 export type LocationMode = 'manual_city' | 'auto_once';
@@ -20,7 +20,7 @@ export interface NafilahRemindersMap {
 export interface AppPrefsState {
   preferredSoundEnabled: boolean; adhanEnabled: boolean; preReminderEnabled: boolean; muezzin: MuezzinChoice;
   locationMode: LocationMode; customCoords: CustomCoordinates | null; calculationMethod: 'auto_city' | CalculationPresetKey;
-  asrJuristic: AsrJuristicMode; manualMinuteOffsets: ManualPrayerOffsets;
+  asrJuristic: AsrJuristicMode; highLatitudeRule: HighLatitudeRulePreset; manualMinuteOffsets: ManualPrayerOffsets;
   preReminderMinutes: PreReminderMinutes; iqamahReminderMinutes: IqamahReminderMinutes;
   nafilahReminders: NafilahRemindersMap; quietDuringPrayer: boolean;
   quranLineHeightMultiplier: number; dailyWirdTargetPages: number;

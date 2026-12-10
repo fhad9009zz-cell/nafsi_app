@@ -12,12 +12,21 @@ import type { MuezzinChoice } from '@/types/settings';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
-import type { CalculationPresetKey } from '@/types/phase2';
+import type { CalculationPresetKey, HighLatitudeRulePreset } from '@/types/phase2';
 import type { NafilahRemindersMap } from '@/types/settings';
 
 const METHODS: { id: 'auto_city' | CalculationPresetKey; label: string }[] = [
-  { id: 'UmmAlQura', label: 'أم القرى' }, { id: 'auto_city', label: 'تلقائي' },
+  { id: 'auto_city', label: 'تلقائي' }, { id: 'UmmAlQura', label: 'أم القرى' },
   { id: 'MuslimWorldLeague', label: 'رابطة العالم' }, { id: 'Egyptian', label: 'المصرية' },
+  { id: 'NorthAmerica', label: 'أمريكا الشمالية (ISNA)' }, { id: 'Karachi', label: 'كراتشي' },
+  { id: 'Dubai', label: 'دبي' }, { id: 'Kuwait', label: 'الكويت' },
+  { id: 'Qatar', label: 'قطر' }, { id: 'Turkey', label: 'ديانت تركيا' },
+  { id: 'Singapore', label: 'سنغافورة/جاكيم' }, { id: 'Tehran', label: 'طهران' },
+  { id: 'MoonsightingCommittee', label: 'لجنة تحري الهلال' },
+];
+const HL_RULES: { id: HighLatitudeRulePreset; label: string }[] = [
+  { id: 'auto', label: 'تلقائي' }, { id: 'MiddleOfTheNight', label: 'نصف الليل' },
+  { id: 'SeventhOfTheNight', label: 'سبع الليل' }, { id: 'TwilightAngle', label: 'زاوية الشفق' },
 ];
 const NAFILAH: { key: keyof NafilahRemindersMap; label: string }[] = [
   { key: 'morningAdhkar', label: 'أذكار الصباح' }, { key: 'duha', label: 'صلاة الضحى' },
@@ -100,7 +109,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
           </View>
         </View>
       )}
-      {showBatteryHint ? <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-2 leading-5">في One UI: الإعدادات ← العناية بالجهاز ← البطارية ← حدود الخلفية ← تطبيقات لا تدخل السكون أبداً ← أضف «نفسي».</Text> : null}
+      {showBatteryHint ? <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-2 leading-5">في One UI: الإعدادات ← العناية بالجهاز ← البطارية ← حدود الخلفية ← تطبيقات لا تدخل السكون أبداً ← أضف «أفق التزكية».</Text> : null}
 
       <Pressable onPress={() => setShowAdv((v) => !v)} className="flex-row items-center justify-between py-3 mt-1">
         <Text style={{ color: theme.textMuted }} className="text-xs font-bold">تنبيهات النوافل والمعايرة المتقدمة (±15د والمذهب)</Text>
@@ -121,6 +130,14 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
             {(['shafi', 'hanafi'] as const).map((m) => (
               <Pressable key={m} onPress={() => { prefs.updatePrefs({ asrJuristic: m }); syncAll(); }} style={{ backgroundColor: prefs.asrJuristic === m ? theme.sage : theme.surface, borderColor: prefs.asrJuristic === m ? theme.sage : theme.border }} className="flex-1 rounded-xl border py-2 items-center">
                 <Text style={{ color: prefs.asrJuristic === m ? theme.onSage : theme.textPrimary }} className="text-xs font-bold">{m === 'shafi' ? 'العصر: الجمهور' : 'العصر: الحنفي'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold text-right mt-1">قواعد خطوط العرض العليا (أوروبا وكندا):</Text>
+          <View className="flex-row flex-wrap gap-1.5 mb-1">
+            {HL_RULES.map((r) => (
+              <Pressable key={r.id} onPress={() => { prefs.updatePrefs({ highLatitudeRule: r.id }); syncAll(); }} style={{ backgroundColor: prefs.highLatitudeRule === r.id ? theme.sage : theme.surface, borderColor: prefs.highLatitudeRule === r.id ? theme.sage : theme.border }} className="rounded-xl border px-2.5 py-1.5">
+                <Text style={{ color: prefs.highLatitudeRule === r.id ? theme.onSage : theme.textPrimary }} className="text-[11px] font-bold">{r.label}</Text>
               </Pressable>
             ))}
           </View>

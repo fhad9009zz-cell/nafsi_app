@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { LtrTechBadge } from '@/components/settings/SettingsPrimitives';
 import { useNafsiTheme } from '@/constants/theme';
+import { syncUserProgressWithCloudAsync } from '@/lib/cloudSync';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usePresenceStore } from '@/store/usePresenceStore';
 
@@ -20,10 +21,11 @@ export function ProfileIdentityCard() {
   const leaveRoomPresence = usePresenceStore((s) => s.leaveRoomPresence);
   const [showTech, setShowTech] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const shareDeviceId = async () => {
     if (!deviceId) return;
-    try { await Share.share({ message: deviceId, title: 'معرّف جهاز نفسي' }); setCopiedNotice(true); setTimeout(() => setCopiedNotice(false), 2000); } catch { /* ignore */ }
+    try { await Share.share({ message: deviceId, title: 'معرّف جهاز أفق التزكية' }); setCopiedNotice(true); setTimeout(() => setCopiedNotice(false), 2000); } catch { /* ignore */ }
   };
 
   const handleSignOut = async () => { await leaveRoomPresence('تسجيل خروج المستخدم'); await signOut(); };
@@ -69,6 +71,7 @@ export function ProfileIdentityCard() {
             <Pressable onPress={() => { void shareDeviceId(); }} className="flex-row items-center gap-1"><Copy size={12} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[11px] font-bold">{copiedNotice ? 'تم ✓' : 'نسخ'}</Text></Pressable>
           </View>
           <LtrTechBadge text={deviceId || 'غير متوفر'} color={theme.textPrimary} />
+          {user ? <Pressable onPress={() => { void syncUserProgressWithCloudAsync(user.id, true).then((r) => setSyncNotice(r.statusTextAr)); }} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-xl border py-2 flex-row items-center justify-center gap-1.5 mt-1"><RefreshCw size={13} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-[11px] font-bold">{syncNotice ?? 'مزامنة الختمة والإعدادات مع السحابة الآن'}</Text></Pressable> : null}
           <Pressable onPress={() => { void refreshSecurityStatus(); }} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-xl border py-2 flex-row items-center justify-center gap-1.5 mt-1">
             <RefreshCw size={13} color={theme.textPrimary} />
             <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">إعادة فحص حالة الحساب سحابياً</Text>

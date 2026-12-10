@@ -4,6 +4,7 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { SettingsBottomSheet } from '@/components/settings/SettingsPrimitives';
 import { useNafsiTheme } from '@/constants/theme';
 import { requestOwnAccountDeletion } from '@/lib/auth';
+import { syncUserProgressWithCloudAsync } from '@/lib/cloudSync';
 import { exportEncryptedBackupAsync, exportLocalBackupAsync, importLocalBackupAsync } from '@/lib/localBackup';
 import { verifyQuranDatabaseIntegrity } from '@/lib/quranDb';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -18,6 +19,15 @@ export function BackupAccountSheet({ visible, onClose }: { visible: boolean; onC
   const [passphrase, setPassphrase] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const handleCloudSync = async () => {
+    if (!user) return;
+    setBusy(true);
+    try {
+      const res = await syncUserProgressWithCloudAsync(user.id, true);
+      setStatusMsg(res.statusTextAr);
+    } finally { setBusy(false); }
+  };
 
   const handleEncryptedExport = async () => {
     setBusy(true);
@@ -91,6 +101,7 @@ export function BackupAccountSheet({ visible, onClose }: { visible: boolean; onC
       </View>
 
       <View className="gap-2 mb-4">
+        {user ? <Pressable disabled={busy} onPress={() => { void handleCloudSync(); }} style={{ backgroundColor: theme.gold }} className="rounded-2xl py-3 flex-row items-center justify-center gap-2"><CheckCircle2 size={16} color={theme.onGold} /><Text style={{ color: theme.onGold }} className="text-xs font-bold">مزامنة التقدم السحابي الآن</Text></Pressable> : null}
         <Pressable disabled={busy} onPress={() => { void handleEncryptedExport(); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3 flex-row items-center justify-center gap-2"><Upload size={16} color={theme.onSage} /><Text style={{ color: theme.onSage }} className="text-xs font-bold">تصدير نسخة مشفرة محمية (AES-256)</Text></Pressable>
         <Pressable disabled={busy} onPress={() => { void handleImport(); }} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-2xl border py-3 flex-row items-center justify-center gap-2"><Download size={16} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-bold">استيراد نسخة (مشفرة أو JSON)</Text></Pressable>
         <Pressable disabled={busy} onPress={() => { void handlePlainExport(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border py-2.5 items-center"><Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">تصدير سريع غير مشفر (JSON)</Text></Pressable>

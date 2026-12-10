@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>حذف الحساب والبيانات — أفق التزكية | Delete Account</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1412;color:#eef3f0;line-height:1.8;margin:0;padding:24px}
+    .wrap{max-width:720px;margin:0 auto;background:#13201d;border:1px solid #26403a;border-radius:20px;padding:26px}
+    h1,h2{color:#d4af37} input,button{width:100%;padding:12px;border-radius:12px;margin:8px 0;box-sizing:border-box;font-size:15px}
+    input{background:#0b1412;color:#fff;border:1px solid #2f4f47} button{background:#b84a39;color:#fff;border:0;font-weight:700;cursor:pointer}
+    .note{background:#0f1a17;border:1px solid #26403a;border-radius:12px;padding:12px;font-size:14px} a{color:#7cd4b5}
+  </style>
+</head>
+<body><div class="wrap">
+  <h1>حذف الحساب نهائياً — أفق التزكية (Delete Account)</h1>
+  <div class="note">
+    <strong>أولاً — الحذف الفوري من داخل التطبيق:</strong><br/>
+    افتح التطبيق ← تبويب <strong>أنا</strong> ← <strong>النسخ الاحتياطي وحذف الحساب</strong> ← اضغط <strong>حذف الحساب نهائياً</strong> (يُحذف الحساب والمزامنة ورموز Apple فوراً).
+  </div>
+  <h2>ثانياً — الحذف عبر الويب (Web Account & Data Deletion)</h2>
+  <p>إذا حذفت التطبيق وتريد حذف حسابك السحابي وجدول المزامنة ورسائل الدعم، سجّل ببريدك وكلمة مرورك أدناه أو راسلنا مباشرة:</p>
+  <input id="email" type="email" placeholder="البريد الإلكتروني / Email" />
+  <input id="pass" type="password" placeholder="كلمة المرور / Password" />
+  <button onclick="runDelete()">تأكيد حذف الحساب والبيانات نهائياً / Permanently Delete</button>
+  <p id="msg" class="note" style="display:none"></p>
+  <p>للحسابات المسجّلة عبر Google/Apple أو للاستفسار: <a href="mailto:nafsicloud1@gmail.com?subject=Account%20Deletion%20Request">nafsicloud1@gmail.com</a></p>
+  <p><a href="./privacy.html">سياسة الخصوصية</a> • <a href="./support.html">الدعم</a></p>
+</div>
+<script>
+const SB_URL='https://lutldduwmhyzoieburuj.supabase.co';
+const SB_KEY='sb_publishable_jp2Dh_Cah40MPMQKZazr2Q_iQaLjvA6';
+async function runDelete(){
+  const msg=document.getElementById('msg'), email=document.getElementById('email').value.trim(), password=document.getElementById('pass').value;
+  msg.style.display='block'; msg.textContent='جارٍ التحقق وتنفيذ الحذف...';
+  if(!email||!password){ msg.textContent='أدخل البريد وكلمة المرور أو استخدم البريد الإلكتروني أعلاه.'; return; }
+  try{
+    const authRes=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+    const authData=await authRes.json();
+    if(!authRes.ok||!authData.access_token){ msg.textContent='تعذر التحقق من البيانات؛ استخدم مراسلة البريد أعلاه.'; return; }
+    const delRes=await fetch(SB_URL+'/functions/v1/delete-own-account',{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+authData.access_token,'Content-Type':'application/json'},body:'{}'});
+    msg.textContent=delRes.ok?'تم حذف حسابك وبياناتك السحابية نهائياً ✓':'أُغلق الطلب؛ أرسل بريدك الإلكتروني إلى nafsicloud1@gmail.com لإتمام الإزالة اليدوية خلال 24 ساعة.';
+  }catch{ msg.textContent='تعذر الاتصال؛ أرسل طلب الحذف إلى nafsicloud1@gmail.com.'; }
+}
+</script></body></html>

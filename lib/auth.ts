@@ -12,10 +12,11 @@ import { supabase } from '@/lib/supabase';
 import type { BannedDeviceInfo, StaffRole, UserSecurityProfile } from '@/types/nafsi';
 
 WebBrowser.maybeCompleteAuthSession();
-export { signInWithAppleNative, signOutNativeProviders };
+export { isGoogleAuthAvailableOnDevice, signInWithAppleNative, signOutNativeProviders } from '@/lib/nativeAuthProviders';
 
-const inFlightCallbacks = new Map<string, Promise<{ session: Session | null; error: string | null }>>();
-const resolvedCallbacks = new Map<string, { session: Session | null; error: string | null }>();
+export type AuthCallbackResult = { session: Session | null; error: string | null; isRecovery?: boolean };
+const inFlightCallbacks = new Map<string, Promise<AuthCallbackResult>>();
+const resolvedCallbacks = new Map<string, AuthCallbackResult>();
 
 export function getOAuthRedirectUri(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -31,28 +32,36 @@ function extractParamsFromCallbackUrl(rawUrl: string) {
       code: parsed.searchParams.get('code'),
       accessToken: parsed.searchParams.get('access_token'),
       refreshToken: parsed.searchParams.get('refresh_token'),
+      tokenHash: parsed.searchParams.get('token_hash'),
+      type: parsed.searchParams.get('type'),
       errorDescription: parsed.searchParams.get('error_description') ?? parsed.searchParams.get('error'),
     };
   } catch {
-    return { code: null, accessToken: null, refreshToken: null, errorDescription: null };
+    return { code: null, accessToken: null, refreshToken: null, tokenHash: null, type: null, errorDescription: null };
   }
 }
 
-export async function completeOAuthCallbackUrl(callbackUrl: string): Promise<{ session: Session | null; error: string | null }> {
-  const { code, accessToken, refreshToken, errorDescription } = extractParamsFromCallbackUrl(callbackUrl);
+export async function completeOAuthCallbackUrl(callbackUrl: string): Promise<AuthCallbackResult> {
+  const { code, accessToken, refreshToken, tokenHash, type, errorDescription } = extractParamsFromCallbackUrl(callbackUrl);
   if (errorDescription) return { session: null, error: errorDescription };
-  const dedupeKey = code || callbackUrl;
+  const isRecovery = type === 'recovery';
+  const dedupeKey = code || tokenHash || callbackUrl;
   if (resolvedCallbacks.has(dedupeKey)) return resolvedCallbacks.get(dedupeKey)!;
   if (inFlightCallbacks.has(dedupeKey)) return inFlightCallbacks.get(dedupeKey)!;
 
   const task = (async () => {
+    if (tokenHash && type) {
+      const otpType = (type === 'recovery' || type === 'signup' || type === 'magiclink' || type === 'email') ? type : 'email';
+      const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
+      return error ? { session: null, error: error.message } : { session: data.session, error: null, isRecovery };
+    }
     if (code) {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-      return error ? { session: null, error: error.message } : { session: data.session, error: null };
+      return error ? { session: null, error: error.message } : { session: data.session, error: null, isRecovery };
     }
     if (accessToken && refreshToken) {
       const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-      return error ? { session: null, error: error.message } : { session: data.session, error: null };
+      return error ? { session: null, error: error.message } : { session: data.session, error: null, isRecovery };
     }
     const { data: cur } = await supabase.auth.getSession();
     return cur.session
@@ -99,7 +108,7 @@ export function getRoleLabelAr(role: StaffRole): string {
     case 'moderator':
       return 'مشرف معتمد';
     default:
-      return 'عضو نفسي';
+      return 'عضو أفق التزكية';
   }
 }
 
@@ -152,7 +161,7 @@ export async function resolveUserSecurityProfile(
       ? 'مطور نفسي 1'
       : finalRole === 'moderator'
         ? 'مطور نفسي 2'
-        : (user.email?.split('@')[0] ?? 'مستخدم نفسي');
+        : (user.email?.split('@')[0] ?? 'مستخدم أفق التزكية');
 
   return {
     uid: user.id,

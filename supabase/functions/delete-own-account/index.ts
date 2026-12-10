@@ -36,6 +36,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const adminClient = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+  await adminClient.from('user_sync_state').delete().eq('user_id', user.id);
+  await adminClient.from('room_participants').delete().eq('user_id', user.id);
   const { error: delError } = await adminClient.auth.admin.deleteUser(user.id);
   if (delError) return Response.json({ error: delError.message }, { status: 500 });
   return Response.json({ deleted: true });

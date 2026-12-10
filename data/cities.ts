@@ -121,14 +121,14 @@ export const OFFLINE_CITIES: readonly CityPreset[] = [
     longitude: 101.6869,
     method: 'Singapore',
   },
-  {
-    id: 'london',
-    nameAr: 'لندن',
-    countryAr: 'بريطانيا',
-    latitude: 51.5072,
-    longitude: -0.1276,
-    method: 'MuslimWorldLeague',
-  },
+  { id: 'london', nameAr: 'لندن', countryAr: 'بريطانيا', latitude: 51.5072, longitude: -0.1276, method: 'MoonsightingCommittee' },
+  { id: 'paris', nameAr: 'باريس', countryAr: 'فرنسا', latitude: 48.8566, longitude: 2.3522, method: 'MuslimWorldLeague' },
+  { id: 'berlin', nameAr: 'برلين', countryAr: 'ألمانيا', latitude: 52.52, longitude: 13.405, method: 'MuslimWorldLeague' },
+  { id: 'new_york', nameAr: 'نيويورك', countryAr: 'أمريكا', latitude: 40.7128, longitude: -74.006, method: 'NorthAmerica' },
+  { id: 'toronto', nameAr: 'تورونتو', countryAr: 'كندا', latitude: 43.6532, longitude: -79.3832, method: 'NorthAmerica' },
+  { id: 'karachi', nameAr: 'كراتشي', countryAr: 'باكستان', latitude: 24.8607, longitude: 67.0011, method: 'Karachi' },
+  { id: 'jakarta', nameAr: 'جاكرتا', countryAr: 'إندونيسيا', latitude: -6.2088, longitude: 106.8456, method: 'Singapore' },
+  { id: 'sydney', nameAr: 'سيدني', countryAr: 'أستراليا', latitude: -33.8688, longitude: 151.2093, method: 'MuslimWorldLeague' },
 ] as const;
 
 export function getCityPresetById(cityId: string): CityPreset {

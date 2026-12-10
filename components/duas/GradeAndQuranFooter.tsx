@@ -50,7 +50,7 @@ export function GradeAndQuranFooter({
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `${titleAr}\n\n${shareBodyAr}\n\nالمصدر: ${sourceRef}\n— تطبيق نفسي`,
+        message: `${titleAr}\n\n${shareBodyAr}\n\nالمصدر: ${sourceRef}\n— تطبيق أفق التزكية`,
       });
     } catch {
       // تجاهل آمن

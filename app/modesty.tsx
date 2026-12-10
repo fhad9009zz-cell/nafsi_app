@@ -3,6 +3,7 @@ import { ArrowRight, ShieldCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { HijabSimulationCard } from '@/components/discovery/HijabSimulationCard';
 import { ShieldAxisSection } from '@/components/discovery/ModestyShieldSections';
 import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
@@ -108,6 +109,7 @@ export default function HijabModestyScreen() {
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
+        <HijabSimulationCard />
         <ShieldAxisSection onOpenInMushaf={handleOpenInMushaf} controlledTab={activeTab} />
         <SectionLinksStrip
           titleAr="أقسام مرتبطة بالستر والعفاف"

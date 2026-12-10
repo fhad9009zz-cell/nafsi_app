@@ -12,6 +12,8 @@ export const IS_EXPO_GO =
   Boolean(Constants.expoVersion) ||
   Boolean((Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig);
 
+let activeLockPlayerId: string | null = null;
+
 export interface PreloadedAyahSlot {
   slot: 0 | 1;
   surah: number;
@@ -33,6 +35,9 @@ export interface EngineRuntime {
   expectedEndSec: number;
   hasEnteredRange: boolean;
   lastCompletionMs: number;
+  playSeq: number;
+  completedPlaySeq: number;
+  playStartedAtMs: number;
   wasPlaying: boolean;
   advancing: boolean;
   isPausedForGap: boolean;
@@ -49,11 +54,12 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
   const meta = {
     title: `${getSurahMeta(ayah.surah).name} • آية ${ayah.ayah}`,
     artist: getReciterMeta(reciterId).label,
-    albumTitle: 'تطبيق نفسي — القرآن الكريم',
+    albumTitle: 'تطبيق أفق التزكية — القرآن الكريم',
   };
   try {
-    if (!rt.lockScreenOn) {
+    if (!rt.lockScreenOn || activeLockPlayerId !== player.id) {
       rt.lockScreenOn = true;
+      activeLockPlayerId = player.id;
       player.setActiveForLockScreen(true, meta, {
         showSeekForward: true, showSeekBackward: true,
         seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10,
@@ -67,6 +73,7 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
 export function clearAudioLockScreen(rt: EngineRuntime, player: AudioPlayer) {
   if (Platform.OS === 'web' || !rt.lockScreenOn) return;
   rt.lockScreenOn = false;
+  activeLockPlayerId = null;
   try { player.clearLockScreenControls(); } catch {}
 }
 
@@ -82,6 +89,7 @@ export async function prepareStandbyAyah(params: {
   const { rt, sessionSeq, standbySlot, standbyPlayer, surah, nextAyah, reciterId } = params;
   if (!getEveryAyahUrl(reciterId, surah, nextAyah)) return;
   void prefetchAyahAudioAsync(reciterId, surah, nextAyah + 1).catch(() => {});
+  void prefetchAyahAudioAsync(reciterId, surah, nextAyah + 2).catch(() => {});
   await prefetchAyahAudioAsync(reciterId, surah, nextAyah);
   if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
 
@@ -90,6 +98,7 @@ export async function prepareStandbyAyah(params: {
 
   try {
     standbyPlayer.replace({ uri });
+    try { standbyPlayer.pause(); } catch {}
     rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri };
   } catch {}
 }

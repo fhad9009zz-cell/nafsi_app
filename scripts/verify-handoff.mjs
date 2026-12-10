@@ -7,10 +7,30 @@ let failed = false;
 const fail = (msg) => { console.error(`❌ ${msg}`); failed = true; };
 const ok = (msg) => console.log(`✅ ${msg}`);
 
-for (const rel of ['AGENTS.md', '.ai/state.json', '.ai/decisions.md']) {
-  if (!fs.existsSync(path.join(root, rel))) fail(`ملف مفقود: ${rel}`);
+const requiredDocs = [
+  'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.cursorrules',
+  '.cursor/rules/nafsi.mdc', '.github/copilot-instructions.md',
+  'HANDOFF.md', 'TASKS.md', '.ai/state.json', '.ai/decisions.md',
+];
+for (const rel of requiredDocs) {
+  if (!fs.existsSync(path.join(root, rel))) fail('ملف مفقود: ' + rel);
 }
-if (!failed) ok('ملفات الوصية والتسليم موجودة');
+const masterPath = path.join(root, 'AGENTS.md');
+if (fs.existsSync(masterPath)) {
+  const master = fs.readFileSync(masterPath, 'utf8').trim();
+  for (const synced of ['CLAUDE.md', 'GEMINI.md', '.cursorrules', '.cursor/rules/nafsi.mdc', '.github/copilot-instructions.md']) {
+    const p = path.join(root, synced);
+    if (fs.existsSync(p) && !fs.readFileSync(p, 'utf8').includes(master)) {
+      fail('ملف الوكلاء غير متزامن: ' + synced + ' — شغّل node scripts/sync-rules.mjs');
+    }
+  }
+}
+try {
+  JSON.parse(fs.readFileSync(path.join(root, '.ai/state.json'), 'utf8'));
+} catch {
+  fail('ملف .ai/state.json غير صالح JSON');
+}
+if (!failed) ok('ملفات الوصية والتسليم والمزامنة موجودة ومتطابقة');
 
 const appJsonPath = path.join(root, 'app.json');
 if (fs.existsSync(appJsonPath)) {

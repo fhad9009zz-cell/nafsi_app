@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { getDeviceManufacturerRaw } from '@/lib/deviceCapability';
 
-export type OemBrandFamily = 'samsung' | 'xiaomi' | 'huawei' | 'oppo' | 'vivo' | 'generic';
+export type OemBrandFamily = 'samsung' | 'xiaomi' | 'huawei' | 'oppo' | 'vivo' | 'tecno' | 'generic';
 
 export interface OemBatteryGuideInfo {
   family: OemBrandFamily;
@@ -15,9 +15,13 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
   if (Platform.OS === 'ios') {
     return {
       family: 'generic',
-      brandTitleAr: 'أجهزة iPhone / iPad',
-      restrictionCauseAr: 'إيقاف الإشعارات أو تفعيل نمط التركيز الصامت.',
-      stepsAr: ['الإعدادات ← الإشعارات ← نفسي ← تفعيل السماح بالإشعارات والأصوات', 'تأكد من استثناء التطبيق من أوضاع التركيز عند وقت الصلاة'],
+      brandTitleAr: 'أجهزة Apple (iPhone / iPad)',
+      restrictionCauseAr: 'كتم الأصوات داخل أنماط التركيز (Focus) أو تقييد إذن المنبّه في iOS 26+.',
+      stepsAr: [
+        'الإعدادات ← الإشعارات ← نفسي ← تفعيل السماح بالإشعارات والأصوات',
+        'الإعدادات ← التركيز (Focus) ← أضف «أفق التزكية» ضمن التطبيقات المستثناة',
+        'على iOS 26+: فعّل إذن منبهات AlarmKit ليصدح الأذان حتى في الوضع الصامت',
+      ],
     };
   }
   const raw = getDeviceManufacturerRaw().toLowerCase();
@@ -25,57 +29,68 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
     return {
       family: 'samsung',
       brandTitleAr: 'Samsung (واجهة One UI)',
-      restrictionCauseAr: 'إدخال التطبيق غير المفتوح في السكون العميق بعد ٣ أيام وتقييد البطارية التكيفية.',
+      restrictionCauseAr: 'إدراج التطبيق تلقائياً ضمن «التطبيقات النائمة» أو إعادة ضبط الاستثناء بعد تحديثات النظام.',
       stepsAr: [
         'الإعدادات ← التطبيقات ← نفسي ← البطارية ← اختر «غير مقيد»',
-        'العناية بالجهاز ← البطارية ← حدود استخدام الخلفية ← أضف «نفسي» إلى «التطبيقات التي لا توضع في السكون أبداً»',
+        'الإعدادات ← البطارية ← حدود استخدام الخلفية ← أضف «أفق التزكية» إلى «تطبيقات لا تدخل السكون أبداً» (Never sleeping apps)',
       ],
     };
   }
   if (raw.includes('xiaomi') || raw.includes('redmi') || raw.includes('poco')) {
     return {
       family: 'xiaomi',
-      brandTitleAr: 'Xiaomi / Redmi / POCO (HyperOS وMIUI)',
-      restrictionCauseAr: 'حجب التشغيل التلقائي ومنظف تطبيق الحماية وإغلاق البطاقة في الخلفية.',
+      brandTitleAr: 'Xiaomi / Redmi / POCO (MIUI / HyperOS)',
+      restrictionCauseAr: 'إيقاف الخدمات الخلفية بقوة وإعادة ضبط إذن التشغيل التلقائي بعد تحديثات النظام.',
       stepsAr: [
-        'معلومات التطبيق ← تفعيل «التشغيل التلقائي في الخلفية» (Autostart)',
-        'توفير البطارية داخل معلومات التطبيق ← اختر «بلا قيود»',
-        'من شاشة التطبيقات المفتوحة، اسحب بطاقة «نفسي» وقفلها بعلامة القفل',
+        'الإعدادات ← التطبيقات ← إدارة التطبيقات ← نفسي ← التشغيل التلقائي (Autostart): مفعّل',
+        'موفر البطارية ← اختر «بلا قيود»',
+        'من شاشة التطبيقات المفتوحة، اقفل بطاقة التطبيق بعلامة القفل',
       ],
     };
   }
   if (raw.includes('huawei') || raw.includes('honor')) {
     return {
       family: 'huawei',
-      brandTitleAr: 'Huawei / Honor (واجهة EMUI)',
-      restrictionCauseAr: 'إيقاف العمليات الخلفية بصرامة عالية حتى مع التنبيهات المستمرة.',
+      brandTitleAr: 'Huawei / Honor (EMUI / HarmonyOS)',
+      restrictionCauseAr: 'نظام PowerGenie يراقب تكرار إيقاظ الجهاز ويجمّد التطبيقات غير المستثناة.',
       stepsAr: [
-        'الإعدادات ← البطارية ← تشغيل التطبيقات ← ابحث عن «نفسي»',
-        'أوقف خيار «الإدارة تلقائياً»',
-        'فعّل الخيارات الثلاثة معاً: التشغيل التلقائي + التشغيل الثانوي + التشغيل في الخلفية',
+        'الإعدادات ← البطارية ← تشغيل التطبيقات (App launch) ← ابحث عن «أفق التزكية»',
+        'أوقف «الإدارة تلقائياً» واختر «إدارة يدوياً»',
+        'فعّل الثلاثة: التشغيل التلقائي + التشغيل الثانوي + العمل بالخلفية',
       ],
-      huaweiNoGmsNoteAr: 'يعمل الأذان والأذكار والورد اليومي في «نفسي» محلياً على جهازك ١٠٠٪ دون الاعتماد على خدمات جوجل.',
+      huaweiNoGmsNoteAr: 'يعمل الأذان والأذكار والمصحف محلياً 100% عبر AlarmManager دون الاعتماد على خدمات جوجل.',
     };
   }
   if (raw.includes('oppo') || raw.includes('realme') || raw.includes('oneplus')) {
     return {
       family: 'oppo',
-      brandTitleAr: 'Oppo / Realme / OnePlus (ColorOS)',
-      restrictionCauseAr: 'تجميد النشاط في الخلفية وحظر البدء التلقائي.',
+      brandTitleAr: 'OPPO / realme / OnePlus (ColorOS)',
+      restrictionCauseAr: 'تجميد المهام المجدولة عند غياب تصريح الإطلاق التلقائي.',
       stepsAr: [
-        'معلومات التطبيق ← استخدام البطارية ← فعّل «السماح بالنشاط في الخلفية» و«التشغيل التلقائي»',
-        'أوقف خيار «إدارة التطبيق إذا لم يُستخدم»',
+        'الإعدادات ← التطبيقات ← نفسي ← السماح بالإطلاق التلقائي (Allow auto launch)',
+        'استخدام البطارية ← فعّل «السماح بالنشاط في الخلفية»',
       ],
     };
   }
   if (raw.includes('vivo') || raw.includes('iqoo')) {
     return {
       family: 'vivo',
-      brandTitleAr: 'Vivo / iQOO (Funtouch OS)',
-      restrictionCauseAr: 'منع استهلاك الطاقة المرتفع في الخلفية.',
+      brandTitleAr: 'vivo / iQOO (Funtouch / OriginOS)',
+      restrictionCauseAr: 'منع العمل بالخلفية لحفظ الطاقة.',
       stepsAr: [
-        'الإعدادات ← البطارية ← استهلاك الطاقة في الخلفية ← اختر «السماح باستهلاك الطاقة المرتفع في الخلفية» لتطبيق نفسي',
-        'تفعيل «التشغيل التلقائي» من إدارة التطبيقات',
+        'الإعدادات ← التطبيقات ← تفعيل Autostart لتطبيق أفق التزكية',
+        'البطارية ← إدارة استهلاك الطاقة بالخلفية ← اختر «السماح باستهلاك الطاقة المرتفع»',
+      ],
+    };
+  }
+  if (raw.includes('tecno') || raw.includes('infinix') || raw.includes('itel')) {
+    return {
+      family: 'tecno',
+      brandTitleAr: 'Tecno / Infinix / itel (HiOS / XOS)',
+      restrictionCauseAr: 'تجميد المنبهات عبر Phone Master حتى لو مُنحت استثناءات أندرويد القياسية.',
+      stepsAr: [
+        'تطبيق Phone Master ← التشغيل التلقائي وApp Booster ← فعّل «أفق التزكية»',
+        'Power Marathon / Battery Lab ← أوقف تحسين السكون لتطبيق أفق التزكية',
       ],
     };
   }

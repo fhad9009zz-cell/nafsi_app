@@ -1,0 +1,47 @@
+name: Build Preview APK (No Token)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build_preview_apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 35 and NDK 28
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.0.13004108"
+      - run: npm ci --legacy-peer-deps
+      - run: node scripts/verify-handoff.mjs && node scripts/audit-app.mjs
+      - run: npx expo prebuild --platform android --clean --non-interactive
+      - run: ls -lh android/app/src/main/res/raw/
+      - name: Build APK
+        run: cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+      - name: Sign and package APK
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -n "$APK"
+          cp "$APK" ufuq-tazkiyah-preview.apk
+          S=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
+          if ! "$S" verify ufuq-tazkiyah-preview.apk >/dev/null 2>&1; then
+            keytool -genkeypair -v -keystore p.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            "$S" sign --ks p.keystore --ks-pass pass:android --key-pass pass:android ufuq-tazkiyah-preview.apk
+          fi
+          ls -lh ufuq-tazkiyah-preview.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ufuq-tazkiyah-preview-apk
+          path: ufuq-tazkiyah-preview.apk
+          retention-days: 14

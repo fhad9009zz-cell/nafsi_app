@@ -4,7 +4,10 @@ export type CharacterGender = 'male' | 'female';
 
 export type CalculationPresetKey =
   | 'UmmAlQura' | 'MuslimWorldLeague' | 'Egyptian' | 'Dubai'
-  | 'Kuwait' | 'Qatar' | 'Turkey' | 'Singapore';
+  | 'Kuwait' | 'Qatar' | 'Turkey' | 'Singapore'
+  | 'NorthAmerica' | 'Karachi' | 'Tehran' | 'MoonsightingCommittee';
+
+export type HighLatitudeRulePreset = 'auto' | 'MiddleOfTheNight' | 'SeventhOfTheNight' | 'TwilightAngle';
 
 export interface CityPreset {
   id: string;

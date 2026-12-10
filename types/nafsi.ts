@@ -67,6 +67,12 @@ export interface AuthStoreState {
   continueAsGuest: () => void;
   signOut: () => Promise<void>;
   refreshSecurityStatus: () => Promise<void>;
+  isPasswordRecovery: boolean;
+  clearPasswordRecovery: () => void;
+  requestPasswordReset: (email: string) => Promise<{ success: boolean; error: string | null }>;
+  updateRecoveredPassword: (newPassword: string) => Promise<{ success: boolean; error: string | null }>;
+  resendSignupConfirmation: (email: string) => Promise<{ success: boolean; error: string | null }>;
+  verifyEmailOtp: (email: string, token: string, type?: 'signup' | 'recovery' | 'email') => Promise<{ success: boolean; isRecovery: boolean; error: string | null }>;
   clearAuthError: () => void;
 }
 

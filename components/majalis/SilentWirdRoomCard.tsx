@@ -25,7 +25,7 @@ export function SilentWirdRoomCard({
   const shareInvite = async () => {
     try {
       await Share.share({
-        message: `انضم إلى مجلس الصحبة الصامتة للورد والختمة في تطبيق «نفسي» عبر الرمز المغلق: ${roomCode}`,
+        message: `انضم إلى مجلس الصحبة الصامتة للورد والختمة في تطبيق «أفق التزكية» عبر الرمز المغلق: ${roomCode}`,
       });
     } catch {}
   };

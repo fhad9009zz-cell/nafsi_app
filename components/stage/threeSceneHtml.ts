@@ -32,6 +32,10 @@ export interface ThreeScenePropsPayload {
   auraBoost: number;
   transitiveStarsCount: number;
   glbUrl?: string;
+  latitude?: number;
+  isQuranPlaying?: boolean;
+  isDuaWindow?: boolean;
+  sunnahDone?: boolean;
 }
 
 export interface Nafsi3DStageHandle {

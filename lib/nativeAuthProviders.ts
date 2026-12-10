@@ -4,6 +4,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
+import { getDeviceManufacturerRaw } from '@/lib/deviceCapability';
 import { supabase } from '@/lib/supabase';
 
 type NitroGoogleModule = typeof import('react-native-nitro-google-signin');
@@ -103,4 +104,13 @@ export async function signOutNativeProviders(): Promise<void> {
       // تجاهل آمن
     }
   }
+}
+
+export async function isGoogleAuthAvailableOnDevice(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  const mod = loadNitroGoogle();
+  const mfg = getDeviceManufacturerRaw().toLowerCase();
+  if (!mod) return !(mfg.includes('huawei') || mfg.includes('honor'));
+  try { await mod.GoogleOneTapSignIn.checkPlayServices(); return true; }
+  catch { return !(mfg.includes('huawei') || mfg.includes('honor')); }
 }

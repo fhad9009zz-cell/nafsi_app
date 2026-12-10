@@ -1,9 +1,10 @@
 {
-  "project": "Nafsi (نفسي)",
+  "project": "أفق التزكية (app.nafsi.serenity)",
   "bundleId": "app.nafsi.serenity",
-  "sdk": "Expo 58 / React Native 0.88.1",
-  "last_verified_commit": "0fae1b10",
-  "current_phase": 14,
+  "sdk": "Expo 58 (~58.1.2) / React Native 0.88.2 / React 19.3.0 / TS ~6.0.3",
+  "last_verified_commit": "d26db607",
+  "last_updated": "2026-12-11",
+  "current_phase": 19,
   "build_and_publish_locked": true,
   "phases": [
     {
@@ -23,23 +24,60 @@
     {
       "id": 12,
       "name": "الرسومات ومحاكي اليوم النبوي والأوضاع الفقهية الذكية",
-      "status": "core_completed",
-      "notes": "تم بناء قاعدة رمضان/الاعتكاف/العذر/السفر + وضع العذر في /fasting + وضع المسافر 80كم في اليوم النبوي + مرافق الرقية /ruqyah + درع العفة ومشهد جوهرة القلب في /gaze؛ بقي مراجعة سريعة لـ Nafsi3DStage.native.tsx"
+      "status": "completed",
+      "notes": "اكتملت مراجعة Nafsi3DStage.native.tsx (حصر glbUrl على https://، إعادة الضبط عند تغيّر الرابط، originWhitelist مقيد، والتحقق من AppState عند التركيز) مع SkiaHeroStage.native.tsx بالقنديل المتأرجح والأفق المرتفع."
     },
     {
       "id": 13,
       "name": "المصحف الشريف المريح وثلاثي الإتقان والتلوين الموضوعي",
       "status": "completed",
       "tasks": [
-        "وضع القراءة بملء الشاشة (طوي الأشرطة بلمسة عبر expo-navigation-bar وReanimated 4)",
+        "وضع القراءة بملء الشاشة (expo-navigation-bar وReanimated 4)",
         "جدول quran_themes في nafsi_quran_v2.db (أيسر التفاسير والمصحف الموضوعي)",
-        "ثلاثي الإتقان: تنبيه المتشابهات + التكرار المتباعد للحفظ + كشاف غريب القرآن"
+        "ثلاثي الإتقان: تنبيه المتشابهات + التكرار المتباعد للحفظ + كشاف غريب القرآن",
+        "تصفير EMPTY HANDLERS عبر stopPropagation في نوافذ المصحف"
       ]
     },
     {
       "id": 14,
       "name": "تفعيل المجالس أونلاين Text-Only والصحبة الصامتة",
       "status": "completed"
+    },
+    {
+      "id": 15,
+      "name": "الصوت القرآني المزدوج والترحيب والمجالس التفاعلية وتوحيد الوصية",
+      "status": "completed",
+      "notes": "16 قارئاً نقياً 128-192kbps عبر EveryAyah مع المشغل المزدوج وdidJustFinish، شاشة /welcome، لوبي ورادار وساحة المجالس 1v1/2v2، ومزامنة AGENTS.md مع كل ملفات الوكلاء والتحقق منها في verify-handoff.mjs."
+    },
+    {
+      "id": 16,
+      "name": "منع تداخل الأصوات وتنظيف الأصول والملفات الميتة وتثبيت قاعدة منع التخمين",
+      "status": "completed",
+      "notes": "إصلاح تداخل player0/player1 وdidJustFinish في useDualQuranAudioEngine.ts وquranAudioCompletion.ts، منع تداخل الأذان مع القرآن وإيقافه عند مغادرة التبويب، حذف 12 ملف .wav غير مستخدم و6 ملفات كود ميتة، وإلزام منع التخمين في AGENTS.md."
+    },
+    {
+      "id": 17,
+      "name": "ترقية الرسوميات السينمائية بـ Skia 4 طبقات ومظللات SkSL والهندسة الإسلامية",
+      "status": "completed",
+      "notes": "إضافة skiaShaders.ts وskiaIslamicGeometry.ts وترقية SkiaHeroStage.native.tsx وSkiaAtmosphere.native.tsx وWelcomeEmblem و/welcome بـ SkSL وPIC Mashrabiya وwithSpring/withClamp وusePathValue وAtlas دون فك قفل البناء."
+    },
+    {
+      "id": 18,
+      "name": "تلاوة متواصلة 50ms، أجواء الفصول والموقع، ستيك مان تفاعلي مطموس، ومحاكاة الحجاب",
+      "status": "completed",
+      "notes": "ترقية الصوت لـ 50ms مع playbackStatusUpdate واستباق 3 آيات، إزالة الدائرة الوسطى، تثبيت نور القنديل، seasonAtmosphere.ts، SkiaStickman.native.tsx، وHijabSimulationCard.tsx. + تفاعل شامل لكل المهام واللمسات («بارك الله فيك») وحركات احتفاء cheerV."
+    },
+    {
+      "id": 19,
+      "name": "الجاهزية العالمية: إصلاح المصادقة، المزامنة السحابية، وحدة الأذان وAlarmKit، والتراخيص والخصوصية",
+      "status": "completed",
+      "notes": "P0-1 (/auth، مهلة 15ث، AppState، تعافي LargeSecureStore، نسيت كلمة المرور وOTP، إخفاء Google على هواوي غير GMS) + P0-2 (user_sync_state بـ RLS ومحرك الدمج cloudSync) + P0-3 (نغمات iOS .caf <28s، الهيئات الـ 12 وHighLatitudeRule، وحدة modules/nafsi-adhan-alarm بـ STREAM_ALARM وsetAlarmClock وsetDeleteIntent وVolume/ContentObserver وBOOT_COMPLETED وAlarmKit iOS 26+، وتشخيص 4 نقاط واختبار 5ث) + P1 (إصلاح activeLockPlayerId في quranAudioDualQueue، حظر USE_EXACT_ALARM، شاشة /licenses، ترقية GDPR في /privacy واختيار المدينة اليدوي في /welcome).",
+      "deferred_until_store_setup": [
+        "تشغيل supabase/phase7_cloud_sync.sql + ضبط SMTP وتأكيد البريد/OTP في Supabase",
+        "إضافة google-services.json وGoogleService-Info.plist ومفاتيح APNs/Apple/HMS",
+        "استضافة روابط /privacy و/delete-account العامة وتوثيق مصدر ملفات الأذان ومراسلة مجمع الملك فهد"
+      ]
     }
-  ]
+  ],
+  "preview_apk_authorized_by_owner": true
 }

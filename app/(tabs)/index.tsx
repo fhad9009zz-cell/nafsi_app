@@ -25,6 +25,7 @@ import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDail
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useFastingStore } from '@/store/useFastingStore';
 import { computeEnvironmentEvolution, useNafsiStore } from '@/store/useNafsiStore';
+import { useQuranAudioStore } from '@/store/useQuranAudioStore';
 import { evaluateTravelStatus } from '@/lib/travelFiqh';
 import { useTravelStore } from '@/store/useTravelStore';
 import type { SmartActionWindow } from '@/types/phase2';
@@ -66,6 +67,9 @@ export default function NafsiHomeTab() {
   const [oemAdhanOpen, setOemAdhanOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
+  const isQActive = useQuranAudioStore((s) => s.isActive);
+  const isQPlaying = useQuranAudioStore((s) => s.isPlaying);
+  const isQuranPlaying = isQActive && isQPlaying;
   const qadaOwed = useFastingStore((s) => s.qadaOwedCount);
   const excuseModeActive = useFastingStore((s) => s.excuseModeActive);
   const travelDistanceKm = useTravelStore((s) => s.lastDistanceKm);
@@ -85,7 +89,7 @@ export default function NafsiHomeTab() {
   useFocusEffect(useCallback(() => { setNow(new Date()); refreshWird(); }, [refreshWird]));
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (!lastActivityFeedback) return; const t = setTimeout(clearFeedback, 4000); return () => clearTimeout(t); }, [clearFeedback, lastActivityFeedback]);
-  useEffect(() => { if (!whisperText) return; const t = setTimeout(() => setWhisperText(null), 2600); return () => clearTimeout(t); }, [whisperText]);
+  useEffect(() => { if (!whisperText) return; const t = setTimeout(() => setWhisperText(null), 3800); return () => clearTimeout(t); }, [whisperText]);
 
   const snapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, now, {
     customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, isTraveler: travelEval.canShortenAndJoin, isExcuseMode: excuseModeActive,
@@ -103,29 +107,42 @@ export default function NafsiHomeTab() {
 
   const handleToggleWindow = (win: SmartActionWindow) => {
     softTap();
-    if (toggleWindowCompletion(snapshot.gregorianDateKey, win.id, win.titleAr)) stageRef.current?.playAction('Jump');
+    if (toggleWindowCompletion(snapshot.gregorianDateKey, win.id, win.titleAr)) {
+      const isDhikr = /adhkar|adhan|last_third/.test(win.id);
+      const isQuran = /wird|kahf|tajweed/.test(win.id);
+      stageRef.current?.playAction(isDhikr ? 'Tasbeeh' : isQuran ? 'FloraBloom' : 'Jump');
+      setWhisperText(`بارك الله فيك! تقبّل الله منك «${win.titleAr}» وزادك نوراً وطمأنينة`);
+    }
   };
   const handleToggleSunnah = () => {
     softTap();
-    if (toggleSunnahCompletion(snapshot.gregorianDateKey, todaySunnah.id, todaySunnah.titleAr)) stageRef.current?.playAction('Jump');
+    if (toggleSunnahCompletion(snapshot.gregorianDateKey, todaySunnah.id, todaySunnah.titleAr)) {
+      stageRef.current?.playAction('Jump');
+      setWhisperText(`بارك الله فيك! أحييتَ سُنّة «${todaySunnah.titleAr}» — كتب الله لك أجرها`);
+    }
   };
   const handleShareGood = async () => {
     softTap();
     try {
-      await Share.share({ message: 'تطبيق نفسي — رفيقك للقرآن والأذكار الصحيحة والسكينة اليومية: الدال على الخير كفاعله.', title: 'الدال على الخير كفاعله — نفسي' });
+      await Share.share({ message: 'تطبيق أفق التزكية — رفيقك للقرآن والأذكار الصحيحة والسكينة اليومية: الدال على الخير كفاعله.', title: 'الدال على الخير كفاعله — أفق التزكية' });
     } catch {}
     recordShareGood();
-    stageRef.current?.playAction('Jump');
+    stageRef.current?.playAction('LanternGlow');
+    setWhisperText('بارك الله فيك! الدالّ على الخير كفاعله — أضأتَ نجمة أثر جديدة');
   };
   const handleCompleteWird = () => {
     softTap();
-    void completeTodayWirdManuallyAsync().then((s) => { setWirdSummary(s); stageRef.current?.playAction('Jump'); }).catch(() => {});
+    void completeTodayWirdManuallyAsync().then((s) => {
+      setWirdSummary(s);
+      stageRef.current?.playAction('Jump');
+      setWhisperText('بارك الله فيك وتقبّل وردك اليومي! ارتقى نورك في الواحة');
+    }).catch(() => {});
   };
   const glassBg = theme.isDark ? 'rgba(14, 19, 25, 0.88)' : 'rgba(251, 248, 241, 0.92)';
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <Nafsi3DStage ref={stageRef} gender={characterGender} phase={snapshot.atmospherePhase} posture={snapshot.characterPosture} evolutionLevel={evolution.level} auraBoost={evolution.auraBoost} transitiveStarsCount={evolution.transitiveStarsCount} glbUrl="" onSceneTap={(_, msg) => { softTap(); setWhisperText(msg ?? 'سبحان الله وبحمده'); }} />
+      <Nafsi3DStage ref={stageRef} gender={characterGender} phase={snapshot.atmospherePhase} posture={snapshot.characterPosture} evolutionLevel={evolution.level} auraBoost={evolution.auraBoost} transitiveStarsCount={evolution.transitiveStarsCount} latitude={customCoords?.latitude ?? cityPreset.latitude} isQuranPlaying={isQuranPlaying} isDuaWindow={Boolean(snapshot.answerWindow)} sunnahDone={isTodaySunnahDone} glbUrl="" onSceneTap={(target, msg) => { softTap(); if (target === 'hero') setWhisperText(wirdSummary?.isCompletedToday ? `بارك الله فيك! أتممت وردك ومستواك ${evolution.level + 1} • ${msg ?? ''}` : `أهلاً بك • مستواك ${evolution.level + 1} • ${msg ?? 'بارك الله في يومك'}`); else setWhisperText(msg ?? 'سبحان الله وبحمده'); }} />
       <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']}>
         <View pointerEvents="box-none" className="px-4 pt-2 gap-2">
           <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">

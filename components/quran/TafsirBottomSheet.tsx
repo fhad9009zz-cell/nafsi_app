@@ -163,7 +163,7 @@ export function TafsirBottomSheet({
   const handleShareAyah = async () => {
     try {
       await Share.share({
-        message: `﴿${ayah.uthmaniText}﴾\n[${surahMeta.name}: ${ayah.ayah}]\n\nالتفسير:\n${tafsirBody || ayah.tafsirText}\n\n— تطبيق نفسي`,
+        message: `﴿${ayah.uthmaniText}﴾\n[${surahMeta.name}: ${ayah.ayah}]\n\nالتفسير:\n${tafsirBody || ayah.tafsirText}\n\n— تطبيق أفق التزكية`,
       });
     } catch {
       // ignore

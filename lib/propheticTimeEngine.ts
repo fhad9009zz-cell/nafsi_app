@@ -1,12 +1,12 @@
 import {
-  CalculationMethod, Coordinates, Madhab, Prayer, PrayerTimes,
+  CalculationMethod, Coordinates, HighLatitudeRule, Madhab, Prayer, PrayerTimes,
   SunnahTimes, type CalculationParameters,
 } from 'adhan';
 import moment from 'moment-hijri';
 import { ASMA_ALLAH_99 } from '@/data/asmaAllah';
 import { getCityPresetById } from '@/data/cities';
 import type {
-  AnswerWindowInfo, CalculationPresetKey, CharacterPosture,
+  AnswerWindowInfo, CalculationPresetKey, CharacterPosture, HighLatitudeRulePreset,
   DayAtmospherePhase, ProhibitedPrayerWindowInfo,
   PropheticDaySnapshot, SmartActionWindow,
 } from '@/types/phase2';
@@ -26,6 +26,10 @@ function resolveCalculationParams(key: CalculationPresetKey): CalculationParamet
     case 'Qatar': return CalculationMethod.Qatar();
     case 'Turkey': return CalculationMethod.Turkey();
     case 'Singapore': return CalculationMethod.Singapore();
+    case 'NorthAmerica': return CalculationMethod.NorthAmerica();
+    case 'Karachi': return CalculationMethod.Karachi();
+    case 'Tehran': return CalculationMethod.Tehran();
+    case 'MoonsightingCommittee': return CalculationMethod.MoonsightingCommittee();
     default: return CalculationMethod.MuslimWorldLeague();
   }
 }
@@ -150,6 +154,7 @@ export interface PropheticTimeOverrides {
   customCoords?: { latitude: number; longitude: number; labelAr?: string } | null;
   calculationMethod?: 'auto_city' | CalculationPresetKey;
   asrJuristic?: 'shafi' | 'hanafi';
+  highLatitudeRule?: HighLatitudeRulePreset;
   manualMinuteOffsets?: { fajr: number; dhuhr: number; asr: number; maghrib: number; isha: number };
   isTraveler?: boolean;
   isExcuseMode?: boolean;
@@ -161,6 +166,11 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   const methodKey = overrides?.calculationMethod && overrides.calculationMethod !== 'auto_city' ? overrides.calculationMethod : city.method;
   const params = resolveCalculationParams(methodKey);
   params.madhab = overrides?.asrJuristic === 'hanafi' ? Madhab.Hanafi : Madhab.Shafi;
+  const hl = overrides?.highLatitudeRule ?? 'auto';
+  if (hl === 'MiddleOfTheNight') params.highLatitudeRule = HighLatitudeRule.MiddleOfTheNight;
+  else if (hl === 'SeventhOfTheNight') params.highLatitudeRule = HighLatitudeRule.SeventhOfTheNight;
+  else if (hl === 'TwilightAngle') params.highLatitudeRule = HighLatitudeRule.TwilightAngle;
+  else if (Math.abs(coordinates.latitude) >= 48) params.highLatitudeRule = HighLatitudeRule.recommended(coordinates);
   if (overrides?.manualMinuteOffsets) {
     const o = overrides.manualMinuteOffsets;
     params.adjustments.fajr = Math.max(-15, Math.min(15, o.fajr || 0));

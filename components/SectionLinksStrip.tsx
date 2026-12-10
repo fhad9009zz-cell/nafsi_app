@@ -16,7 +16,7 @@ interface SectionLinksStripProps {
   links: readonly SectionCrossLink[];
 }
 
-export function SectionLinksStrip({ titleAr = 'أقسام مرتبطة في نفسي', links }: SectionLinksStripProps) {
+export function SectionLinksStrip({ titleAr = 'أقسام مرتبطة في أفق التزكية', links }: SectionLinksStripProps) {
   const theme = useNafsiTheme();
   const router = useRouter();
 

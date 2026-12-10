@@ -1,6 +1,7 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Bell, MapPin, Play, ShieldAlert, ShieldCheck, Square } from 'lucide-react-native';
-import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { useNafsiTheme } from '@/constants/theme';
@@ -10,6 +11,7 @@ import { useStopPreviewOnBackground } from '@/hooks/useStopPreviewOnBackground';
 import { rescheduleAdhanNotifications, triggerTestAdhanNotification } from '@/lib/adhanNotifications';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
 import { useAppPrefsStore, type MuezzinChoice } from '@/store/useAppPrefsStore';
+import { registerExternalAudioStopper, useQuranAudioStore } from '@/store/useQuranAudioStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
 const MUEZZIN_OPTIONS: { id: MuezzinChoice; label: string }[] = [
@@ -44,13 +46,18 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setMuezzin = useAppPrefsStore((s) => s.setMuezzin);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [oemGuideOpen, setOemGuideOpen] = useState(false);
-  const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
-  const adhanReady = notificationsGranted && exactAlarmGranted;
+  const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored } = useAndroidAlarmReadiness();
+  const adhanReady = notificationsGranted && exactAlarmGranted && batteryOptimizationIgnored;
   const previewPlayer = useAudioPlayer(null);
   const isPreviewPlaying = useAudioPlayerStatus(previewPlayer).playing;
 
   const stopPreviewSafely = useCallback(() => { try { previewPlayer.pause(); } catch { /* ignore */ } }, [previewPlayer]);
   useStopPreviewOnBackground(stopPreviewSafely);
+  useEffect(() => {
+    registerExternalAudioStopper(stopPreviewSafely);
+    return () => { registerExternalAudioStopper(null); stopPreviewSafely(); };
+  }, [stopPreviewSafely]);
+  useFocusEffect(useCallback(() => () => stopPreviewSafely(), [stopPreviewSafely]));
 
   const activeCityLabel = locationMode === 'auto_once' && customCoords
     ? `${customCoords.labelAr} (تلقائي)`
@@ -71,6 +78,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const handlePreviewAudio = async () => {
     try {
       if (isPreviewPlaying) { stopPreviewSafely(); return; }
+      useQuranAudioStore.getState().stopAudio();
       previewPlayer.replace(ADHAN_ASSETS[muezzin]);
       await previewPlayer.seekTo(0);
       previewPlayer.play();
@@ -109,8 +117,8 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
           {isPreviewPlaying ? <Square size={13} color={theme.gold} /> : <Play size={13} color={theme.gold} />}
           <Text style={{ color: theme.gold }} className="text-xs font-bold">{isPreviewPlaying ? 'إيقاف التجربة' : 'تجربة الصوت'}</Text>
         </Pressable>
-        <Pressable onPress={() => { void triggerTestAdhanNotification(muezzin).then((ok) => setStatusMsg(ok ? 'سيصل إشعار تجريبي خلال 3ث.' : 'فعّل إذن الإشعارات.')); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2">
-          <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">إشعار 3ث</Text>
+        <Pressable onPress={() => { void triggerTestAdhanNotification(muezzin).then((ok) => setStatusMsg(ok ? 'سيصدح اختبار الأذان خلال 5ث.' : 'فعّل إذن الإشعارات.')); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2">
+          <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">اختبار 5ث</Text>
         </Pressable>
 
       </View>

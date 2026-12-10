@@ -1,19 +1,9 @@
-const { withAndroidManifest } = require('expo/config-plugins');
-const NAFSI_RAW_SOUNDS = [
-  'adhan_makkah_haram', 'adhan_madinah_haram', 'adhan_yasser_dosari',
-  'adhan_mansour_zahrani', 'adhan_raad_kurdi', 'adhan_muhammad_marwan', 'nafsi_adhan_chime',
-];
-module.exports = function withNafsiAdhanSounds(config) {
-  return withAndroidManifest(config, (cfg) => {
-    const app = cfg.modResults.manifest.application && cfg.modResults.manifest.application[0];
-    if (!app) return cfg;
-    if (!app['meta-data']) app['meta-data'] = [];
-    for (const soundName of NAFSI_RAW_SOUNDS) {
-      const metaKey = 'nafsi.sound.' + soundName;
-      if (!app['meta-data'].some((item) => item.$ && item.$['android:name'] === metaKey)) {
-        app['meta-data'].push({ $: { 'android:name': metaKey, 'android:resource': '@raw/' + soundName } });
-      }
-    }
-    return cfg;
-  });
-};
+const fs=require("fs"),path=require("path");
+const{withAndroidManifest,withDangerousMod,withXcodeProject,IOSConfig}=require("expo/config-plugins");
+const A=["adhan_makkah_haram.mp3","adhan_madinah_haram.mp3","adhan_yasser_dosari.mp3","adhan_mansour_zahrani.mp3","adhan_raad_kurdi.mp3","adhan_muhammad_marwan.mp3","adhan_alafasy.mp3","adhan_makkah_fajr.mp3","adhan_madinah_fajr.mp3","nafsi_adhan_chime.wav"];
+const I=["adhan_makkah_haram_ios.caf","adhan_madinah_haram_ios.caf","adhan_yasser_dosari_ios.caf","adhan_mansour_zahrani_ios.caf","adhan_raad_kurdi_ios.caf","adhan_muhammad_marwan_ios.caf","adhan_alafasy_ios.caf","adhan_makkah_fajr_ios.caf","adhan_madinah_fajr_ios.caf","nafsi_adhan_chime.wav"];
+module.exports=function withNafsiAdhanSounds(c){
+c=withDangerousMod(c,["android",g=>{const r=g.modRequest.projectRoot,d=path.join(r,"android","app","src","main","res","raw");fs.mkdirSync(d,{recursive:true});for(const f of A){const s=path.join(r,"assets","sounds",f);if(!fs.existsSync(s))throw new Error("Missing:"+s);fs.copyFileSync(s,path.join(d,f));}return g;}]);
+c=withAndroidManifest(c,g=>{const a=g.modResults.manifest.application&&g.modResults.manifest.application[0];if(!a)return g;a["meta-data"]=a["meta-data"]||[];for(const f of A){const n=path.parse(f).name,k="nafsi.sound."+n;if(!a["meta-data"].some(i=>i.$&&i.$["android:name"]===k))a["meta-data"].push({$:{"android:name":k,"android:resource":"@raw/"+n}});}return g;});
+c=withXcodeProject(c,g=>{const r=g.modRequest.projectRoot,pn=g.modRequest.projectName;if(!pn)return g;const sr=IOSConfig.Paths.getSourceRoot(r);let pj=g.modResults;for(const f of I){const s=path.join(r,"assets","sounds",f);if(!fs.existsSync(s))throw new Error("Missing:"+s);fs.copyFileSync(s,path.join(sr,f));const rel=pn+"/"+f;if(!pj.hasFile(rel))pj=IOSConfig.XcodeUtils.addResourceFileToGroup({filepath:rel,groupName:pn,isBuildFile:true,project:pj});}return g;});
+return c;};

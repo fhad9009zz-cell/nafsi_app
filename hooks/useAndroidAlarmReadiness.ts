@@ -3,6 +3,12 @@ import * as Notifications from 'expo-notifications';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
+import {
+  getNativeAdhanDiagnosticsAsync,
+  openNativeBatterySettingsAsync,
+  openNativeFullScreenSettingsAsync,
+  requestNativeAdhanPermissionsAsync,
+} from '@/modules/nafsi-adhan-alarm';
 
 const isPermOk = (r: { granted?: boolean; status?: string } | null | undefined) =>
   Boolean(r && (typeof r.granted === 'boolean' ? r.granted : r.status === 'granted'));
@@ -10,6 +16,13 @@ const isPermOk = (r: { granted?: boolean; status?: string } | null | undefined) 
 export function useAndroidAlarmReadiness() {
   const [notificationsGranted, setNotificationsGranted] = useState(false);
   const [exactAlarmGranted, setExactAlarmGranted] = useState(Platform.OS !== 'android');
+  const [batteryOptimizationIgnored, setBatteryOptimizationIgnored] = useState(Platform.OS !== 'android');
+  const [fullScreenIntentGranted, setFullScreenIntentGranted] = useState(true);
+  const [alarmVolume, setAlarmVolume] = useState(1);
+  const [alarmMaxVolume, setAlarmMaxVolume] = useState(1);
+  const [dndFilter, setDndFilter] = useState(1);
+  const [alarmKitSupported, setAlarmKitSupported] = useState(false);
+  const [alarmKitAuthorized, setAlarmKitAuthorized] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
 
   const refreshReadiness = useCallback(async () => {
@@ -17,10 +30,20 @@ export function useAndroidAlarmReadiness() {
     setIsChecking(true);
     try {
       const notifOk = isPermOk(await Notifications.getPermissionsAsync());
-      setNotificationsGranted(notifOk);
+      let exactOk = Platform.OS !== 'android';
       if (Platform.OS === 'android' && typeof Notifications.getExactAlarmPermissionsAsync === 'function') {
-        setExactAlarmGranted(isPermOk(await Notifications.getExactAlarmPermissionsAsync()));
+        exactOk = isPermOk(await Notifications.getExactAlarmPermissionsAsync());
       }
+      const diag = await getNativeAdhanDiagnosticsAsync();
+      setNotificationsGranted(notifOk || diag.notificationsEnabled);
+      setExactAlarmGranted(exactOk || (Platform.OS === 'android' && diag.available && diag.exactAlarmGranted));
+      setBatteryOptimizationIgnored(diag.batteryOptimizationIgnored);
+      setFullScreenIntentGranted(diag.fullScreenIntentGranted);
+      setAlarmVolume(diag.alarmVolume);
+      setAlarmMaxVolume(Math.max(1, diag.alarmMaxVolume));
+      setDndFilter(diag.dndFilter);
+      setAlarmKitSupported(diag.alarmKitSupported);
+      setAlarmKitAuthorized(diag.alarmKitAuthorized);
       if (notifOk) void rescheduleIfPermittedSilentAsync().catch(() => {});
     } catch {} finally { setIsChecking(false); }
   }, []);
@@ -36,18 +59,33 @@ export function useAndroidAlarmReadiness() {
       const notifOk = isPermOk(await Notifications.requestPermissionsAsync());
       setNotificationsGranted(notifOk);
       if (Platform.OS === 'android' && typeof Notifications.requestExactAlarmPermissionsAsync === 'function') {
-        const exactOk = isPermOk(await Notifications.requestExactAlarmPermissionsAsync());
-        setExactAlarmGranted(exactOk);
+        setExactAlarmGranted(isPermOk(await Notifications.requestExactAlarmPermissionsAsync()));
       }
-      if (notifOk) void rescheduleIfPermittedSilentAsync().catch(() => {});
+      if (Platform.OS === 'ios') {
+        const ak = await requestNativeAdhanPermissionsAsync();
+        setAlarmKitAuthorized(ak);
+      }
+      await refreshReadiness();
     } catch { await Linking.openSettings(); }
-  }, []);
+  }, [refreshReadiness]);
 
   const openBatteryOptimizationSettings = useCallback(async () => {
-    if (Platform.OS !== 'android') return;
-    try { await IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS'); }
-    catch { await Linking.openSettings(); }
+    if (Platform.OS !== 'android') { await Linking.openSettings(); return; }
+    const opened = await openNativeBatterySettingsAsync();
+    if (!opened) {
+      try { await IntentLauncher.startActivityAsync('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS'); }
+      catch { await Linking.openSettings(); }
+    }
   }, []);
 
-  return { notificationsGranted, exactAlarmGranted, isChecking, refreshReadiness, requestAllReadiness, openBatteryOptimizationSettings };
+  const openFullScreenIntentSettings = useCallback(async () => {
+    if (Platform.OS !== 'android') return;
+    if (!(await openNativeFullScreenSettingsAsync())) await Linking.openSettings();
+  }, []);
+
+  return {
+    notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, fullScreenIntentGranted,
+    alarmVolume, alarmMaxVolume, dndFilter, alarmKitSupported, alarmKitAuthorized,
+    isChecking, refreshReadiness, requestAllReadiness, openBatteryOptimizationSettings, openFullScreenIntentSettings,
+  };
 }

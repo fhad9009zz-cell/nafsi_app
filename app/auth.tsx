@@ -11,7 +11,7 @@ import {
   Sparkles,
   User as UserIcon,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,13 +22,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AuthRecoveryOtpPanel } from '@/components/auth/AuthRecoveryOtpPanel';
+import { isGoogleAuthAvailableOnDevice } from '@/lib/auth';
 import { useNafsiTheme } from '@/constants/theme';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function AuthScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [googleAvailable, setGoogleAvailable] = useState(Platform.OS !== 'android');
 
   const isAuthenticating = useAuthStore((s) => s.isAuthenticating);
   const authError = useAuthStore((s) => s.authError);
@@ -39,7 +43,8 @@ export default function AuthScreen() {
   const continueAsGuest = useAuthStore((s) => s.continueAsGuest);
   const clearAuthError = useAuthStore((s) => s.clearAuthError);
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'verify'>('login');
+  useEffect(() => { let ok = true; void isGoogleAuthAvailableOnDevice().then((v) => { if (ok) setGoogleAvailable(v); }); return () => { ok = false; }; }, []);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,7 +55,7 @@ export default function AuthScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace('/(tabs)');
     }
   };
 
@@ -76,21 +81,18 @@ export default function AuthScreen() {
 
     if (mode === 'login') {
       const ok = await signInWithEmail(email, password);
-      if (ok) {
-        navigateHome();
+      if (ok) { navigateHome(); }
+      else if ((useAuthStore.getState().authError ?? '').includes('لم يُؤكَّد')) {
+        setInfoNotice('أدخل رمز التأكيد المرسل لبريدك أو أعد إرساله أدناه.');
+        setMode('verify');
       }
       return;
     }
-
     const res = await signUpWithEmail(email, password, displayName);
     if (res.success && res.needsConfirmation) {
-      setInfoNotice(
-        'تم إرسال رابط تأكيد إلى بريدك الإلكتروني. فعّله ثم سجّل دخولك.'
-      );
-      setMode('login');
-    } else if (res.success) {
-      navigateHome();
-    }
+      setInfoNotice('تم إرسال التأكيد إلى بريدك. أدخل الرمز أدناه أو فعّل الرابط.');
+      setMode('verify');
+    } else if (res.success) { navigateHome(); }
   };
 
   const handleGuestPress = () => {
@@ -105,14 +107,15 @@ export default function AuthScreen() {
       edges={['top', 'bottom', 'left', 'right']}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: 20,
-            paddingVertical: 16,
+            paddingTop: 16,
+            paddingBottom: Math.max(28, insets.bottom + 16),
           }}
           keyboardShouldPersistTaps="handled"
         >
@@ -159,7 +162,7 @@ export default function AuthScreen() {
               style={{ color: theme.textPrimary }}
               className="text-2xl font-bold text-center"
             >
-              أهلاً بك في «نفسي»
+              أهلاً بك في «أفق التزكية»
             </Text>
             <Text
               style={{ color: theme.textSecondary }}
@@ -221,6 +224,7 @@ export default function AuthScreen() {
             </View>
           ) : null}
 
+          {googleAvailable ? (
           <Pressable
             onPress={() => {
               void handleGooglePress();
@@ -256,6 +260,7 @@ export default function AuthScreen() {
               </>
             )}
           </Pressable>
+          ) : null}
 
           <View className="flex-row items-center gap-3 mb-5">
             <View
@@ -274,6 +279,9 @@ export default function AuthScreen() {
             />
           </View>
 
+          {mode === 'forgot' || mode === 'verify' ? (
+            <AuthRecoveryOtpPanel mode={mode} email={email} onChangeEmail={setEmail} onBackToLogin={() => { clearAuthError(); setInfoNotice(null); setMode('login'); }} onAuthenticated={navigateHome} onNotice={setInfoNotice} />
+          ) : (
           <View
             style={{
               backgroundColor: theme.surface,
@@ -422,6 +430,11 @@ export default function AuthScreen() {
               </View>
             </View>
 
+            {mode === 'login' ? (
+              <Pressable onPress={() => { clearAuthError(); setInfoNotice(null); setMode('forgot'); }} className="py-1 mb-3.5">
+                <Text style={{ color: theme.sage }} className="text-xs font-bold text-right underline">نسيت كلمة المرور؟</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={() => {
                 void handleEmailSubmit();
@@ -439,6 +452,7 @@ export default function AuthScreen() {
               )}
             </Pressable>
           </View>
+          )}
 
           <Pressable
             onPress={handleGuestPress}

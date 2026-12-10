@@ -330,7 +330,7 @@ export function QuranPagePlayerBar({
           className="flex-1 bg-black/50 justify-center px-6"
         >
           <Pressable
-            onPress={() => {}}
+            onPress={(e) => e.stopPropagation()}
             style={{ backgroundColor: paperSurface }}
             className="rounded-3xl p-4 gap-3"
           >

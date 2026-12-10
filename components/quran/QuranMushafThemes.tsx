@@ -168,7 +168,7 @@ export function QuranThemePickerModal({
             padding: 18,
             maxHeight: '76%',
           }}
-          onPress={() => {}}
+          onPress={(e) => e.stopPropagation()}
         >
           <View className="flex-row items-center justify-between mb-3">
             <Pressable

@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { NAFSI_DARK_PALETTE, NAFSI_LIGHT_PALETTE, NAFSI_THEME_PRESETS, type AppThemeId } from '@/constants/themePalettes';
 import { syncDailyWirdTargetPagesAsync } from '@/lib/quranPlannerDb';
 import { useQuranStore } from '@/store/useQuranStore';
+import type { HighLatitudeRulePreset } from '@/types/phase2';
 import type { AppPrefsState, ManualPrayerOffsets, MuezzinChoice, NafilahRemindersMap } from '@/types/settings';
 
 export type { MuezzinChoice, AppPrefsState };
@@ -18,7 +19,7 @@ const DEFAULT_NAFILAH: NafilahRemindersMap = {
 const DEFAULT_VALUES = {
   preferredSoundEnabled: true, adhanEnabled: true, preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
   locationMode: 'auto_once' as const, customCoords: null, calculationMethod: 'auto_city' as const,
-  asrJuristic: 'shafi' as const, manualMinuteOffsets: DEFAULT_OFFSETS,
+  asrJuristic: 'shafi' as const, highLatitudeRule: 'auto' as HighLatitudeRulePreset, manualMinuteOffsets: DEFAULT_OFFSETS,
   preReminderMinutes: 5 as const, iqamahReminderMinutes: 0 as const,
   nafilahReminders: DEFAULT_NAFILAH, quietDuringPrayer: false,
   quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4,

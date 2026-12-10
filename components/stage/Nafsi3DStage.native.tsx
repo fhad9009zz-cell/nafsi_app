@@ -51,11 +51,15 @@ export const Nafsi3DStage = React.forwardRef<
     auraBoost,
     transitiveStarsCount,
     glbUrl,
+    latitude,
+    isQuranPlaying,
+    isDuaWindow,
+    sunnahDone,
     onSceneTap,
   },
   ref
 ) {
-  const hasCustomGlb = Boolean(glbUrl && /^https?:\/\//i.test(glbUrl.trim()));
+  const hasCustomGlb = Boolean(glbUrl && /^https:\/\//i.test(glbUrl.trim()));
   const webViewRef = useRef<WebView>(null);
   const [engineReady, setEngineReady] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
@@ -89,6 +93,11 @@ export const Nafsi3DStage = React.forwardRef<
   );
 
   useEffect(() => {
+    setEngineReady(false);
+    setFallbackActive(false);
+  }, [glbUrl]);
+
+  useEffect(() => {
     if (!shouldRenderWebView || engineReady) return;
     const timeout = setTimeout(() => {
       if (!engineReady) setFallbackActive(true);
@@ -108,7 +117,7 @@ export const Nafsi3DStage = React.forwardRef<
   useFocusEffect(
     useCallback(() => {
       setIsScreenFocused(true);
-      sendPauseCommand(false);
+      sendPauseCommand(AppState.currentState !== 'active');
       return () => {
         setIsScreenFocused(false);
         sendPauseCommand(true);
@@ -227,6 +236,10 @@ export const Nafsi3DStage = React.forwardRef<
         auraBoost={auraBoost}
         transitiveStarsCount={transitiveStarsCount}
         cameraPreset={cameraPreset}
+        latitude={latitude}
+        isQuranPlaying={isQuranPlaying}
+        isDuaWindow={isDuaWindow}
+        sunnahDone={sunnahDone}
         actionTrigger={actionTrigger}
         onSceneTap={onSceneTap}
       />
@@ -237,7 +250,7 @@ export const Nafsi3DStage = React.forwardRef<
     <View style={StyleSheet.absoluteFill}>
       <SafeWebView
         ref={webViewRef}
-        originWhitelist={['*']}
+        originWhitelist={['https://*', 'about:blank']}
         source={{ html: initialHtml, baseUrl: 'https://nafsi.app/' }}
         style={{ flex: 1, backgroundColor: '#0B0F14' }}
         javaScriptEnabled
