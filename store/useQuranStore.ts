@@ -9,6 +9,7 @@ import type {
   QuranStoreState,
   SelectedTafsirSource,
   TajweedPaletteId,
+  ThematicColorScheme,
 } from '@/types/quran';
 
 export const useQuranStore = create<QuranStoreState>()(
@@ -23,6 +24,7 @@ export const useQuranStore = create<QuranStoreState>()(
       viewMode: 'mushaf_page',
       mushafTheme: 'ivory_day',
       thematicColoringEnabled: false,
+      thematicScheme: 'general_axes',
       tajweedEnabled: false,
       tajweedPalette: 'calm_nafsi',
       tajweedUnderlines: false,
@@ -76,6 +78,8 @@ export const useQuranStore = create<QuranStoreState>()(
       setViewMode: (mode: MushafViewMode) => set({ viewMode: mode }),
 
       setMushafTheme: (mode: MushafThemeMode) => set({ mushafTheme: mode }),
+
+      setThematicScheme: (thematicScheme: ThematicColorScheme) => set({ thematicScheme }),
 
       toggleThematicColoring: () => {
         set({

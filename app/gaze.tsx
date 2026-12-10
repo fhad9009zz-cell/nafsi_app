@@ -10,6 +10,8 @@ import {
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChastityFocusShieldCard } from '@/components/discovery/ChastityFocusShieldCard';
+import { HeartShieldVisual } from '@/components/discovery/HeartShieldVisual';
 import { GazeShieldSection } from '@/components/discovery/GazeShieldSection';
 import { GentleDialogueSection } from '@/components/discovery/ModestyShieldSections';
 import { SectionLinksStrip } from '@/components/SectionLinksStrip';
@@ -214,6 +216,8 @@ export default function GazeProtectionScreen() {
               </Text>
             </View>
 
+            <HeartShieldVisual victoriesCount={leftForAllahCount} />
+            <ChastityFocusShieldCard />
             <View className="flex-row gap-2.5 mb-5">
               <Pressable
                 onPress={() => router.push('/tasbih')}

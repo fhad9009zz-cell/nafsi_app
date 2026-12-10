@@ -55,7 +55,9 @@ export interface AuthStoreState {
   isAuthenticating: boolean;
   authError: string | null;
   initializeAuth: () => () => void;
+  appleAuthorizationCode: string | null;
   signInWithGoogle: () => Promise<boolean>;
+  signInWithApple: () => Promise<boolean>;
   signInWithEmail: (email: string, password: string) => Promise<boolean>;
   signUpWithEmail: (
     email: string,

@@ -151,6 +151,8 @@ export interface PropheticTimeOverrides {
   calculationMethod?: 'auto_city' | CalculationPresetKey;
   asrJuristic?: 'shafi' | 'hanafi';
   manualMinuteOffsets?: { fajr: number; dhuhr: number; asr: number; maghrib: number; isha: number };
+  isTraveler?: boolean;
+  isExcuseMode?: boolean;
 }
 export function computePropheticDaySnapshot(cityId: string, now: Date = new Date(), overrides?: PropheticTimeOverrides): PropheticDaySnapshot {
   const city = getCityPresetById(cityId);
@@ -221,6 +223,8 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   else if (weekday === 1) specialDayBadges.push('الإثنين (سنة الصيام)');
   if (isFridayLastHour) specialDayBadges.push('ساعة الإجابة');
   if (isWhiteDay) specialDayBadges.push('الأيام البيض');
+  if (overrides?.isTraveler) specialDayBadges.unshift('وضع المسافر (رخصة القصر)');
+  if (overrides?.isExcuseMode) specialDayBadges.unshift('العذر الشرعي (الذكر والدعاء)');
 
   let atmospherePhase: DayAtmospherePhase = 'night';
   let characterPosture: CharacterPosture = 'sitting';
@@ -408,7 +412,47 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
     }
   );
 
-  const WIN_ORDER: Record<string, number> = { adhan_response: 1, between_adhan_iqamah: 2, post_prayer_adhkar: 3, last_third: 4, wakeup_sunnah: 5, morning_adhkar: 6, duha_prayer: 7, friday_last_hour: 8, evening_adhkar: 9, kahf_friday: 10, seasonal_fiqh_fast: 11, sleep_wird: 12, daily_wird: 13, asma_contemplation: 14, tajweed_journey: 15 };
+
+  let finalProhibited = prohibitedPrayerWindow;
+  if (overrides?.isTraveler) {
+    activeWindows.push({
+      id: 'travel_fiqh',
+      titleAr: 'وضع المسافر: أذكار السفر والقصر',
+      subtitleAr: 'تُترك السنن الرواتب عدا سنة الفجر والوتر، وتُقصر الرباعية مع إتمامها خلف الإمام المقيم',
+      timeRangeLabel: 'رخصة السفر (٨٠ كم فأكثر)',
+      hadithText: '«سبحان الذي سخر لنا هذا وما كنا له مقرنين... اللهم إنا نسألك في سفرنا هذا البر والتقوى».',
+      sourceCitation: 'صحيح مسلم (1342) وفتاوى الشيخ ابن باز',
+      grade: 'sahih',
+      accentTone: 'sky',
+      actionRoute: '/duas',
+      actionTab: 'adhkar',
+      actionParams: { tab: 'adhkar' },
+      actionLabelAr: 'أذكار السفر',
+    });
+  }
+  if (overrides?.isExcuseMode) {
+    finalProhibited = null;
+    const hideInExcuse = new Set(['adhan_response', 'between_adhan_iqamah', 'post_prayer_adhkar', 'duha_prayer']);
+    for (let i = activeWindows.length - 1; i >= 0; i -= 1) {
+      if (hideInExcuse.has(activeWindows[i].id)) activeWindows.splice(i, 1);
+    }
+    activeWindows.push({
+      id: 'excuse_adhkar',
+      titleAr: 'ورد الطمأنينة والذكر والدعاء',
+      subtitleAr: 'المهام متكيفة مع وضع العذر: أذكار الصباح والمساء، التسبيح، الدعاء، وسماع القرآن',
+      timeRangeLabel: 'الوضع الخاص الصامت',
+      hadithText: '«ألا بذكر الله تطمئن القلوب» — يجوز للحائض الذكر والدعاء وسماع القرآن وقراءته دون مس المصحف.',
+      sourceCitation: 'سورة الرعد (28) وفتاوى الشيخ ابن باز',
+      grade: 'sahih',
+      accentTone: 'gold',
+      actionRoute: '/duas',
+      actionTab: 'duas',
+      actionParams: { tab: 'duas' },
+      actionLabelAr: 'مناجاة وذكر',
+    });
+  }
+
+  const WIN_ORDER: Record<string, number> = { travel_fiqh: 0, excuse_adhkar: 0, adhan_response: 1, between_adhan_iqamah: 2, post_prayer_adhkar: 3, last_third: 4, wakeup_sunnah: 5, morning_adhkar: 6, duha_prayer: 7, friday_last_hour: 8, evening_adhkar: 9, kahf_friday: 10, seasonal_fiqh_fast: 11, sleep_wird: 12, daily_wird: 13, asma_contemplation: 14, tajweed_journey: 15 };
   activeWindows.sort((a, b) => (WIN_ORDER[a.id] ?? 99) - (WIN_ORDER[b.id] ?? 99));
   return {
     gregorianDateKey: formatGregorianDateKey(now),
@@ -434,7 +478,7 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
     nextPrayerNameAr,
     nextPrayerTime,
     nextPrayerCountdownAr,
-    prohibitedPrayerWindow,
+    prohibitedPrayerWindow: finalProhibited,
     answerWindow,
     activeWindows,
   };

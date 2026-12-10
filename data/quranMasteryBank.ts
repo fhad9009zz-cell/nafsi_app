@@ -1,0 +1,75 @@
+export interface GharibWordEntry {
+  word: string;
+  rootHint: string;
+  meaningAr: string;
+  sourceAr: string;
+}
+
+export interface MutashabihEntry {
+  id: string;
+  phraseAr: string;
+  refs: readonly { surah: number; ayah: number; noteAr: string }[];
+  distinctionTipAr: string;
+}
+
+export const GHARIB_QURAN_BANK: readonly GharibWordEntry[] = [
+  { word: 'صيب', rootHint: 'صوب', meaningAr: 'المطر الغزير النازل من السماء.', sourceAr: 'غريب القرآن ومفردات الألفاظ' },
+  { word: 'غلف', rootHint: 'غلف', meaningAr: 'مغطاة في أكنة عن قبول الحق (أو أوعية للعلم في زعمهم).', sourceAr: 'تفسير غريب القرآن لابن قتيبة والموسوعة' },
+  { word: 'يكلؤكم', rootHint: 'كلأ', meaningAr: 'يحفظكم ويحرسكم بالليل والنهار.', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'واكدى', rootHint: 'كدى', meaningAr: 'قطع عطيته وأمسك عن البذل (من كدية البئر الصخرية).', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'ضريع', rootHint: 'ضرع', meaningAr: 'شجر ذو شوك مرّ منتن في النار.', sourceAr: 'الإتقان وغريب القرآن' },
+  { word: 'نمارق', rootHint: 'نمرق', meaningAr: 'المرافق والوسائد المصفوفة.', sourceAr: 'الإتقان وغريب القرآن' },
+  { word: 'بمسيطر', rootHint: 'سيطر', meaningAr: 'بجبّار مسلّط عليهم تُكرههم على الإيمان.', sourceAr: 'الإتقان وغريب القرآن' },
+  { word: 'لبالمرصاد', rootHint: 'رصد', meaningAr: 'يسمع ويرى ويراقب أعمال العباد ولا يفوته شيء.', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'جما', rootHint: 'جمم', meaningAr: 'كثيراً شديداً لا يشبع.', sourceAr: 'غريب القرآن' },
+  { word: 'النجدين', rootHint: 'نجد', meaningAr: 'طريقا الخير والشر (الهدى والضلالة).', sourceAr: 'غريب القرآن' },
+  { word: 'القارعه', rootHint: 'قرع', meaningAr: 'اسم من أسماء يوم القيامة تقرع القلوب بأهوالها.', sourceAr: 'مفردات ألفاظ القرآن' },
+  { word: 'مسد', rootHint: 'مسد', meaningAr: 'حبل محكم الفتل من ليف خشن.', sourceAr: 'غريب القرآن' },
+  { word: 'الصمد', rootHint: 'صمد', meaningAr: 'السيد الكامل الذي يُقصد ويُصمد إليه في الحوائج كلها.', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'كفوا', rootHint: 'كفأ', meaningAr: 'مثيلاً ونظيراً وشبيهاً.', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'الفلق', rootHint: 'فلق', meaningAr: 'الصبح الذي ينفلق عن ظلمة الليل.', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'غاسق', rootHint: 'غسق', meaningAr: 'الليل إذا اشتدت ظلمته، وقيل القمر إذا خسف.', sourceAr: 'غريب القرآن لابن قتيبة' },
+  { word: 'وقب', rootHint: 'وقب', meaningAr: 'دخل في كل شيء وأظلم.', sourceAr: 'غريب القرآن' },
+  { word: 'النفاثات', rootHint: 'نفث', meaningAr: 'السواحر اللاتي ينفثن في العُقد.', sourceAr: 'تفسير غريب القرآن' },
+];
+
+export const MUTASHABIHAT_BANK: readonly MutashabihEntry[] = [
+  {
+    id: 'mut_sujud_adam',
+    phraseAr: 'وَإِذْ قُلْنَا لِلْمَلَائِكَةِ اسْجُدُوا لِآدَمَ فَسَجَدُوا إِلَّا إِبْلِيسَ...',
+    refs: [
+      { surah: 2, ayah: 34, noteAr: 'البقرة (٣٤): «أَبَىٰ وَاسْتَكْبَرَ وَكَانَ مِنَ الْكَافِرِينَ»' },
+      { surah: 17, ayah: 61, noteAr: 'الإسراء (٦١): «قَالَ أَأَسْجُدُ لِمَنْ خَلَقْتَ طِينًا»' },
+      { surah: 18, ayah: 50, noteAr: 'الكهف (٥٠): «كَانَ مِنَ الْجِنِّ فَفَسَقَ عَنْ أَمْرِ رَبِّهِ»' },
+      { surah: 20, ayah: 116, noteAr: 'طه (١١٦): «أَبَىٰ» فقط (بلا واو ولا استكبر)' },
+    ],
+    distinctionTipAr: 'ضابط الحفظ: في البقرة «أبى واستكبر»، وفي الكهف «كان من الجن ففسق»، وفي طه اختُصرت بـ «أبى».',
+  },
+  {
+    id: 'mut_adam_sakn',
+    phraseAr: 'اسْكُنْ أَنتَ وَزَوْجُكَ الْجَنَّةَ...',
+    refs: [
+      { surah: 2, ayah: 35, noteAr: 'البقرة (٣٥): «وَقُلْنَا يَا آدَمُ... وَكُلَا مِنْهَا رَغَدًا حَيْثُ شِئْتُمَا»' },
+      { surah: 7, ayah: 19, noteAr: 'الأعراف (١٩): «وَيَا آدَمُ... فَكُلَا مِنْ حَيْثُ شِئْتُمَا» (بلا منها رغداً)' },
+    ],
+    distinctionTipAr: 'ضابط الحفظ: في البقرة «وكلا منها رغداً» بالواو، وفي الأعراف «فكلا» بالفاء دون «منها رغداً».',
+  },
+  {
+    id: 'mut_huda_muflihun',
+    phraseAr: 'أُولَٰئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ ۖ وَأُولَٰئِكَ هُمُ الْمُفْلِحُونَ',
+    refs: [
+      { surah: 2, ayah: 5, noteAr: 'البقرة (٥): في صفات المتقين' },
+      { surah: 31, ayah: 5, noteAr: 'لقمان (٥): في صفات المحسنين' },
+    ],
+    distinctionTipAr: 'تتطابق الآيتان حرفياً في البقرة للمتقين وفي لقمان للمحسنين.',
+  },
+];
+
+export function extractGharibForAyah(cleanText: string): GharibWordEntry[] {
+  const norm = cleanText.replace(/[ً-ٰٟٱ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
+  return GHARIB_QURAN_BANK.filter((entry) => norm.includes(entry.word.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')));
+}
+
+export function findMutashabihForAyah(surah: number, ayah: number): MutashabihEntry[] {
+  return MUTASHABIHAT_BANK.filter((m) => m.refs.some((r) => r.surah === surah && r.ayah === ayah));
+}

@@ -1,5 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
+import * as NavigationBar from 'expo-navigation-bar';
+import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowRight,
@@ -24,7 +26,7 @@ import {
   X,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -55,6 +57,7 @@ import {
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
 import { detectWaqfMarksInText, getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { findThemeRangeForAyah, getPageThemesMapAsync, THEMATIC_PASTEL_SLOTS, type QuranThemeRange } from '@/lib/quranThemesDb';
 import { checkAndAutoCompleteWirdOnPageAsync, completeTodayWirdManuallyAsync } from '@/lib/quranPlannerDb';
 import {
   getAyahNeighbor,
@@ -89,6 +92,8 @@ export default function QuranMushafScreen() {
   const viewMode = useQuranStore((s) => s.viewMode);
   const mushafTheme = useQuranStore((s) => s.mushafTheme);
   const thematicColoringEnabled = useQuranStore((s) => s.thematicColoringEnabled);
+  const thematicScheme = useQuranStore((s) => s.thematicScheme);
+  const setThematicScheme = useQuranStore((s) => s.setThematicScheme);
   const tajweedEnabled = useQuranStore((s) => s.tajweedEnabled);
   const tajweedPalette = useQuranStore((s) => s.tajweedPalette);
   const tajweedUnderlines = useQuranStore((s) => s.tajweedUnderlines);
@@ -160,6 +165,7 @@ export default function QuranMushafScreen() {
   const [wirdModalOpen, setWirdModalOpen] = useState(false);
   const [thematicBarExpanded, setThematicBarExpanded] = useState(true);
   const [wirdDoneToast, setWirdDoneToast] = useState(false);
+  const [quranThemeRanges, setQuranThemeRanges] = useState<QuranThemeRange[]>([]);
   const [wirdBounds, setWirdBounds] = useState<{ min: number; max: number } | null>(null);
   useEffect(() => {
     const a = params.wirdMin ? parseInt(params.wirdMin, 10) : NaN;
@@ -171,6 +177,34 @@ export default function QuranMushafScreen() {
   const focusedTargetRef = useRef(focusedTarget);
   focusedTargetRef.current = focusedTarget;
   const slideOffsetX = useSharedValue(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const applyBar = () => {
+      void NavigationBar.setVisibilityAsync(immersiveHidden ? 'hidden' : 'visible').catch(() => {});
+    };
+    applyBar();
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active' && immersiveHidden) applyBar();
+    });
+    return () => {
+      sub.remove();
+      void NavigationBar.setVisibilityAsync('visible').catch(() => {});
+    };
+  }, [immersiveHidden]);
+
+  useEffect(() => {
+    if (!thematicColoringEnabled || thematicScheme === 'general_axes' || pageAyahs.length === 0) {
+      setQuranThemeRanges([]);
+      return;
+    }
+    let active = true;
+    const surahIds = Array.from(new Set(pageAyahs.map((a) => a.surah)));
+    void getPageThemesMapAsync(surahIds, thematicScheme).then((rows) => {
+      if (active) setQuranThemeRanges(rows);
+    });
+    return () => { active = false; };
+  }, [pageAyahs, thematicColoringEnabled, thematicScheme]);
+
 
   useEffect(() => {
     if (params.modal === 'journey') router.replace('/tajweed' as never);
@@ -446,7 +480,8 @@ export default function QuranMushafScreen() {
   const useVirtualSurahCards = isolateSurah && !useVirtualSurahMushaf && pageAyahs.length > 28;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: paperBg }} edges={['top', 'bottom', 'left', 'right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: paperBg }} edges={immersiveHidden ? ['left', 'right'] : ['top', 'bottom', 'left', 'right']}>
+      <StatusBar hidden={immersiveHidden} style={isNight ? 'light' : 'dark'} animated />
       {!immersiveHidden ? (
         <View style={{ borderBottomColor: borderCol, backgroundColor: paperBg }} className="flex-row items-center justify-between px-3.5 py-2.5 border-b">
           <View className="flex-row items-center gap-1.5">
@@ -587,6 +622,13 @@ export default function QuranMushafScreen() {
 
       {thematicColoringEnabled ? (
         <View style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="mx-3.5 mt-2 rounded-2xl border px-3 py-2">
+          <View className="flex-row-reverse gap-1.5 mb-2">
+            {([{ id: 'general_axes', label: 'المحاور العامة' }, { id: 'aysar_tafasir', label: 'أيسر التفاسير' }, { id: 'thematic_mushaf', label: 'المصحف الموضوعي' }] as const).map((sc) => (
+              <Pressable key={sc.id} onPress={() => setThematicScheme(sc.id)} style={{ backgroundColor: thematicScheme === sc.id ? accentGold : paperBg, borderColor: thematicScheme === sc.id ? accentGold : borderCol }} className="flex-1 rounded-xl border py-1 items-center">
+                <Text style={{ color: thematicScheme === sc.id ? '#FFFFFF' : inkColor }} className="text-[10px] font-bold">{sc.label}</Text>
+              </Pressable>
+            ))}
+          </View>
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <Pressable onPress={toggleThematicColoring} className="rounded-lg px-2 py-0.5 bg-black/10"><Text style={{ color: mutedInk }} className="text-[10px] font-bold">إيقاف</Text></Pressable>
@@ -721,7 +763,10 @@ export default function QuranMushafScreen() {
                         (focusedTarget?.surah === ayah.surah && focusedTarget?.ayah === ayah.ayah) ||
                         (selectedAyah?.surah === ayah.surah && selectedAyah?.ayah === ayah.ayah) ||
                         (playingAyah?.surah === ayah.surah && playingAyah?.ayah === ayah.ayah);
-                      const themeMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight) : null;
+                      const baseMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight) : null;
+                      const dbTheme = thematicColoringEnabled && thematicScheme !== 'general_axes' ? findThemeRangeForAyah(quranThemeRanges, ayah.surah, ayah.ayah) : null;
+                      const slot = dbTheme ? THEMATIC_PASTEL_SLOTS[dbTheme.colorSlot] : null;
+                      const themeMeta = baseMeta && slot ? { ...baseMeta, bgSoft: isNight ? slot.nightBg : slot.dayBg, labelAr: dbTheme!.topicTitle } : baseMeta;
                       return {
                         key: `${ayah.surah}:${ayah.ayah}`,
                         surah: ayah.surah,
@@ -786,7 +831,10 @@ export default function QuranMushafScreen() {
                                   (focusedTarget?.surah === ayah.surah && focusedTarget?.ayah === ayah.ayah) ||
                                   (selectedAyah?.surah === ayah.surah && selectedAyah?.ayah === ayah.ayah) ||
                                   (playingAyah?.surah === ayah.surah && playingAyah?.ayah === ayah.ayah);
-                                const themeMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight) : null;
+                                const baseMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight) : null;
+                      const dbTheme = thematicColoringEnabled && thematicScheme !== 'general_axes' ? findThemeRangeForAyah(quranThemeRanges, ayah.surah, ayah.ayah) : null;
+                      const slot = dbTheme ? THEMATIC_PASTEL_SLOTS[dbTheme.colorSlot] : null;
+                      const themeMeta = baseMeta && slot ? { ...baseMeta, bgSoft: isNight ? slot.nightBg : slot.dayBg, labelAr: dbTheme!.topicTitle } : baseMeta;
                                 return (
                                   <Text
                                     key={`${ayah.surah}:${ayah.ayah}`}

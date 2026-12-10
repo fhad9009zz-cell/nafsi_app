@@ -4,6 +4,7 @@ import { OFFLINE_CITIES } from '@/data/cities';
 import { rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
+import { useTravelStore } from '@/store/useTravelStore';
 import type { CalculationPresetKey, CityPreset } from '@/types/phase2';
 
 async function withShortTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
@@ -72,6 +73,7 @@ export async function detectAndApplyAutoLocationAsync(opts?: { requestIfDenied?:
       calculationMethod: method,
       customCoords: { latitude: pos.coords.latitude, longitude: pos.coords.longitude, labelAr },
     });
+    useTravelStore.getState().syncCoordinates(pos.coords.latitude, pos.coords.longitude, labelAr);
     const prefs = useAppPrefsStore.getState();
     if (prefs.adhanEnabled) {
       void rescheduleAdhanNotifications({

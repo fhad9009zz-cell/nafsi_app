@@ -23,6 +23,7 @@ export type MushafThemeMode =
 
 export type TajweedPaletteId = 'calm_nafsi' | 'open_arabic' | 'easy_quran';
 
+export type ThematicColorScheme = 'general_axes' | 'aysar_tafasir' | 'thematic_mushaf';
 export type SelectedTafsirSource = 'muyassar' | 'saadi' | 'ibn_kathir' | 'baghawi' | 'tabari';
 
 export type QuranReciterId =
@@ -172,6 +173,7 @@ export interface QuranStoreState {
   viewMode: MushafViewMode;
   mushafTheme: MushafThemeMode;
   thematicColoringEnabled: boolean;
+  thematicScheme: ThematicColorScheme;
   tajweedEnabled: boolean;
   tajweedPalette: TajweedPaletteId;
   tajweedUnderlines: boolean;
@@ -186,6 +188,7 @@ export interface QuranStoreState {
   setViewMode: (mode: MushafViewMode) => void;
   setMushafTheme: (mode: MushafThemeMode) => void;
   toggleThematicColoring: () => void;
+  setThematicScheme: (scheme: ThematicColorScheme) => void;
   toggleTajweed: () => void;
   setTajweedPalette: (palette: TajweedPaletteId) => void;
   toggleTajweedUnderlines: () => void;

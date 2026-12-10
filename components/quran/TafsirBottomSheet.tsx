@@ -21,6 +21,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { QuranAyahMasteryBox } from '@/components/quran/QuranAyahMasteryBox';
 import { QuranEncyclopediaLinkCard } from '@/components/quran/QuranEncyclopediaLinkCard';
 import { TajweedSkiaText } from '@/components/quran/TajweedSkiaText';
 import { useNafsiTheme } from '@/constants/theme';
@@ -360,6 +361,7 @@ export function TafsirBottomSheet({
               ) : null}
             </View>
 
+            <QuranAyahMasteryBox ayah={ayah} />
             <QuranEncyclopediaLinkCard
               surah={ayah.surah}
               ayah={ayah.ayah}

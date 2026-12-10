@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import {
   checkDeviceBanStatus,
   resolveUserSecurityProfile,
+  signInWithAppleNative,
+  signOutNativeProviders,
   startGoogleOAuthFlow,
 } from '@/lib/auth';
 import { getOrCreateDeviceId } from '@/lib/device';
@@ -26,6 +28,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => ({
   isGuest: true,
   isInitialized: false,
   isAuthenticating: false,
+  appleAuthorizationCode: null,
   authError: null,
 
   initializeAuth: () => {
@@ -151,6 +154,40 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => ({
     }
   },
 
+
+  signInWithApple: async () => {
+    set({ isAuthenticating: true, authError: null });
+    try {
+      const result = await signInWithAppleNative();
+      if (result.error) {
+        set({ isAuthenticating: false, authError: result.error });
+        return false;
+      }
+      const nextUser = result.user ?? result.session?.user ?? null;
+      const activeDeviceId = get().deviceId || (await getOrCreateDeviceId());
+      const [profile, banInfo] = await Promise.all([
+        resolveUserSecurityProfile(nextUser),
+        checkDeviceBanStatus(activeDeviceId, nextUser),
+      ]);
+      set({
+        session: result.session,
+        user: nextUser,
+        profile,
+        role: profile?.role ?? 'user',
+        deviceId: activeDeviceId,
+        banInfo,
+        appleAuthorizationCode: result.appleAuthorizationCode ?? null,
+        isGuest: !nextUser,
+        isAuthenticating: false,
+      });
+      return Boolean(nextUser);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'تعذر تسجيل الدخول بحساب Apple.';
+      set({ isAuthenticating: false, authError: msg });
+      return false;
+    }
+  },
+
   signInWithEmail: async (email, password) => {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !password) {
@@ -267,6 +304,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => ({
   signOut: async () => {
     set({ isAuthenticating: true, authError: null });
     try {
+      await signOutNativeProviders();
       await supabase.auth.signOut();
     } catch {
       // تجاهل خطأ الشبكة عند تسجيل الخروج المحلي
@@ -279,6 +317,7 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => ({
       profile: null,
       role: 'user',
       banInfo,
+      appleAuthorizationCode: null,
       isGuest: true,
       isAuthenticating: false,
     });

@@ -1,3 +1,4 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
@@ -32,6 +33,7 @@ export default function AuthScreen() {
   const isAuthenticating = useAuthStore((s) => s.isAuthenticating);
   const authError = useAuthStore((s) => s.authError);
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
+  const signInWithApple = useAuthStore((s) => s.signInWithApple);
   const signInWithEmail = useAuthStore((s) => s.signInWithEmail);
   const signUpWithEmail = useAuthStore((s) => s.signUpWithEmail);
   const continueAsGuest = useAuthStore((s) => s.continueAsGuest);
@@ -50,6 +52,13 @@ export default function AuthScreen() {
     } else {
       router.replace('/');
     }
+  };
+
+  const handleApplePress = async () => {
+    clearAuthError();
+    setInfoNotice(null);
+    const ok = await signInWithApple();
+    if (ok) navigateHome();
   };
 
   const handleGooglePress = async () => {
@@ -193,6 +202,22 @@ export default function AuthScreen() {
               >
                 {infoNotice}
               </Text>
+            </View>
+          ) : null}
+
+          {Platform.OS === 'ios' ? (
+            <View className="mb-3">
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                buttonStyle={
+                  theme.isDark
+                    ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                    : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                }
+                cornerRadius={16}
+                style={{ width: '100%', height: 52 }}
+                onPress={() => { void handleApplePress(); }}
+              />
             </View>
           ) : null}
 

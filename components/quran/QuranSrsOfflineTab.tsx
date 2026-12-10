@@ -1,6 +1,7 @@
 import { Download, Plus, Trash2, Wifi } from 'lucide-react-native';
 import React from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
+import { QuranHifzQuizCard } from '@/components/quran/QuranHifzQuizCard';
 import { useNafsiTheme } from '@/constants/theme';
 import {
   clearOfflineAudioCacheAsync,
@@ -97,6 +98,7 @@ export function QuranSrsOfflineTab(p: Props) {
             </View>
           );
         })}
+        <QuranHifzQuizCard pageAyahs={p.pageAyahs} cards={p.cards} onRefresh={p.onRefresh} />
       </View>
     );
   }

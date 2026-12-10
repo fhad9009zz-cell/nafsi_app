@@ -5,7 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "nafsi",
+    "scheme": [
+      "nafsi",
+      "app.nafsi.serenity"
+    ],
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0B0F14",
     "splash": {
@@ -22,7 +25,8 @@
         "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها.",
         "NSLocationWhenInUseUsageDescription": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة بدقة.",
         "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "app.nafsi.serenity",
@@ -104,7 +108,8 @@
         {
           "faceIDPermission": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
         }
-      ]
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true

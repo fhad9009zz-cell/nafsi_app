@@ -9,6 +9,7 @@ import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { NafsiBottomDock } from '@/components/nafsi/NafsiBottomDock';
 import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
+import { TravelStatusBanner } from '@/components/nafsi/TravelStatusBanner';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { StartupPermissionsModal } from '@/components/settings/StartupPermissionsModal';
 import { Nafsi3DStage, type Nafsi3DStageHandle } from '@/components/stage/Nafsi3DStage';
@@ -24,6 +25,7 @@ import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDail
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useFastingStore } from '@/store/useFastingStore';
 import { computeEnvironmentEvolution, useNafsiStore } from '@/store/useNafsiStore';
+import { useTravelStore } from '@/store/useTravelStore';
 import type { SmartActionWindow } from '@/types/phase2';
 
 function softTap() {
@@ -46,6 +48,7 @@ export default function NafsiHomeTab() {
   const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
 
   const selectedCityId = useNafsiStore((s) => s.selectedCityId);
+  const characterGender = useNafsiStore((s) => s.characterGender);
   const completedWindowsByDate = useNafsiStore((s) => s.completedWindowsByDate);
   const completedSunanByDate = useNafsiStore((s) => s.completedSunanByDate);
   const shareGoodCount = useNafsiStore((s) => s.shareGoodCount);
@@ -63,6 +66,8 @@ export default function NafsiHomeTab() {
   const [dockExpanded, setDockExpanded] = useState(false);
   const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
   const qadaOwed = useFastingStore((s) => s.qadaOwedCount);
+  const excuseModeActive = useFastingStore((s) => s.excuseModeActive);
+  const travelEval = useTravelStore((s) => s.getTravelEvaluation());
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [whisperText, setWhisperText] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState('');
@@ -80,8 +85,8 @@ export default function NafsiHomeTab() {
   useEffect(() => { if (!whisperText) return; const t = setTimeout(() => setWhisperText(null), 2600); return () => clearTimeout(t); }, [whisperText]);
 
   const snapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, now, {
-    customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets,
-  }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets]);
+    customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, isTraveler: travelEval.canShortenAndJoin, isExcuseMode: excuseModeActive,
+  }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets, travelEval.canShortenAndJoin, excuseModeActive]);
   const cityPreset = useMemo(() => getCityPresetById(selectedCityId), [selectedCityId]);
   const daysToRamadan = useMemo(() => { try { const m = moment(now); if (m.iMonth() === 8) return 0; const yr = m.iMonth() > 8 ? m.iYear() + 1 : m.iYear(); return Math.max(0, moment(`${yr}/9/1`, 'iYYYY/iM/iD').startOf('day').diff(moment(now).startOf('day'), 'days')); } catch { return 0; } }, [now]);
   const todaySunnah = useMemo(() => getSunnahForToday(now), [now]);
@@ -117,7 +122,7 @@ export default function NafsiHomeTab() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <Nafsi3DStage ref={stageRef} gender="male" phase={snapshot.atmospherePhase} posture={snapshot.characterPosture} evolutionLevel={evolution.level} auraBoost={evolution.auraBoost} transitiveStarsCount={evolution.transitiveStarsCount} glbUrl="" onSceneTap={(_, msg) => { softTap(); setWhisperText(msg ?? 'سبحان الله وبحمده'); }} />
+      <Nafsi3DStage ref={stageRef} gender={characterGender} phase={snapshot.atmospherePhase} posture={snapshot.characterPosture} evolutionLevel={evolution.level} auraBoost={evolution.auraBoost} transitiveStarsCount={evolution.transitiveStarsCount} glbUrl="" onSceneTap={(_, msg) => { softTap(); setWhisperText(msg ?? 'سبحان الله وبحمده'); }} />
       <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']}>
         <View pointerEvents="box-none" className="px-4 pt-2 gap-2">
           <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
@@ -149,6 +154,7 @@ export default function NafsiHomeTab() {
               <Calendar size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">{daysToRamadan === 0 ? 'رمضان مبارك' : `لرمضان ${daysToRamadan} ي`}{qadaOwed > 0 ? ` • قضاء ${qadaOwed}` : ''}</Text>
             </Pressable>
           </View>
+          <TravelStatusBanner />
           {whisperText || lastActivityFeedback ? <View pointerEvents="none" style={{ backgroundColor: glassBg, borderColor: theme.sage }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{whisperText ?? lastActivityFeedback}</Text></View> : null}
           {Platform.OS === 'android' && startupPermissionsDone && adhanEnabled && (!notificationsGranted || !exactAlarmGranted) ? <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه الأذان: اضغط لمراجعة إعدادات البطارية في هاتفك</Text></Pressable> : null}
         </View>

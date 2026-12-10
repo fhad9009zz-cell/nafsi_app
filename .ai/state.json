@@ -1,0 +1,45 @@
+{
+  "project": "Nafsi (نفسي)",
+  "bundleId": "app.nafsi.serenity",
+  "sdk": "Expo 58 / React Native 0.88.1",
+  "last_verified_commit": "0fae1b10",
+  "current_phase": 14,
+  "build_and_publish_locked": true,
+  "phases": [
+    {
+      "id": 0,
+      "name": "الضبط المحلي وبروتوكول التسليم",
+      "status": "completed"
+    },
+    {
+      "id": 11,
+      "name": "المصادقة الصلبة والأذونات والسيادة على البيانات",
+      "status": "core_completed",
+      "deferred_until_store_setup": [
+        "إضافة google-services.json / GoogleService-Info.plist وتفعيل Nitro plugin",
+        "إضافة Huawei HMS Account Kit وPasskeys وSMTP عند تجهيز حسابات المتاجر"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "الرسومات ومحاكي اليوم النبوي والأوضاع الفقهية الذكية",
+      "status": "core_completed",
+      "notes": "تم بناء قاعدة رمضان/الاعتكاف/العذر/السفر + وضع العذر في /fasting + وضع المسافر 80كم في اليوم النبوي + مرافق الرقية /ruqyah + درع العفة ومشهد جوهرة القلب في /gaze؛ بقي مراجعة سريعة لـ Nafsi3DStage.native.tsx"
+    },
+    {
+      "id": 13,
+      "name": "المصحف الشريف المريح وثلاثي الإتقان والتلوين الموضوعي",
+      "status": "completed",
+      "tasks": [
+        "وضع القراءة بملء الشاشة (طوي الأشرطة بلمسة عبر expo-navigation-bar وReanimated 4)",
+        "جدول quran_themes في nafsi_quran_v2.db (أيسر التفاسير والمصحف الموضوعي)",
+        "ثلاثي الإتقان: تنبيه المتشابهات + التكرار المتباعد للحفظ + كشاف غريب القرآن"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "تفعيل المجالس أونلاين Text-Only والصحبة الصامتة",
+      "status": "completed"
+    }
+  ]
+}

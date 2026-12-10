@@ -8,6 +8,7 @@ import {
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { RuqyahModeSwitchCard } from '@/components/discovery/RuqyahModeSwitchCard';
 import { useNafsiTheme } from '@/constants/theme';
 import {
   DISCOVERY_MEDICAL_NOTICE_AR,
@@ -60,6 +61,7 @@ export function RuqyahTrackerCard({ onOpenInMushaf }: RuqyahTrackerCardProps) {
 
   return (
     <View className="gap-3">
+      <RuqyahModeSwitchCard />
       <View
         style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }}
         className="rounded-2xl border p-3.5"

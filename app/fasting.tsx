@@ -4,6 +4,7 @@ import moment from 'moment-hijri';
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ExcuseAndFiqhCard } from '@/components/fasting/ExcuseAndFiqhCard';
 import { useNafsiTheme } from '@/constants/theme';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { useFastingStore } from '@/store/useFastingStore';
@@ -83,6 +84,8 @@ export default function FastingPlannerScreen() {
             <Text style={{ color: theme.textSecondary }} className="flex-1 text-[11px] text-right leading-5">فتاوى ابن باز وابن عثيمين: يجب المبادرة بقضاء ما فات من رمضان قبل دخول رمضان التالي وتقديم الفرض على التطوع المطلق، ويجوز القضاء متتابعاً أو متفرقاً.</Text>
           </View>
         </View>
+
+        <ExcuseAndFiqhCard todayKey={todayKey} inRamadan={ramadanInfo.inRamadan} />
 
         <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2.5">
           <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">أقرب أيام صيام السنة القادمة</Text>

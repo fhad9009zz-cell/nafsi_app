@@ -2,146 +2,93 @@ import type { Session, User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+import { EXCLUSIVE_STAFF_ACCOUNTS, GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import {
-  EXCLUSIVE_STAFF_ACCOUNTS,
-  GOOGLE_OAUTH_CONFIG,
-} from '@/constants/config';
+  signInWithAppleNative,
+  signOutNativeProviders,
+  tryNativeGoogleSignIn,
+} from '@/lib/nativeAuthProviders';
 import { supabase } from '@/lib/supabase';
-import type {
-  BannedDeviceInfo,
-  StaffRole,
-  UserSecurityProfile,
-} from '@/types/nafsi';
+import type { BannedDeviceInfo, StaffRole, UserSecurityProfile } from '@/types/nafsi';
 
 WebBrowser.maybeCompleteAuthSession();
+export { signInWithAppleNative, signOutNativeProviders };
+
+const inFlightCallbacks = new Map<string, Promise<{ session: Session | null; error: string | null }>>();
+const resolvedCallbacks = new Map<string, { session: Session | null; error: string | null }>();
 
 export function getOAuthRedirectUri(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     return `${window.location.origin}/${GOOGLE_OAUTH_CONFIG.callbackPath}`;
   }
-  return Linking.createURL(GOOGLE_OAUTH_CONFIG.callbackPath);
+  return Linking.createURL(GOOGLE_OAUTH_CONFIG.callbackPath, { scheme: 'nafsi' });
 }
 
-function extractParamsFromCallbackUrl(rawUrl: string): {
-  code: string | null;
-  accessToken: string | null;
-  refreshToken: string | null;
-  errorDescription: string | null;
-} {
+function extractParamsFromCallbackUrl(rawUrl: string) {
   try {
-    const normalized = rawUrl.replace('#', '?');
-    const parsed = new URL(normalized);
+    const parsed = new URL(rawUrl.replace('#', '?'));
     return {
       code: parsed.searchParams.get('code'),
       accessToken: parsed.searchParams.get('access_token'),
       refreshToken: parsed.searchParams.get('refresh_token'),
-      errorDescription:
-        parsed.searchParams.get('error_description') ??
-        parsed.searchParams.get('error'),
+      errorDescription: parsed.searchParams.get('error_description') ?? parsed.searchParams.get('error'),
     };
   } catch {
-    const codeMatch = rawUrl.match(/[?&#]code=([^&#]+)/);
-    const accessMatch = rawUrl.match(/[?&#]access_token=([^&#]+)/);
-    const refreshMatch = rawUrl.match(/[?&#]refresh_token=([^&#]+)/);
-    const errMatch = rawUrl.match(/[?&#]error_description=([^&#]+)/);
-    return {
-      code: codeMatch ? decodeURIComponent(codeMatch[1]) : null,
-      accessToken: accessMatch ? decodeURIComponent(accessMatch[1]) : null,
-      refreshToken: refreshMatch ? decodeURIComponent(refreshMatch[1]) : null,
-      errorDescription: errMatch ? decodeURIComponent(errMatch[1]) : null,
-    };
+    return { code: null, accessToken: null, refreshToken: null, errorDescription: null };
   }
 }
 
-export async function completeOAuthCallbackUrl(
-  callbackUrl: string
-): Promise<{ session: Session | null; error: string | null }> {
-  const { code, accessToken, refreshToken, errorDescription } =
-    extractParamsFromCallbackUrl(callbackUrl);
+export async function completeOAuthCallbackUrl(callbackUrl: string): Promise<{ session: Session | null; error: string | null }> {
+  const { code, accessToken, refreshToken, errorDescription } = extractParamsFromCallbackUrl(callbackUrl);
+  if (errorDescription) return { session: null, error: errorDescription };
+  const dedupeKey = code || callbackUrl;
+  if (resolvedCallbacks.has(dedupeKey)) return resolvedCallbacks.get(dedupeKey)!;
+  if (inFlightCallbacks.has(dedupeKey)) return inFlightCallbacks.get(dedupeKey)!;
 
-  if (errorDescription) {
-    return { session: null, error: errorDescription };
-  }
-
-  if (code) {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      return { session: null, error: error.message };
+  const task = (async () => {
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      return error ? { session: null, error: error.message } : { session: data.session, error: null };
     }
-    return { session: data.session, error: null };
-  }
-
-  if (accessToken && refreshToken) {
-    const { data, error } = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (error) {
-      return { session: null, error: error.message };
+    if (accessToken && refreshToken) {
+      const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+      return error ? { session: null, error: error.message } : { session: data.session, error: null };
     }
-    return { session: data.session, error: null };
-  }
+    const { data: cur } = await supabase.auth.getSession();
+    return cur.session
+      ? { session: cur.session, error: null }
+      : { session: null, error: 'لم يتم العثور على رمز التحقق في رابط العودة من جوجل.' };
+  })();
 
-  const { data: currentData } = await supabase.auth.getSession();
-  if (currentData.session) {
-    return { session: currentData.session, error: null };
+  inFlightCallbacks.set(dedupeKey, task);
+  try {
+    const res = await task;
+    resolvedCallbacks.set(dedupeKey, res);
+    return res;
+  } finally {
+    inFlightCallbacks.delete(dedupeKey);
   }
-
-  return {
-    session: null,
-    error: 'لم يتم العثور على رمز التحقق في رابط العودة من جوجل.',
-  };
 }
 
-export async function startGoogleOAuthFlow(): Promise<{
-  session: Session | null;
-  error: string | null;
-  redirectedOnWeb?: boolean;
-}> {
+export async function startGoogleOAuthFlow(): Promise<{ session: Session | null; error: string | null; redirectedOnWeb?: boolean }> {
+  const nativeRes = await tryNativeGoogleSignIn();
+  if (nativeRes.status === 'success') return { session: nativeRes.session, error: null };
+  if (nativeRes.status === 'error') return { session: null, error: nativeRes.error };
+
   const redirectTo = getOAuthRedirectUri();
-
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: {
-      redirectTo,
-      skipBrowserRedirect: Platform.OS !== 'web',
-      queryParams: {
-        access_type: 'offline',
-        prompt: 'select_account',
-      },
-    },
+    options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web', queryParams: { access_type: 'offline', prompt: 'select_account' } },
   });
+  if (error) return { session: null, error: error.message };
+  if (Platform.OS === 'web') return { session: null, error: null, redirectedOnWeb: true };
+  if (!data?.url) return { session: null, error: 'تعذر إنشاء رابط مصادقة جوجل.' };
 
-  if (error) {
-    return { session: null, error: error.message };
+  const timeout = new Promise<{ type: 'cancel'; url?: string }>((r) => setTimeout(() => r({ type: 'cancel' }), 90_000));
+  const browserResult = await Promise.race([WebBrowser.openAuthSessionAsync(data.url, redirectTo), timeout]);
+  if (browserResult.type !== 'success' || !('url' in browserResult) || !browserResult.url) {
+    return { session: null, error: 'انتهت المهلة أو تم إلغاء نافذة تسجيل الدخول.' };
   }
-
-  if (Platform.OS === 'web') {
-    return { session: null, error: null, redirectedOnWeb: true };
-  }
-
-  if (!data?.url) {
-    return {
-      session: null,
-      error: 'تعذر إنشاء رابط مصادقة جوجل. تأكد من تفعيل Google Provider في Supabase.',
-    };
-  }
-
-  const browserResult = await WebBrowser.openAuthSessionAsync(
-    data.url,
-    redirectTo
-  );
-
-  if (browserResult.type !== 'success' || !browserResult.url) {
-    return {
-      session: null,
-      error:
-        browserResult.type === 'cancel' || browserResult.type === 'dismiss'
-          ? 'تم إلغاء تسجيل الدخول عبر جوجل.'
-          : 'لم تكتمل نافذة تسجيل الدخول.',
-    };
-  }
-
   return completeOAuthCallbackUrl(browserResult.url);
 }
 
@@ -283,10 +230,14 @@ export async function checkDeviceBanStatus(
   }
 }
 
-export async function requestOwnAccountDeletion(): Promise<{ deleted: boolean; error: string | null }> {
+export async function requestOwnAccountDeletion(appleAuthorizationCode?: string): Promise<{ deleted: boolean; error: string | null }> {
   try {
-    const { data, error } = await supabase.functions.invoke('delete-own-account', { method: 'POST' });
+    const { data, error } = await supabase.functions.invoke('delete-own-account', {
+      method: 'POST',
+      body: { appleAuthorizationCode },
+    });
     if (error) return { deleted: false, error: error.message };
+    await signOutNativeProviders();
     await supabase.auth.signOut().catch(() => {});
     return { deleted: Boolean((data as { deleted?: boolean } | null)?.deleted ?? true), error: null };
   } catch (err) {

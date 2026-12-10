@@ -26,7 +26,7 @@ export type PropheticWindowId =
   | 'adhan_response' | 'between_adhan_iqamah' | 'post_prayer_adhkar'
   | 'daily_wird' | 'tajweed_journey' | 'asma_contemplation'
   | 'evening_adhkar' | 'kahf_friday' | 'friday_last_hour'
-  | 'seasonal_fiqh_fast' | 'sleep_wird';
+  | 'seasonal_fiqh_fast' | 'sleep_wird' | 'travel_fiqh' | 'excuse_adhkar';
 
 export interface SmartActionWindow {
   id: PropheticWindowId;
