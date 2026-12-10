@@ -73,7 +73,7 @@ import type { MushafViewMode, QuranAyahRecord, TajweedPaletteId, TajweedSpan, Wa
 
 export default function QuranMushafScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string; modal?: string; thematic?: string }>();
+  const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string; modal?: string; thematic?: string; wirdMin?: string; wirdMax?: string }>();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const ayahOffsetsRef = useRef<Map<string, number>>(new Map());
   const sectionOffsetsRef = useRef<Map<number, number>>(new Map());
@@ -160,6 +160,12 @@ export default function QuranMushafScreen() {
   const [wirdModalOpen, setWirdModalOpen] = useState(false);
   const [thematicBarExpanded, setThematicBarExpanded] = useState(true);
   const [wirdDoneToast, setWirdDoneToast] = useState(false);
+  const [wirdBounds, setWirdBounds] = useState<{ min: number; max: number } | null>(null);
+  useEffect(() => {
+    const a = params.wirdMin ? parseInt(params.wirdMin, 10) : NaN;
+    const b = params.wirdMax ? parseInt(params.wirdMax, 10) : NaN;
+    setWirdBounds(!Number.isNaN(a) && !Number.isNaN(b) && a >= 1 && b >= a && b <= 604 ? { min: a, max: b } : null);
+  }, [params.wirdMin, params.wirdMax]);
 
   const prevPlayingPageRef = useRef<number | null>(null);
   const focusedTargetRef = useRef(focusedTarget);
@@ -209,13 +215,15 @@ export default function QuranMushafScreen() {
         setIsolatedSurahNum(nextS);
         return true;
       }
-      const nextP = Math.max(1, Math.min(604, currentPage + delta));
+      const minP = wirdBounds ? wirdBounds.min : 1;
+      const maxP = wirdBounds ? wirdBounds.max : 604;
+      const nextP = Math.max(minP, Math.min(maxP, currentPage + delta));
       if (nextP === currentPage) return false;
       if (Platform.OS !== 'web') void Haptics.selectionAsync().catch(() => {});
       setCurrentPage(nextP);
       return true;
     },
-    [currentPage, isolateSurah, isolatedSurahNum]
+    [currentPage, isolateSurah, isolatedSurahNum, wirdBounds]
   );
 
   const swipeGesture = useMemo(
@@ -503,6 +511,12 @@ export default function QuranMushafScreen() {
         </Pressable>
       )}
 
+      {wirdBounds ? (
+        <View style={{ backgroundColor: currentPage >= wirdBounds.max || wirdDoneToast ? accentSage : paperSurface, borderColor: accentGold }} className="mx-3.5 mt-2 rounded-2xl border px-3.5 py-2 flex-row-reverse items-center justify-between gap-2">
+          <Text style={{ color: currentPage >= wirdBounds.max || wirdDoneToast ? '#FFFFFF' : inkColor }} className="text-[11px] font-bold flex-1 text-right">{currentPage >= wirdBounds.max || wirdDoneToast ? `ما شاء الله! أتممت وردك (ص ${wirdBounds.min}–${wirdBounds.max}) ✓` : `وضع الورد اليومي فقط: ص ${wirdBounds.min} – ص ${wirdBounds.max}`}</Text>
+          <Pressable onPress={() => router.back()} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1"><Text style={{ color: '#101413' }} className="text-[10px] font-black">عودة للرئيسية</Text></Pressable>
+        </View>
+      ) : null}
       {quranReturnContext ? (
         <Pressable
           onPress={() => { const ctx = quranReturnContext; setQuranReturnContext(null); if (ctx.useRouterBack && router.canGoBack()) router.back(); else router.replace(ctx.sourceRoute as never); }}

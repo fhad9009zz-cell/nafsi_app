@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { MapPin, Share2, Sparkles } from 'lucide-react-native';
+import { Calendar, MapPin, Moon, Share2, Sparkles } from 'lucide-react-native';
+import moment from 'moment-hijri';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { NafsiBottomDock } from '@/components/nafsi/NafsiBottomDock';
+import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { StartupPermissionsModal } from '@/components/settings/StartupPermissionsModal';
 import { Nafsi3DStage, type Nafsi3DStageHandle } from '@/components/stage/Nafsi3DStage';
@@ -20,6 +22,7 @@ import { useUmmahPulse } from '@/lib/ummahPulse';
 import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useFastingStore } from '@/store/useFastingStore';
 import { computeEnvironmentEvolution, useNafsiStore } from '@/store/useNafsiStore';
 import type { SmartActionWindow } from '@/types/phase2';
 
@@ -58,6 +61,8 @@ export default function NafsiHomeTab() {
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [oemAdhanOpen, setOemAdhanOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
+  const qadaOwed = useFastingStore((s) => s.qadaOwedCount);
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [whisperText, setWhisperText] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState('');
@@ -78,6 +83,7 @@ export default function NafsiHomeTab() {
     customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets,
   }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets]);
   const cityPreset = useMemo(() => getCityPresetById(selectedCityId), [selectedCityId]);
+  const daysToRamadan = useMemo(() => { try { const m = moment(now); if (m.iMonth() === 8) return 0; const yr = m.iMonth() > 8 ? m.iYear() + 1 : m.iYear(); return Math.max(0, moment(`${yr}/9/1`, 'iYYYY/iM/iD').startOf('day').diff(moment(now).startOf('day'), 'days')); } catch { return 0; } }, [now]);
   const todaySunnah = useMemo(() => getSunnahForToday(now), [now]);
   const completedWindowIds = completedWindowsByDate[snapshot.gregorianDateKey] ?? [];
   const completedSunnahIds = completedSunanByDate[snapshot.gregorianDateKey] ?? [];
@@ -124,16 +130,36 @@ export default function NafsiHomeTab() {
               <MapPin size={13} color="#F8E3A3" />
             </Pressable>
           </View>
+          <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
+            <Pressable onPress={() => { void handleShareGood(); }} style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(248, 227, 163, 0.42)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <Share2 size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">الدال على الخير كفاعله</Text>
+            </Pressable>
+            {contributeUmmahPulse ? (
+              <View style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(156, 224, 183, 0.42)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: ummahPulse.isLiveConnected ? '#34D399' : '#94A3B8' }} />
+                <Text className="text-[11px] font-bold text-white">{ummahPulse.isLiveConnected ? `نبض الأمة: ${ummahPulse.activeCount} يذكرون الله` : 'نبض الأمة متصل'}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
+            <Pressable onPress={() => router.push({ pathname: '/dreams', params: { tab: 'emergency' } })} style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(194, 109, 91, 0.5)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <Moon size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">أفزعتني رؤيا</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(248, 227, 163, 0.38)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <Calendar size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">{daysToRamadan === 0 ? 'رمضان مبارك' : `لرمضان ${daysToRamadan} ي`}{qadaOwed > 0 ? ` • قضاء ${qadaOwed}` : ''}</Text>
+            </Pressable>
+          </View>
           {whisperText || lastActivityFeedback ? <View pointerEvents="none" style={{ backgroundColor: glassBg, borderColor: theme.sage }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{whisperText ?? lastActivityFeedback}</Text></View> : null}
           {Platform.OS === 'android' && startupPermissionsDone && adhanEnabled && (!notificationsGranted || !exactAlarmGranted) ? <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه الأذان: اضغط لمراجعة إعدادات البطارية في هاتفك</Text></Pressable> : null}
         </View>
         <View pointerEvents="box-none" className="flex-1" />
-        <NafsiBottomDock theme={theme} snapshot={snapshot} todaySunnah={todaySunnah} completedWindowIds={completedWindowIds} isTodaySunnahDone={isTodaySunnahDone} dockExpanded={dockExpanded} wirdSummary={wirdSummary} onToggleDock={() => { softTap(); setDockExpanded((v) => !v); }} onToggleWindow={handleToggleWindow} onToggleSunnah={handleToggleSunnah} onResumeWird={() => { if (wirdSummary) router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage) } }); }} onCompleteWird={handleCompleteWird} onShowEvidence={setEvidencePayload} />
+        <NafsiBottomDock theme={theme} snapshot={snapshot} todaySunnah={todaySunnah} completedWindowIds={completedWindowIds} isTodaySunnahDone={isTodaySunnahDone} dockExpanded={dockExpanded} wirdSummary={wirdSummary} onToggleDock={() => { softTap(); setDockExpanded((v) => !v); }} onToggleWindow={handleToggleWindow} onToggleSunnah={handleToggleSunnah} onResumeWird={() => { if (wirdSummary) router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage), wirdMin: String(wirdSummary.startPage), wirdMax: String(wirdSummary.targetEndPage) } }); }} onCompleteWird={handleCompleteWird} onChangeWird={() => setWirdPickerOpen(true)} onShowEvidence={setEvidencePayload} />
       </SafeAreaView>
       <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { softTap(); setSelectedCityId(id); void rescheduleIfPermittedSilentAsync().catch(() => {}); }} onClose={() => setCityModalOpen(false)} />
       <OemAdhanGuideModal visible={oemAdhanOpen} onClose={() => setOemAdhanOpen(false)} />
       <StartupPermissionsModal visible={!startupPermissionsDone} onDone={() => useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true })} />
       <EvidenceModal visible={Boolean(evidencePayload)} payload={evidencePayload} onClose={() => setEvidencePayload(null)} />
+      <QuickWirdPickerModal visible={wirdPickerOpen} currentPages={wirdSummary?.dailyPages ?? 4} onUpdated={setWirdSummary} onClose={() => setWirdPickerOpen(false)} />
     </View>
   );
 }

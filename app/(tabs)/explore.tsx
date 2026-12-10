@@ -298,6 +298,13 @@ export default function ExploreTab() {
             <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><BookOpen size={22} color={theme.sage} /></View>
           </Pressable>
 
+          <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
+            <View className="flex-1">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">مفكرة الصيام والقضاء ورمضان</Text>
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">العد التنازلي لرمضان 1448 هـ، جدول أيام القضاء المتبقية، وصيام الإثنين والخميس والأيام البيض</Text>
+            </View>
+            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Sparkles size={22} color={theme.gold} /></View>
+          </Pressable>
           <ExploreEssentialCards />
           <ExploreShieldCards leftForAllahCount={leftForAllahCount} />
         </View>

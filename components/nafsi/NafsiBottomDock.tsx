@@ -18,7 +18,7 @@ interface NafsiBottomDockProps {
   completedWindowIds: PropheticWindowId[]; isTodaySunnahDone: boolean; dockExpanded: boolean;
   wirdSummary: WirdDailySummary | null;
   onToggleDock: () => void; onToggleWindow: (win: SmartActionWindow) => void; onToggleSunnah: () => void;
-  onResumeWird: () => void; onCompleteWird: () => void; onShowEvidence: (payload: EvidencePayload) => void;
+  onResumeWird: () => void; onCompleteWird: () => void; onChangeWird: () => void; onShowEvidence: (payload: EvidencePayload) => void;
 }
 
 function FadingTaskRow({ children, onDone }: { children: (triggerDone: () => void) => React.ReactNode; onDone: () => void }) {
@@ -33,7 +33,7 @@ function FadingTaskRow({ children, onDone }: { children: (triggerDone: () => voi
   return <Animated.View style={{ opacity }}>{children(triggerDone)}</Animated.View>;
 }
 
-export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowIds, isTodaySunnahDone, dockExpanded, wirdSummary, onToggleDock, onToggleWindow, onToggleSunnah, onResumeWird, onCompleteWird, onShowEvidence }: NafsiBottomDockProps) {
+export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowIds, isTodaySunnahDone, dockExpanded, wirdSummary, onToggleDock, onToggleWindow, onToggleSunnah, onResumeWird, onCompleteWird, onChangeWird, onShowEvidence }: NafsiBottomDockProps) {
   const router = useRouter();
   const { height: screenHeight } = useWindowDimensions();
   const [showCompleted, setShowCompleted] = useState(false);
@@ -65,7 +65,7 @@ export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowI
           </View>
           <View className="flex-row items-center gap-1.5"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{snapshot.nextPrayerNameAr} • {snapshot.nextPrayerCountdownAr}</Text><Clock size={14} color={theme.gold} /></View>
         </Pressable>
-        {!dockExpanded && wirdSummary ? <NafsiWirdCard theme={theme} summary={wirdSummary} onResume={onResumeWird} onComplete={onCompleteWird} /> : null}
+        {!dockExpanded && wirdSummary ? <NafsiWirdCard theme={theme} summary={wirdSummary} onResume={onResumeWird} onComplete={onCompleteWird} onChangeWird={onChangeWird} /> : null}
         {!dockExpanded && nextPending ? (
           <FadingTaskRow key={nextPending.id} onDone={() => onToggleWindow(nextPending)}>{(triggerDone) => (
             <View style={{ borderTopColor: theme.border }} className="px-4 py-2.5 border-t gap-2">
@@ -87,7 +87,7 @@ export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowI
         ) : null}
         {dockExpanded ? (
           <ScrollView style={{ borderTopColor: theme.border }} className="border-t" contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
-            {wirdSummary ? <NafsiWirdCard theme={theme} summary={wirdSummary} onResume={onResumeWird} onComplete={onCompleteWird} /> : null}
+            {wirdSummary ? <NafsiWirdCard theme={theme} summary={wirdSummary} onResume={onResumeWird} onComplete={onCompleteWird} onChangeWird={onChangeWird} /> : null}
             <View className="px-4 pt-3 gap-2.5">
               {pendingWindows.map((win) => (
                 <FadingTaskRow key={win.id} onDone={() => onToggleWindow(win)}>{(triggerDone) => (
