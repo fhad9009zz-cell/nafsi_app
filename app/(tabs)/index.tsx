@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { MapPin, Sparkles } from 'lucide-react-native';
+import { MapPin, Share2, Sparkles } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
@@ -13,6 +13,8 @@ import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
 import { getSunnahForToday } from '@/data/propheticSunan';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
+import { getOrCreateDeviceId } from '@/lib/device';
+import { useUmmahPulse } from '@/lib/ummahPulse';
 import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
@@ -34,6 +36,7 @@ export default function NafsiHomeTab() {
   const adhanEnabled = useAppPrefsStore((s) => s.adhanEnabled);
   const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
   const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
+  const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
   const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
 
   const selectedCityId = useNafsiStore((s) => s.selectedCityId);
@@ -45,6 +48,7 @@ export default function NafsiHomeTab() {
   const setSelectedCityId = useNafsiStore((s) => s.setSelectedCityId);
   const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
   const toggleSunnahCompletion = useNafsiStore((s) => s.toggleSunnahCompletion);
+  const recordShareGood = useNafsiStore((s) => s.recordShareGood);
   const clearFeedback = useNafsiStore((s) => s.clearFeedback);
 
   const [now, setNow] = useState<Date>(() => new Date());
@@ -53,6 +57,9 @@ export default function NafsiHomeTab() {
   const [dockExpanded, setDockExpanded] = useState(false);
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [whisperText, setWhisperText] = useState<string | null>(null);
+  const [deviceId, setDeviceId] = useState('');
+  useEffect(() => { void getOrCreateDeviceId().then(setDeviceId).catch(() => {}); }, []);
+  const ummahPulse = useUmmahPulse(deviceId, contributeUmmahPulse);
   const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
 
   const refreshWird = useCallback(() => {
@@ -84,6 +91,14 @@ export default function NafsiHomeTab() {
   const handleToggleSunnah = () => {
     softTap();
     if (toggleSunnahCompletion(snapshot.gregorianDateKey, todaySunnah.id, todaySunnah.titleAr)) stageRef.current?.playAction('Jump');
+  };
+  const handleShareGood = async () => {
+    softTap();
+    try {
+      await Share.share({ message: 'تطبيق نفسي — رفيقك للقرآن والأذكار الصحيحة والسكينة اليومية: الدال على الخير كفاعله.', title: 'الدال على الخير كفاعله — نفسي' });
+    } catch {}
+    recordShareGood();
+    stageRef.current?.playAction('Jump');
   };
   const handleCompleteWird = () => {
     softTap();

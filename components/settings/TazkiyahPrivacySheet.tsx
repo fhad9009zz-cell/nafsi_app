@@ -23,7 +23,7 @@ export function TazkiyahPrivacySheet({ visible, onClose }: { visible: boolean; o
 
   return (
     <SettingsBottomSheet visible={visible} title="التزكية والخصوصية والأمان" onClose={onClose}>
-      <SettingToggleRow label="قفل التطبيق بالبصمة / رمز الجهاز" hint="لحماية سجل المحاسبة السري وغض البصر." value={prefs.biometricLockEnabled} onValueChange={(v) => prefs.updatePrefs({ biometricLockEnabled: v })} />
+      <SettingToggleRow label="قفل التطبيق بالبصمة / رمز الجهاز" hint="لحماية خصوصيتك وأقسام التزكية وغض البصر." value={prefs.biometricLockEnabled} onValueChange={(v) => prefs.updatePrefs({ biometricLockEnabled: v })} />
       <SettingToggleRow label="إخفاء العدادات والأرقام السريع" value={prefs.discreetHideCounters} onValueChange={(v) => prefs.updatePrefs({ discreetHideCounters: v })} />
       <SettingToggleRow label="نبض الأمة العام (مجهول الهوية)" hint="عداد تواجد عام بدون أسماء أو تنافس." value={prefs.contributeUmmahPulse} onValueChange={(v) => prefs.updatePrefs({ contributeUmmahPulse: v })} />
       <SettingToggleRow

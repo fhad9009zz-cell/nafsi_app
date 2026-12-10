@@ -200,7 +200,8 @@ export function computeWirdDailySummary(plan: WirdPlanState): WirdDailySummary {
   const readPagesToday = isCompletedToday ? totalToday : (plan.progressPage >= plan.currentPage ? Math.min(totalToday, plan.progressPage - plan.currentPage + 1) : 0);
   const remainingPages = isCompletedToday ? 0 : Math.max(0, totalToday - readPagesToday);
   const resumePage = Math.max(plan.currentPage, Math.min(targetEndPage, plan.progressPage >= plan.currentPage ? plan.progressPage : plan.currentPage));
-  return { preset: plan.preset, presetTitleAr: meta.titleAr, startPage: plan.currentPage, targetEndPage, resumePage, dailyPages: totalToday, readPagesToday, remainingPages, isCompletedToday };
+  const presetTitleAr = meta.dailyPages === plan.dailyPages ? meta.titleAr : `ورد يومي (${plan.dailyPages} صفحات)`;
+  return { preset: plan.preset, presetTitleAr, startPage: plan.currentPage, targetEndPage, resumePage, dailyPages: totalToday, readPagesToday, remainingPages, isCompletedToday };
 }
 export async function getWirdDailySummaryAsync(): Promise<WirdDailySummary> {
   return computeWirdDailySummary(await getWirdPlanStateAsync());
@@ -218,4 +219,11 @@ export async function completeTodayWirdManuallyAsync(): Promise<WirdDailySummary
     store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي');
   }
   return computeWirdDailySummary({ ...plan, currentPage: nextPage, progressPage: Math.max(0, nextPage - 1), lastCompletedHijri: todayHijri });
+}
+
+export async function syncDailyWirdTargetPagesAsync(dailyPages: number): Promise<void> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const safe = Math.max(1, Math.min(60, Math.round(dailyPages)));
+  await db.runAsync('UPDATE wird_plan SET daily_pages = ? WHERE id = 1', [safe]);
 }

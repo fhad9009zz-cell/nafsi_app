@@ -13,13 +13,14 @@ interface NafsiWirdCardProps {
 
 export function NafsiWirdCard({ theme, summary, onResume, onComplete }: NafsiWirdCardProps) {
   const pct = Math.min(100, Math.round((summary.readPagesToday / Math.max(1, summary.dailyPages)) * 100));
+  const khatmahPct = Math.min(100, Math.round((summary.resumePage / 604) * 100));
 
   return (
     <View style={{ borderTopColor: theme.border, backgroundColor: theme.goldSoftBg }} className="px-4 py-2.5 border-t gap-2">
       <View className="flex-row items-center justify-between gap-2">
         <View style={{ backgroundColor: theme.surface }} className="rounded-full px-2.5 py-0.5">
-          <Text maxFontSizeMultiplier={1.25} style={{ color: theme.gold }} className="text-[10px] font-black">
-            {summary.isCompletedToday ? 'أتممت ورد اليوم ✓' : `متبقي ${summary.remainingPages} صفحة`}
+          <Text maxFontSizeMultiplier={1.25} style={{ color: summary.isCompletedToday ? theme.sage : theme.gold }} className="text-[10px] font-black">
+            {summary.isCompletedToday ? `أتممت ورد اليوم ✓ (${khatmahPct}%)` : `متبقي ${summary.remainingPages} ص • المصحف ${khatmahPct}%`}
           </Text>
         </View>
         <View className="flex-row items-center gap-1.5 flex-1 justify-end">
@@ -32,27 +33,27 @@ export function NafsiWirdCard({ theme, summary, onResume, onComplete }: NafsiWir
 
       <Text maxFontSizeMultiplier={1.25} style={{ color: theme.textSecondary }} className="text-[11px] text-right font-semibold">
         {summary.isCompletedToday
-          ? `ما شاء الله! يبدأ وردك القادم غداً من صفحة ${summary.startPage}.`
-          : `من صفحة ${summary.startPage} إلى ${summary.targetEndPage} • وصلت إلى ص ${summary.resumePage}`}
+          ? `ما شاء الله! وصلت ص ${summary.resumePage}/604 • يبدأ وردك التالي من ص ${summary.startPage}`
+          : `اليوم: ص ${summary.startPage}–${summary.targetEndPage} (${summary.readPagesToday}/${summary.dailyPages}) • وصلت إلى ص ${summary.resumePage}`}
       </Text>
 
       <View style={{ backgroundColor: theme.surface }} className="h-1.5 w-full rounded-full overflow-hidden">
-        <View style={{ width: `${pct}%`, backgroundColor: theme.gold }} className="h-full rounded-full" />
+        <View style={{ width: `${summary.isCompletedToday ? 100 : pct}%`, backgroundColor: summary.isCompletedToday ? theme.sage : theme.gold }} className="h-full rounded-full" />
       </View>
 
-      {!summary.isCompletedToday ? (
-        <View className="flex-row-reverse items-center gap-2">
-          <Pressable onPress={onResume} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-xl py-1.5 items-center justify-center">
-            <Text maxFontSizeMultiplier={1.25} style={{ color: theme.onGold }} className="text-[11px] font-black">
-              متابعة القراءة (ص {summary.resumePage})
-            </Text>
-          </Pressable>
+      <View className="flex-row-reverse items-center gap-2">
+        <Pressable onPress={onResume} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-xl py-1.5 items-center justify-center">
+          <Text maxFontSizeMultiplier={1.25} style={{ color: theme.onGold }} className="text-[11px] font-black">
+            {summary.isCompletedToday ? `واصل القراءة (ص ${summary.resumePage})` : `أكمل الورد (ص ${summary.resumePage})`}
+          </Text>
+        </Pressable>
+        {!summary.isCompletedToday ? (
           <Pressable onPress={onComplete} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3.5 py-1.5 flex-row-reverse items-center gap-1">
             <Check size={12} color="#FFFFFF" />
-            <Text maxFontSizeMultiplier={1.25} className="text-[11px] font-bold text-white">أتممت الورد</Text>
+            <Text maxFontSizeMultiplier={1.25} className="text-[11px] font-bold text-white">أتممت اليوم</Text>
           </Pressable>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 }

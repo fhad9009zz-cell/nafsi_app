@@ -200,10 +200,11 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   const hijriMonthIndex = hijriMoment.iMonth();
   const hijriYear = hijriMoment.iYear();
   const hijriMonthName = HIJRI_MONTHS_AR[hijriMonthIndex] ?? HIJRI_MONTHS_AR[0];
-  const hijriFormattedAr = `${hijriDay} ${hijriMonthName} ${hijriYear} هـ`;
-
+  const WEEKDAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] as const;
   const weekday = now.getDay();
-  const isFridayWindow = (weekday === 4 && nowMs >= maghribMs) || (weekday === 5 && nowMs < maghribMs);
+  const hijriFormattedAr = `${WEEKDAYS_AR[weekday] ?? ''} • ${hijriDay} ${hijriMonthName} ${hijriYear} هـ`;
+  const isThursdayNight = weekday === 4 && nowMs >= maghribMs;
+  const isFridayWindow = isThursdayNight || (weekday === 5 && nowMs < maghribMs);
   const isFridayLastHour = weekday === 5 && nowMs >= asrMs && nowMs < maghribMs;
   const isMondayOrThursday = weekday === 1 || weekday === 4;
   const isWhiteDay = hijriDay === 13 || hijriDay === 14 || hijriDay === 15;
@@ -215,9 +216,10 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   if (isArafahDay) specialDayBadges.push('يوم عرفة');
   else if (isDhulHijjahTen) specialDayBadges.push('عشر ذي الحجة');
   if (isAshuraWindow) specialDayBadges.push('عاشوراء');
-  if (isFridayWindow) specialDayBadges.push('ليلة ويوم الجمعة');
+  if (weekday === 4) specialDayBadges.push(isThursdayNight ? 'الخميس • ليلة الجمعة' : 'الخميس (تُعرض الأعمال)');
+  else if (weekday === 5 && nowMs < maghribMs) specialDayBadges.push('يوم الجمعة المبارك');
+  else if (weekday === 1) specialDayBadges.push('الإثنين (سنة الصيام)');
   if (isFridayLastHour) specialDayBadges.push('ساعة الإجابة');
-  if (isMondayOrThursday) specialDayBadges.push(weekday === 1 ? 'الإثنين (سنة الصيام)' : 'الخميس (تُعرض الأعمال)');
   if (isWhiteDay) specialDayBadges.push('الأيام البيض');
 
   let atmospherePhase: DayAtmospherePhase = 'night';
@@ -347,9 +349,9 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   }
   if (isFridayWindow) {
     activeWindows.push({
-      id: 'kahf_friday', titleAr: 'نور جمعتك: سورة الكهف والصلاة على النبي ﷺ',
+      id: 'kahf_friday', titleAr: weekday === 4 ? 'ليلة الجمعة (مساء الخميس): سورة الكهف والصلاة على النبي ﷺ' : 'نور يوم الجمعة: سورة الكهف والصلاة على النبي ﷺ',
       subtitleAr: 'قراءة سورة الكهف والإكثار من الصلاة الإبراهيمية',
-      timeRangeLabel: 'ليلة الجمعة ويومها إلى المغرب', expiresAtMs: weekday === 5 ? maghribMs : undefined,
+      timeRangeLabel: weekday === 4 ? 'ليلة الجمعة (بعد مغرب الخميس)' : 'يوم الجمعة إلى المغرب', expiresAtMs: weekday === 5 ? maghribMs : undefined,
       hadithText: '«من قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين».',
       sourceCitation: 'النسائي والحاكم وصححه الألباني وحسنه ابن حجر', grade: 'hasan_disputed',
       disputeNote: 'صححه الحاكم والألباني وحسّنه ابن حجر، وأشار بعض المحققين إلى ترجيح وقفه على أبي سعيد ومثله لا يُقال بالرأي.',
@@ -406,6 +408,8 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
     }
   );
 
+  const WIN_ORDER: Record<string, number> = { adhan_response: 1, between_adhan_iqamah: 2, post_prayer_adhkar: 3, last_third: 4, wakeup_sunnah: 5, morning_adhkar: 6, duha_prayer: 7, friday_last_hour: 8, evening_adhkar: 9, kahf_friday: 10, seasonal_fiqh_fast: 11, sleep_wird: 12, daily_wird: 13, asma_contemplation: 14, tajweed_journey: 15 };
+  activeWindows.sort((a, b) => (WIN_ORDER[a.id] ?? 99) - (WIN_ORDER[b.id] ?? 99));
   return {
     gregorianDateKey: formatGregorianDateKey(now),
     hijriFormattedAr,

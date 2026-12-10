@@ -3,6 +3,7 @@ import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { NAFSI_DARK_PALETTE, NAFSI_LIGHT_PALETTE, NAFSI_THEME_PRESETS, type AppThemeId } from '@/constants/themePalettes';
+import { syncDailyWirdTargetPagesAsync } from '@/lib/quranPlannerDb';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { AppPrefsState, ManualPrayerOffsets, MuezzinChoice, NafilahRemindersMap } from '@/types/settings';
 
@@ -35,7 +36,10 @@ export const useAppPrefsStore = create<AppPrefsState>()(
       setAdhanEnabled: (val) => set({ adhanEnabled: val }),
       setPreReminderEnabled: (val) => set({ preReminderEnabled: val, preReminderMinutes: val ? (get().preReminderMinutes || 5) : 0 }),
       setMuezzin: (val) => set({ muezzin: val }),
-      updatePrefs: (partial) => set((s) => ({ ...s, ...partial })),
+      updatePrefs: (partial) => {
+        set((s) => ({ ...s, ...partial }));
+        if (typeof partial.dailyWirdTargetPages === 'number') void syncDailyWirdTargetPagesAsync(partial.dailyWirdTargetPages).catch(() => {});
+      },
       setManualPrayerOffset: (prayer, minutes) =>
         set((s) => ({ manualMinuteOffsets: { ...s.manualMinuteOffsets, [prayer]: Math.max(-15, Math.min(15, Math.round(minutes))) } })),
       toggleNafilahReminder: (key) =>

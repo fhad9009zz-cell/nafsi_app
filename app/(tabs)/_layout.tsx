@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Tabs, useRouter } from 'expo-router';
-import { BookOpen, Compass, Sparkles, User } from 'lucide-react-native';
+import { BookOpen, Compass, Sparkles, User, Users } from 'lucide-react-native';
 import React from 'react';
 import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,6 +93,13 @@ export default function TabsLayout() {
               <Sparkles color={focused ? theme.sage : color} size={size - 1} />
             </View>
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="majalis"
+        options={{
+          title: 'المجالس',
+          tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
         }}
       />
       <Tabs.Screen

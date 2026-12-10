@@ -42,6 +42,14 @@ export const OFFLINE_CITIES: readonly CityPreset[] = [
     method: 'UmmAlQura',
   },
   {
+    id: 'aseer',
+    nameAr: 'عسير (أبها)',
+    countryAr: 'السعودية',
+    latitude: 18.2164,
+    longitude: 42.5053,
+    method: 'UmmAlQura',
+  },
+  {
     id: 'cairo',
     nameAr: 'القاهرة',
     countryAr: 'مصر',
