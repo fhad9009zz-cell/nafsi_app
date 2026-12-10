@@ -1,0 +1,345 @@
+====================================================================
+المرجع الكامل والشامل لتطبيق «نفسي» (Nafsi) — ملف البحوث والتطوير 2026
+تاريخ التوليد: 2026-12-10T04:58:01.491Z
+====================================================================
+
+--- 1) ملخص الحالة والمستودع ---
+المستودع: https://github.com/fhad9009zz-cell/nafsi_app.git | الفرع: main
+أحدث الالتزامات:
+9a01e011 feat(settings): auto-detect location & method, simplify all settings into calm One UI layout
+4340466f fix: move startupScreen useEffect above early return in RootNavigatorShell
+a9029cef feat: build 5-pillar settings ecosystem, 6 cohesive color themes, R8 adhan protection, local backup & account deletion
+be401a25 feat: add prophets & hadith books screen, expand warning radar & duas, wire full cross-section network
+89411dcf refactor(dreams): separate dreams into standalone screen, search scope, and category card
+5572ad89 feat: add dream etiquette, night emergency, prayer prohibitions, dynamic dock queue
+e87bf495 feat(nafsi): add daily mission card in bottom dock and fix dock RTL order
+8b765192 feat(explore,tasbih): split shields, complete explore RTL, compact tasbih
+
+--- 2) التقنيات والحزم المثبتة (package.json) ---
+الاسم: nafsi | الإصدار: 1.0.0
+Dependencies (45):
+  - @react-native-async-storage/async-storage: 2.2.0
+  - @react-three/drei: ^10.7.9
+  - @react-three/fiber: ^9.8.2
+  - @shopify/flash-list: ~2.3.2
+  - @shopify/react-native-skia: 2.14.0
+  - @supabase/supabase-js: ^2.120.0
+  - @tanstack/react-query: ^5.108.6
+  - @types/three: ^0.187.0
+  - adhan: ^4.4.6
+  - expo: ~58.1.1
+  - expo-audio: ~58.0.12
+  - expo-constants: ~58.0.16
+  - expo-document-picker: ~58.0.5
+  - expo-file-system: ~58.0.17
+  - expo-haptics: ~58.0.8
+  - expo-intent-launcher: ~58.0.3
+  - expo-keep-awake: ~58.0.4
+  - expo-linking: ~58.0.17
+  - expo-local-authentication: ~58.0.3
+  - expo-location: ~58.0.24
+  - expo-notifications: ~58.1.11
+  - expo-router: ~58.0.34
+  - expo-secure-store: ~58.0.3
+  - expo-sharing: ~58.0.24
+  - expo-sqlite: ~58.0.18
+  - expo-status-bar: ~58.0.5
+  - expo-updates: ~58.0.23
+  - expo-web-browser: ~58.1.0
+  - lucide-react-native: ^1.88.0
+  - moment: ^2.31.0
+  - moment-hijri: ^3.0.0
+  - nativewind: ^4.2.7
+  - react: 19.3.0
+  - react-dom: 19.3.0
+  - react-native: 0.88.1
+  - react-native-gesture-handler: ~3.3.0
+  - react-native-reanimated: 4.7.1
+  - react-native-safe-area-context: ~5.11.1
+  - react-native-screens: ~4.30.1
+  - react-native-svg: 15.16.0
+  - react-native-url-polyfill: ^4.0.0
+  - react-native-webview: 14.0.1
+  - react-native-worklets: 0.13.0
+  - three: ^0.187.0
+  - zustand: ^5.1.0
+DevDependencies:
+  - @babel/core: ^7.24.0
+  - @types/moment-hijri: ^2.1.4
+  - @types/react: ~19.3.0
+  - babel-preset-expo: ^58.0.28
+  - tailwindcss: ^3.4.19
+  - typescript: ~6.0.3
+
+--- 3) الأذونات وإضافات البناء (app.json & eas.json) ---
+Package: app.nafsi.serenity | Scheme: nafsi
+Android Permissions:
+  - POST_NOTIFICATIONS
+  - WAKE_LOCK
+  - SCHEDULE_EXACT_ALARM
+  - VIBRATE
+  - INTERNET
+  - ACCESS_NETWORK_STATE
+  - android.permission.MODIFY_AUDIO_SETTINGS
+  - ACCESS_COARSE_LOCATION
+  - ACCESS_FINE_LOCATION
+  - USE_BIOMETRIC
+  - USE_FINGERPRINT
+Blocked Permissions:
+  - android.permission.RECORD_AUDIO
+  - android.permission.ACCESS_BACKGROUND_LOCATION
+Plugins:
+  - expo-router
+  - expo-status-bar
+  - expo-audio
+  - expo-notifications
+  - expo-web-browser
+  - expo-sqlite
+  - expo-secure-store
+  - expo-sharing
+  - ./plugins/withNafsiAdhanSounds.js
+  - expo-location
+  - expo-local-authentication
+EAS Build Config:
+{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "apk": {
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "production"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "production"
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "distribution": "store"
+      },
+      "channel": "production"
+    }
+  }
+}
+
+--- 4) القراء الموجودون حالياً في lib/quranAudioTimings.ts ---
+17:  label: string;
+28:    label: 'مشاري العفاسي',
+35:    label: 'ماهر المعيقلي',
+43:    label: 'ياسر الدوسري',
+51:    label: 'سعود الشريم',
+59:    label: 'خالد الجليل',
+66:    label: 'بدر التركي',
+73:    label: 'عبد الباسط (مرتل)',
+80:    label: 'محمد صديق المنشاوي',
+87:    label: 'محمود خليل الحصري',
+94:    label: 'علي الحذيفي',
+
+--- 5) تدقيق المصادر السعودية 100% (المرصود للتصحيح) ---
+1. data/discoveryShieldData.ts:37 يحتوي على عبارة (إسلام ويب) و(صيد الفوائد) و(سورة قرآن) في المراجع؛ يجب حصر المصادر في السعودية السلفية فقط (alifta.gov.sa، binbaz.org.sa، binothaimeen.net، alfawzan.af.org.sa، qurancomplex.gov.sa، quran.ksu.edu.sa، dorar.net، islamqa.info، al-badr.net، الراجحي).
+2. data/cities.ts + PrayerSettingsSheet.tsx + autoLocation.ts + propheticTimeEngine.ts: ما زالت تحوي طرق حساب غير سعودية (Egyptian, Dubai, Kuwait, Qatar, Turkey, Singapore)؛ يجب حصر المواقيت في أم القرى (UmmAlQura) ورابطة العالم الإسلامي بمكة (MuslimWorldLeague) وتوسيع مدن المملكة.
+3. lib/quranAudioTimings.ts + useQuranStore.ts: القارئ الافتراضي الحالي Alafasy_128kbps (الكويت) مع قراء مصريين؛ يلزم ضبط القارئ الافتراضي لأئمة الحرمين (المعيقلي/الدوسري/الشريم/الحذيفي) وتنقية المصادر الصوتية.
+4. lib/quranDb.ts + lib/discoveryQuranBridge.ts: يعتمدان على cdn.jsdelivr.net/gh/spa5k/tafsir_api لتحميل السعدي وابن كثير والبغوي والطبري؛ يُنصح بمصدر سعودي موثوق أو تضمينها أوفلاين.
+5. components/stage/threeSceneHtml.ts:63-64: يحمّل three.min.js و GLTFLoader.js من cdn.jsdelivr.net (يكسر الأوفلاين ويزيد خطر الرفض في Galaxy Store).
+
+--- 6) الأخطاء التقنية والفجوات والأفكار الذكية 2026 ---
+[فجوات البناء والأذونات]
+- غياب expo-build-properties في app.json (لضبط API 35، و16KB Page Size، وR8 Shrink).
+- يمكن خفض ACCESS_FINE_LOCATION إلى ACCESS_COARSE_LOCATION للمواقيت لزيادة الخصوصية وقبول Huawei.
+- إضافة صفحة داخلية لسياسة الخصوصية وتوضيح سبب كل إذن (إلزامي لـ Huawei AppGallery).
+- التحقق من ON DELETE CASCADE في جداول Supabase عند تنفيذ delete-own-account.
+- تفكيك الملفات الضخمة (quran.tsx 1349 سطراً، majalis.tsx 862 سطراً، NafsiEnvironmentScene.tsx 819 سطراً) وتنظيف الملفات القديمة في الجذر.
+
+[أفكار 2026 الذكية التلقائية - $0 Budget & Offline]
+- محرك سياق لحظي تلقائي في الرئيسية (حسب الوقت واليوم والنهي الشرعي) + بطاقة شعور سريعة بأدلة صحيحة.
+- حفظ ومراجعة ذكية للقرآن بالتكرار المتباعد (SRS) محلياً في SQLite مع قناع الإخفاء.
+- كاش ذكي تلقائي على Wi-Fi للسور اليومية بأصوات أئمة الحرمين.
+- زر طوارئ فوري لغض البصر والعفة (Panic Shield) بلمسة واحدة.
+- تقرير تزكية أسبوعي سري محلي 100% (منع التنافس العلني حسب فتوى 109125).
+
+--- 7) جرد جميع الملفات والأقسام الحالية في المشروع ---
+الشاشات المستقلة (Stack): quran, tasbih, duas, gaze, modesty, ruqyah, dreams, prophets, auth, auth-callback.
+التبويبات (Tabs): index (نفسي), explore (الاكتشاف), quran-tab (القرآن), majalis (المجالس), profile (أنا وإعداداتي), support (مخفي).
+منظومة الإعدادات (components/settings/*): ProfileIdentityCard, ProfileAdhanCard, PrayerSettingsSheet, QuranSettingsSheet, ThemeAppearanceSheet (6 أنماط + تلقائي), TazkiyahPrivacySheet, BackupAccountSheet, BiometricLockGate.
+
+120 app/(tabs)/_layout.tsx
+    340 app/(tabs)/explore.tsx
+    430 app/(tabs)/index.tsx
+    862 app/(tabs)/majalis.tsx
+     88 app/(tabs)/profile.tsx
+     33 app/(tabs)/quran-tab.tsx
+    555 app/(tabs)/support.tsx
+    203 app/_layout.tsx
+    104 app/auth-callback.tsx
+    433 app/auth.tsx
+    106 app/dreams.tsx
+    374 app/duas.tsx
+    312 app/gaze.tsx
+    124 app/modesty.tsx
+    209 app/prophets.tsx
+   1349 app/quran.tsx
+     99 app/ruqyah.tsx
+    330 app/tasbih.tsx
+     89 components/BannedGate.tsx
+     82 components/ErrorBoundary.tsx
+     52 components/SectionLinksStrip.tsx
+    197 components/discovery/DreamProtocolSection.tsx
+    158 components/discovery/ExploreSearchResultsList.tsx
+    195 components/discovery/ExploreShieldCards.tsx
+    188 components/discovery/GazeShieldSection.tsx
+    448 components/discovery/ModestyShieldSections.tsx
+    294 components/discovery/RuqyahTrackerCard.tsx
+    215 components/discovery/ShieldQuranCard.tsx
+    234 components/duas/AsmaSectionView.tsx
+    429 components/duas/DuasAndAdhkarSections.tsx
+    121 components/duas/GradeAndQuranFooter.tsx
+    539 components/duas/PropheticDuaBuilder.tsx
+    238 components/majalis/MajalisParts.tsx
+    176 components/majalis/VisualRiddleCard.tsx
+    128 components/nafsi/CitySelectorModal.tsx
+    177 components/nafsi/EvidenceModal.tsx
+    163 components/nafsi/GlbStudioModal.tsx
+    159 components/nafsi/NafsCompassModal.tsx
+    316 components/nafsi/NafsiBottomDock.tsx
+     85 components/nafsi/PrayerStripCard.tsx
+    126 components/quran/FloatingQuranMiniPlayer.tsx
+    519 components/quran/GlobalQuranAudioHost.tsx
+    117 components/quran/QuranEncyclopediaLinkCard.tsx
+    118 components/quran/QuranEntranceVeil.tsx
+    260 components/quran/QuranMushafThemes.tsx
+    551 components/quran/QuranNavigatorModal.tsx
+    450 components/quran/QuranPagePlayerBar.tsx
+    241 components/quran/QuranWaqfTabContent.tsx
+    395 components/quran/TafsirBottomSheet.tsx
+    199 components/quran/TajweedGuideModal.tsx
+    362 components/quran/TajweedSkiaText.tsx
+     76 components/settings/BackupAccountSheet.tsx
+     44 components/settings/BiometricLockGate.tsx
+     35 components/settings/PrayerOffsetsSection.tsx
+    128 components/settings/PrayerSettingsSheet.tsx
+    110 components/settings/ProfileAdhanCard.tsx
+     80 components/settings/ProfileIdentityCard.tsx
+    112 components/settings/QuranSettingsSheet.tsx
+     80 components/settings/SettingsPrimitives.tsx
+     59 components/settings/TazkiyahPrivacySheet.tsx
+     93 components/settings/ThemeAppearanceSheet.tsx
+    110 components/stage/Hero3DBackdrop.native.tsx
+    251 components/stage/Nafsi3DStage.native.tsx
+    149 components/stage/Nafsi3DStage.tsx
+    819 components/stage/NafsiEnvironmentScene.tsx
+     95 components/stage/SkiaAtmosphere.native.tsx
+     79 components/stage/SkiaAtmosphere.tsx
+    804 components/stage/SkiaHeroStage.native.tsx
+     69 components/stage/SkiaSafeBox.tsx
+     53 components/stage/skyPalette.ts
+    369 components/stage/threeEnvChunk.ts
+    433 components/stage/threeHeroChunk.ts
+    133 components/stage/threeSceneHtml.ts
+    476 components/tasbih/CosmicDhikrScene.native.tsx
+    292 components/tasbih/CosmicDhikrScene.tsx
+    181 components/tasbih/FingerTasbihHand.tsx
+     33 constants/config.ts
+      7 constants/model3d.ts
+     32 constants/sceneAssets.ts
+     24 constants/theme.ts
+     91 constants/themePalettes.ts
+     88 data/adhkarDaily.ts
+    251 data/asmaAllah.ts
+    130 data/cities.ts
+    600 data/discoveryShieldData.ts
+     97 data/dreamEtiquetteData.ts
+    412 data/duasAndAdhkarData.ts
+    190 data/duasEncyclopedia.ts
+    166 data/propheticSunan.ts
+    177 data/prophetsEncyclopediaData.ts
+    311 data/tajweedGlossary.ts
+    299 data/tasbihScenesData.ts
+    347 data/waqfGlossary.ts
+    394 data/warningObserver.ts
+     43 hooks/useAndroidAlarmReadiness.ts
+      7 hooks/useQuietPrayerMode.ts
+     16 hooks/useQuranKeepAwake.ts
+      9 hooks/useStopPreviewOnBackground.ts
+     40 lib/adhanChannelMeta.ts
+     75 lib/adhanNotifications.ts
+     77 lib/arabicNormalize.ts
+    295 lib/auth.ts
+     86 lib/autoLocation.ts
+     56 lib/device.ts
+    150 lib/discoveryQuranBridge.ts
+    647 lib/encyclopediaDb.ts
+    326 lib/exploreUniversalSearch.ts
+     45 lib/localBackup.ts
+     13 lib/localBackupTypes.ts
+    403 lib/propheticTimeEngine.ts
+    249 lib/quranAudioTimings.ts
+    704 lib/quranDb.ts
+     54 lib/quranEncyclopediaBridge.ts
+    406 lib/quranSmartSearch.ts
+     72 lib/supabase.ts
+    350 lib/tajweedEngine.ts
+     94 lib/ummahPulse.ts
+     19 plugins/withNafsiAdhanSounds.js
+     67 store/useAppPrefsStore.ts
+    303 store/useAuthStore.ts
+     53 store/useDhikrStore.ts
+    260 store/useEncyclopediaStore.ts
+    173 store/useNafsiStore.ts
+    354 store/usePresenceStore.ts
+    228 store/useQuranAudioStore.ts
+    116 store/useQuranStore.ts
+     17 supabase/functions/delete-own-account/index.ts
+     98 supabase/phase1_foundation.sql
+     82 supabase/phase5_6_community_support.sql
+    159 types/adhkar.ts
+    101 types/discovery.ts
+     89 types/nafsi.ts
+    130 types/phase2.ts
+    112 types/phase4.ts
+    183 types/quran.ts
+     36 types/settings.ts
+  29668 total
+
+--- 8) تحديث المعايير المعتمدة (المرجع التطويري والشرعي والقانوني 2026) ---
+[أ] التحقق من معرّف الحزمة (applicationId):
+- المعرّف الفعلي في app.json هو app.nafsi.serenity (فريد وبعيد عن تعارض com.datos.nafsi_app الخاص بتطبيق صحة نفسية آخر)؛ يُحظر تغييره لأي معرف متعارض.
+
+[ب] الترابط الثنائي المسار وتكميل «اكتشف» وتنقية اللغة:
+- كل قسم يعمل بمسارين: مسار لحظي منبثق في واجهة «نفسي» يصفو بالضغط على «أتممت» (حفظ سري محلي 100%)، ومسار استكشافي في تبويب «اكتشف» بمسميات عربية خالصة.
+- الفئات المستكملة في «اكتشف»: سنن النبي ﷺ في اليوم والليلة، اسأل وتحقق (منهج موثوق)، دليلك في الطهارة والصلاة، تدبر أسماء الله الحسنى، رحلة القارئ المتقن، خلوتي مع الله (سجل سري)، وتأكد من وصول الأذان.
+- المنع التام لأي مصطلح برمجي في الواجهات (Skia/WebGL/Three.js، SQLite/Cache/JSON Sync، Timeout/404/Null/API Failed، SRS/State، Guest/Token/Webhook/Admin Panel، Build Version/Debug Info) واستبدالها بالصياغة العربية الميسرة المعتمدة.
+
+[ج] قسم «اسأل وتحقق» بالبنية الهجينة ($0 — المهمة 1):
+- حصر المصادر في الجهات السعودية السلفية فقط وتطهير discoveryShieldData.ts:37 وما شابهه.
+- الدرر السنية (dorar.net) محرك بحث حديثي حي مع تخزين محلي للنتائج (مراعاة حد 100 طلب/يوم/IP في الوسطاء).
+- قاعدة معرفية محلية أوفلاين في SQLite FTS5 للشبهات والأحاديث المكذوبة والفقه اليومي من اللجنة الدائمة وابن باز وابن عثيمين والفوزان والإسلام سؤال وجواب بالتصنيف الثلاثي الموحد، مع روابط رسمية فقط دون سحب صفحات الويب آلياً، واستدعاء الآيات حصراً من nafsi_quran_v2.db.
+
+[د] تطوير المصحف المتكامل (المهمة 3):
+- التلوين الموضوعي السداسي الهادئ (thematicColoringEnabled) المتكيف مع الثيمات الثمانية والوضعين النهاري والليلي (ومنها amoled_gold) مع شريط مفتاح ألوان قابل للطي وربط بالتفاسير الخمسة وقسمي الأنبياء والأدعية.
+- منظومة الأوراد والختمة التلقائية المرتبطة بالتاريخ الهجري (moment-hijri) والإتمام التلقائي، وجدول المراجعة المتباعدة (SRS) في SQLite، وتنزيل التلاوات للسور اليومية على Wi-Fi فقط.
+- خريطة مراحل التجويد الصوتية الست (رحلة القارئ المتقن) عبر المالك الصوتي الوحيد GlobalQuranAudioHost.tsx بلا موسيقى ولا ملامح وجه ولا تنافس علني.
+
+[هـ] الضوابط الشرعية والنظامية وسياسات المتاجر للدعم المالي وخدمة العملاء (المهمة 5):
+- شرعاً: الدعم الاختياري لتكاليف التطوير والاستضافة يُكيّف كـ «أجرة عمل تطويري ومكافأة» (ابن باز 18823، الإسلام سؤال وجواب 128093) لا صدقة ولا زكاة.
+- نظاماً (نظام جمع التبرعات السعودي ncnp.gov.sa) وسياسات Google Play 2026: يُمنع قطعياً استخدام لفظ «تبرع» أو «صدقة» أو نشر حسابات تحويل شخصية أو روابط دفع خارجية (PayPal / Buy Me a Coffee / Ko-fi / Patreon / GitHub Sponsors).
+- الهيكل المتدرج في support.tsx: المرحلة الحالية مجانية 100% بدعم معنوي واقتراحات فقط ومراسلة للزوار بلا تسجيل دخول وبريد مباشر nafsicloud1@gmail.com وشاشة مستقلة لسياسة الخصوصية والأذونات؛ والمرحلة المستقبلية (بعد استيفاء التاجر النظامي والمستشار القانوني) تطرح «باقة مساندة التطوير والاستضافة» كمنتج لمرة واحدة عبر فوترة المتجر الرسمية (Google Play Billing v8+ / Huawei IAP) دون قفل أي ميزة مجانية.
+
+[و] ضمان عدم الانهيار و16KB وتوافق الأجهزة والأنماط (المهمة 6):
+- ضبط expo-build-properties: API 35+، AGP 8.5.1+، NDK r28+، useLegacyPackaging: false لحزمة .aab، enableProguardInReleaseBuilds: true، enableShrinkResourcesInReleaseBuilds: true، خفض الموقع إلى ACCESS_COARSE_LOCATION، وفحص .aab بـ Analyze App Bundle وzipalign -c -P 16 ومحاكي 16 KB (قبل 1 فبراير 2027).
+- تنظيف @shopify/flash-list v2: إزالة estimatedItemSize وestimatedListSize، استبدال CellContainer بـ View وMasonryFlashList بـ masonry، استخدام useRecyclingState، وتغليف الصفوف بـ React.memo وgetItemType، والقياس في --variant=release.
+- استقلالية هواوي بلا GMS عبر الإشعارات المحلية المجدولة أوفلاين (وملاحظة prebuild لـ expo-gl/react-three-fiber)، مهلة قصيرة في autoLocation.ts مع getLastKnownPositionAsync() ثم المدينة المحفوظة فالرياض، التكيّف التلقائي نحو Skia الخفيف على أجهزة 3–4 GB RAM، وكشف Build.MANUFACTURER لعرض إرشادات البطارية المخصصة (Samsung, Xiaomi/Redmi/POCO, Huawei/Honor, Oppo/Realme/OnePlus, Vivo/iQOO).
+- الإعدادات التلقائية الذكية، حماية forceRTL(true) وmaxFontSizeMultiplier، إضافة الأنماط الأربعة (رخام الحرم، نخيل المدينة، سحر الفجر، ليالي السكينة) + شكل البطاقات، إزالة CDN لـ three.min.js والتفسير، تفكيك الملفات الضخمة، وحفظ نسخة من Upload Keystore.
+
+[ز] جدول المهام التسلسلي المعتمد (تحديث الدفعة 3-ب):
+المهمة 1 (100% ✓) -> المهمة 2 (100% ✓) -> المهمة 3 (100% ✓) -> المهمة 4 (0%) -> المهمة 5 (60%) -> المهمة 6 (0%) -> المهمة 7 (25% بعد اكتمال 1-6 بنسبة 100%).
+نقطة الاستئناف الحالية: إغلاق المهمة 3 بالكامل (TajweedJourneyModal + QuranWirdSrsModal + شريط التلوين الموضوعي في app/quran.tsx) والانتقال لـ المهمة 4.

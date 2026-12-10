@@ -15,6 +15,10 @@ import {
   Navigation,
   Palette,
   Plus,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
+  Compass,
   SlidersHorizontal,
   Sparkles,
   X,
@@ -29,7 +33,9 @@ import { getMushafThemePreset, QuranThemePickerModal } from '@/components/quran/
 import { QuranNavigatorModal, type QuranNavigationTarget } from '@/components/quran/QuranNavigatorModal';
 import { QuranPagePlayerBar } from '@/components/quran/QuranPagePlayerBar';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
+import { QuranWirdSrsModal } from '@/components/quran/QuranWirdSrsModal';
 import { TajweedGuideModal } from '@/components/quran/TajweedGuideModal';
+import { TajweedJourneyModal } from '@/components/quran/TajweedJourneyModal';
 import {
   TajweedSkiaText,
   useQuranSkiaFont,
@@ -37,8 +43,9 @@ import {
   type TajweedTapHit,
 } from '@/components/quran/TajweedSkiaText';
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
-import { detectWaqfMarksInText, getQuranThemeMeta } from '@/data/waqfGlossary';
+import { detectWaqfMarksInText, getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { checkAndAutoCompleteWirdOnPageAsync } from '@/lib/quranPlannerDb';
 import {
   getAyahNeighbor,
   getAyahPageNumber,
@@ -449,7 +456,7 @@ const SurahMushafPageCard = memo(function SurahMushafPageCard({
 
 export default function QuranMushafScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string }>();
+  const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string; modal?: string; thematic?: string }>();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const ayahOffsetsRef = useRef<Map<string, number>>(new Map());
   const sectionOffsetsRef = useRef<Map<number, number>>(new Map());
@@ -476,6 +483,7 @@ export default function QuranMushafScreen() {
   const setViewMode = useQuranStore((s) => s.setViewMode);
   const setMushafTheme = useQuranStore((s) => s.setMushafTheme);
   const toggleTajweed = useQuranStore((s) => s.toggleTajweed);
+  const toggleThematicColoring = useQuranStore((s) => s.toggleThematicColoring);
   const acknowledgeTajweedNotice = useQuranStore((s) => s.acknowledgeTajweedNotice);
 
   const isAudioActive = useQuranAudioStore((s) => s.isActive);
@@ -531,11 +539,23 @@ export default function QuranMushafScreen() {
   const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
   const [immersiveHidden, setImmersiveHidden] = useState(false);
   const [showTajweedNoticeBanner, setShowTajweedNoticeBanner] = useState(false);
+  const [journeyOpen, setJourneyOpen] = useState(false);
+  const [wirdModalOpen, setWirdModalOpen] = useState(false);
+  const [thematicBarExpanded, setThematicBarExpanded] = useState(true);
+  const [wirdDoneToast, setWirdDoneToast] = useState(false);
 
   const prevPlayingPageRef = useRef<number | null>(null);
   const focusedTargetRef = useRef(focusedTarget);
   focusedTargetRef.current = focusedTarget;
   const slideOffsetX = useSharedValue(0);
+
+  useEffect(() => {
+    if (params.modal === 'journey') setJourneyOpen(true);
+    else if (params.modal === 'wird') setWirdModalOpen(true);
+    if (params.thematic === '1' && !useQuranStore.getState().thematicColoringEnabled) {
+      useQuranStore.getState().toggleThematicColoring();
+    }
+  }, [params.modal, params.thematic]);
 
   useEffect(() => {
     setCurrentPage(initialTargetPage);
@@ -618,7 +638,12 @@ export default function QuranMushafScreen() {
       setHasLoadedOnce(true);
       if (list.length > 0) {
         setLastPosition(list[0].page, list[0].surah, list[0].ayah);
-        if (!isolateSurah) setIsolatedSurahNum(list[0].surah);
+        if (!isolateSurah) {
+          setIsolatedSurahNum(list[0].surah);
+          void checkAndAutoCompleteWirdOnPageAsync(list[0].page).then((done) => {
+            if (done && active) setWirdDoneToast(true);
+          });
+        }
       }
       if (!focusedTargetRef.current) {
         scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -926,6 +951,40 @@ export default function QuranMushafScreen() {
             تنبيه تربوي: التلوين التجويدي يعين المبتدئ على الأداء، ويُفضّل إطفاؤه لطلاب التحفيظ كي يعتاد الذهن استنباط الحكم من الحرف. (اضغط للإخفاء)
           </Text>
         </Pressable>
+      ) : null}
+
+      {wirdDoneToast ? (
+        <Pressable onPress={() => setWirdDoneToast(false)} style={{ backgroundColor: paperSurface, borderColor: accentSage }} className="mx-3.5 mt-2 rounded-2xl border px-3.5 py-2">
+          <Text style={{ color: accentSage }} className="text-[11px] font-bold text-right">ما شاء الله! اكتمل وردك اليومي وحُفظ إنجازك في سجلك السري (اضغط للإخفاء)</Text>
+        </Pressable>
+      ) : null}
+
+      {thematicColoringEnabled ? (
+        <View style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="mx-3.5 mt-2 rounded-2xl border px-3 py-2">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <Pressable onPress={toggleThematicColoring} className="rounded-lg px-2 py-0.5 bg-black/10"><Text style={{ color: mutedInk }} className="text-[10px] font-bold">إيقاف</Text></Pressable>
+              <Pressable onPress={() => setThematicBarExpanded((v) => !v)} className="flex-row items-center gap-0.5">
+                {thematicBarExpanded ? <ChevronUp size={14} color={accentGold} /> : <ChevronDown size={14} color={accentGold} />}
+                <Text style={{ color: accentGold }} className="text-[10px] font-bold">{thematicBarExpanded ? 'طي' : 'عرض المفتاح'}</Text>
+              </Pressable>
+            </View>
+            <Text style={{ color: inkColor }} className="text-[11px] font-bold">التلوين الموضوعي السداسي (اضغط الآية للتفسير)</Text>
+          </View>
+          {thematicBarExpanded ? (
+            <View className="flex-row-reverse flex-wrap gap-1.5 mt-2">
+              {SIX_THEMATIC_AXES.map((cat) => {
+                const meta = getQuranThemeMeta(cat, isNight);
+                if (!meta) return null;
+                return (
+                  <View key={cat} style={{ backgroundColor: meta.bgSoft, borderColor: meta.color }} className="rounded-lg border px-2 py-0.5">
+                    <Text style={{ color: meta.color }} className="text-[10px] font-bold">{meta.labelAr}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
       ) : null}
 
       {useVirtualSurahMushaf ? (
@@ -1251,6 +1310,20 @@ export default function QuranMushafScreen() {
             accentGold={accentGold}
           />
 
+          <View className="flex-row-reverse items-center gap-1.5">
+            <Pressable onPress={() => setJourneyOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="flex-1 rounded-xl border py-1.5 flex-row items-center justify-center gap-1">
+              <Compass size={12} color={accentGold} />
+              <Text style={{ color: inkColor }} className="text-[10px] font-bold">رحلة التجويد</Text>
+            </Pressable>
+            <Pressable onPress={() => setWirdModalOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="flex-1 rounded-xl border py-1.5 flex-row items-center justify-center gap-1">
+              <Calendar size={12} color={accentSage} />
+              <Text style={{ color: inkColor }} className="text-[10px] font-bold">الأوراد والحفظ</Text>
+            </Pressable>
+            <Pressable onPress={toggleThematicColoring} style={{ backgroundColor: thematicColoringEnabled ? 'rgba(184, 146, 74, 0.2)' : paperSurface, borderColor: thematicColoringEnabled ? accentGold : borderCol }} className="flex-1 rounded-xl border py-1.5 items-center justify-center">
+              <Text style={{ color: thematicColoringEnabled ? accentGold : mutedInk }} className="text-[10px] font-bold">المحاور الموضوعية</Text>
+            </Pressable>
+          </View>
+
           <View className="flex-row items-center justify-between gap-1">
             <View className="flex-row items-center gap-1">
               <Pressable onPress={() => setFontSize(fontSize - 2)} style={{ backgroundColor: paperSurface }} className="w-8 h-8 rounded-xl items-center justify-center">
@@ -1324,6 +1397,30 @@ export default function QuranMushafScreen() {
 
       {guideOpen ? (
         <TajweedGuideModal visible onClose={() => setGuideOpen(false)} />
+      ) : null}
+
+      {journeyOpen ? (
+        <TajweedJourneyModal
+          visible
+          onJumpToAyah={(surah, ayah) => {
+            setJourneyOpen(false);
+            handleJumpToTarget({ page: getAyahPageNumber(surah, ayah), surah, ayah, isolateSurah: false });
+          }}
+          onClose={() => setJourneyOpen(false)}
+        />
+      ) : null}
+
+      {wirdModalOpen ? (
+        <QuranWirdSrsModal
+          visible
+          currentPage={currentPage}
+          pageAyahs={pageAyahs}
+          onJumpToPage={(page) => {
+            setWirdModalOpen(false);
+            handleJumpToTarget({ page, isolateSurah: false });
+          }}
+          onClose={() => setWirdModalOpen(false)}
+        />
       ) : null}
 
       <QuranThemePickerModal
