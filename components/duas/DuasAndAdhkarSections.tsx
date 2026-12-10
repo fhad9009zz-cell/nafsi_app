@@ -204,11 +204,11 @@ export function DuasEncyclopediaSection({
               onPressEvidence={() =>
                 onOpenEvidence({
                   titleAr: item.title,
-                  authenticText: item.textDiacritized,
-                  whyEvidenceAr: item.contextOrSecretOfAcceptance ?? item.subCategory,
+                  authenticText: item.quranRef ? `الدليل من القرآن (${item.sourceRef}): ${item.textDiacritized}` : item.textDiacritized,
+                  virtueAr: item.contextOrSecretOfAcceptance,
+                  whyEvidenceAr: item.gradeDetails,
                   sourceCitation: item.sourceRef,
                   grade: toLegacyHadithGrade(item.grade),
-                  disputeNote: item.gradeDetails,
                 })
               }
             />
@@ -224,7 +224,8 @@ export function DuasEncyclopediaSection({
 
 export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payload: EvidencePayload) => void }) {
   const theme = useNafsiTheme();
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const selectedGroupId = useEncyclopediaStore((s) => s.selectedAdhkarGroupId);
+  const setSelectedGroupId = useEncyclopediaStore((s) => s.setSelectedAdhkarGroupId);
   const counts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
   const incrementDhikr = useEncyclopediaStore((s) => s.incrementDhikrProgress);
   const [sceneItem, setSceneItem] = useState<DhikrEntry | null>(null);
@@ -299,11 +300,11 @@ export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payloa
               onPressEvidence={() =>
                 onOpenEvidence({
                   titleAr: item.title,
-                  authenticText: item.textDiacritized,
-                  whyEvidenceAr: item.virtueNote ?? item.gradeDetails,
+                  authenticText: item.proofTextAr ?? item.textDiacritized,
+                  virtueAr: item.virtueNote,
+                  whyEvidenceAr: item.gradeDetails,
                   sourceCitation: item.sourceRef,
                   grade: toLegacyHadithGrade(item.grade),
-                  disputeNote: item.gradeDetails,
                 })
               }
             />

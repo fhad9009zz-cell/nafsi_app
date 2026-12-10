@@ -6,6 +6,7 @@ import { useNafsiTheme } from '@/constants/theme';
 import { buildLibrarySearchUrl, SAUDI_OFFICIAL_PORTALS, type SaudiVerifyEntry } from '@/data/saudiVerifyKb';
 import { getEncyclopediaGradeMeta } from '@/lib/arabicNormalize';
 import { getAyahPageNumber, getAyahRangeSync, getSurahMeta } from '@/lib/quranDb';
+import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import type { DorarHadithResult } from '@/lib/verifyHybridEngine';
 
 export function DorarResultCard({ item }: { item: DorarHadithResult }) {
@@ -44,7 +45,7 @@ export function SaudiKbEntryCard({ item, onOpenUrl }: { item: SaudiVerifyEntry; 
       {ayahs.length > 0 && item.quranRef ? (
         <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 gap-1.5">
           <Text style={{ color: theme.gold, fontFamily: 'UthmanicHafs' }} className="text-sm leading-7 text-right">{ayahs.map((a) => a.uthmaniText).join(' ')}</Text>
-          <Pressable onPress={() => router.push({ pathname: '/quran', params: { page: String(getAyahPageNumber(item.quranRef!.surah, item.quranRef!.ayah)), surah: String(item.quranRef!.surah), ayah: String(item.quranRef!.ayah) } })} className="flex-row-reverse items-center gap-1 self-start">
+          <Pressable onPress={() => { const q = item.quranRef!; const p = prepareQuranJumpAndReturn({ ...q, page: getAyahPageNumber(q.surah, q.ayah) }, item.questionOrTitleAr, '/verify'); router.push({ pathname: '/quran', params: p }); }} className="flex-row-reverse items-center gap-1 self-start">
             <BookOpen size={12} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-[11px] font-bold">افتح {surahName} في المصحف</Text>
           </Pressable>
         </View>

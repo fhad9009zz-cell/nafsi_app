@@ -103,6 +103,7 @@ export interface DhikrEntry {
   visualSceneId: string;
   useFingerCounting: true;
   virtueNote?: string;
+  proofTextAr?: string;
 }
 
 export type VisualSceneAnimationMode =

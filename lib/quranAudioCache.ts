@@ -89,3 +89,22 @@ export async function clearOfflineAudioCacheAsync(): Promise<void> {
     // ignore
   }
 }
+
+const inflightPrefetch = new Map<string, Promise<void>>();
+export async function prefetchAyahAudioAsync(reciterId: QuranReciterId, surah: number, ayah: number): Promise<void> {
+  if (Platform.OS === 'web' || !CACHE_BASE) return;
+  const eff: QuranReciterId = getEveryAyahUrl(reciterId, surah, ayah) ? reciterId : 'MaherAlMuaiqly128kbps';
+  const dest = ayahFilePath(eff, surah, ayah);
+  if (inflightPrefetch.has(dest)) return inflightPrefetch.get(dest);
+  const p = (async () => {
+    try {
+      const info = await FileSystem.getInfoAsync(dest);
+      if (info.exists) return;
+      await FileSystem.makeDirectoryAsync(`${CACHE_BASE}${eff}/`, { intermediates: true });
+      const url = getEveryAyahUrl(eff, surah, ayah);
+      if (url) await FileSystem.downloadAsync(url, dest);
+    } catch {} finally { inflightPrefetch.delete(dest); }
+  })();
+  inflightPrefetch.set(dest, p);
+  return p;
+}

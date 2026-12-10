@@ -8,7 +8,7 @@ import {
   getSurahAudioBundle,
   type SurahAudioBundle,
 } from '@/lib/quranAudioTimings';
-import { getCachedAyahAudioUriAsync } from '@/lib/quranAudioCache';
+import { getCachedAyahAudioUriAsync, prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
 import { getSurahAyahs, getSurahMeta } from '@/lib/quranDb';
 import { useQuranAudioStore } from '@/store/useQuranAudioStore';
 import type { QuranAyahRecord, QuranReciterId } from '@/types/quran';
@@ -134,7 +134,8 @@ export function GlobalQuranAudioHost() {
     targetSurah: number,
     targetAyah: number,
     reciterId: QuranReciterId,
-    playbackRate = 1
+    playbackRate = 1,
+    fastSingle = false
   ) => {
     const rt = rtRef.current;
     clearGapTimer();
@@ -168,6 +169,21 @@ export function GlobalQuranAudioHost() {
         store.syncHostState({ isActive: true, isLoading: false, isFullSurahMode: false, activeAyah: ayahObj, errorMsg: null });
         updateLockScreen(ayahObj, reciterId);
         return;
+      }
+      if (fastSingle) {
+        const eaUrl = getEveryAyahUrl(reciterId, targetSurah, ayahObj.ayah);
+        if (eaUrl) {
+          rt.surah = targetSurah; rt.reciterId = reciterId; rt.isEveryAyahFallback = true;
+          rt.expectedStartSec = 0; rt.expectedEndSec = 99999; rt.hasEnteredRange = false;
+          rt.loadedUrl = eaUrl; rt.wasPlaying = false; rt.pendingSeekSec = null;
+          player.replace({ uri: eaUrl });
+          try { player.setPlaybackRate(playbackRate); } catch {}
+          player.play();
+          store.syncHostState({ isActive: true, isLoading: false, isFullSurahMode: false, activeAyah: ayahObj, errorMsg: null });
+          updateLockScreen(ayahObj, reciterId);
+          void prefetchAyahAudioAsync(reciterId, targetSurah, ayahObj.ayah).catch(() => {});
+          return;
+        }
       }
       const needNewBundle =
         rt.surah !== targetSurah || rt.reciterId !== reciterId || !rt.bundle;
@@ -330,7 +346,7 @@ export function GlobalQuranAudioHost() {
 
     if (command.action === 'play' && command.surah && command.ayah) {
       const rec = command.reciterId ?? useQuranAudioStore.getState().reciterId;
-      void executePlay(command.surah, command.ayah, rec, command.playbackRate ?? 1);
+      void executePlay(command.surah, command.ayah, rec, command.playbackRate ?? 1, Boolean(command.fastSingle));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [command]);

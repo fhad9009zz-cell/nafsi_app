@@ -440,9 +440,10 @@ export default function QuranMushafScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: paperBg }} edges={['top', 'bottom', 'left', 'right']}>
       {!immersiveHidden ? (
+        <View>
         <View style={{ borderBottomColor: borderCol, backgroundColor: paperBg }} className="flex-row items-center justify-between px-3.5 py-2.5 border-b">
           <View className="flex-row items-center gap-1.5">
-            <Pressable onPress={() => router.back()} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
+            <Pressable onPress={() => { setQuranReturnContext(null); router.back(); }} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
               <ArrowRight size={18} color={inkColor} />
             </Pressable>
             <Pressable onPress={() => setImmersiveHidden(true)} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
@@ -474,6 +475,23 @@ export default function QuranMushafScreen() {
             </View>
           </Pressable>
         </View>
+        <View style={{ borderBottomColor: borderCol, backgroundColor: paperSurface }} className="flex-row-reverse items-center justify-between px-3 py-1.5 border-b gap-1.5">
+          <Pressable onPress={handleCycleHifzMask} style={{ backgroundColor: isHifzMasked ? accentSage : paperBg, borderColor: isHifzMasked ? accentSage : borderCol }} className="rounded-xl border px-2.5 py-1">
+            <Text style={{ color: isHifzMasked ? '#FFFFFF' : inkColor }} className="text-[11px] font-bold">التسميع</Text>
+          </Pressable>
+          <View style={{ backgroundColor: paperBg, borderColor: borderCol }} className="flex-row items-center rounded-xl border px-1.5 py-0.5 gap-1.5">
+            <Pressable onPress={() => setFontSize(fontSize - 2)} className="px-1.5 py-0.5"><Text style={{ color: inkColor }} className="text-xs font-black">−</Text></Pressable>
+            <Text style={{ color: inkColor }} className="text-[11px] font-black">{fontSize}</Text>
+            <Pressable onPress={() => setFontSize(fontSize + 2)} className="px-1.5 py-0.5"><Text style={{ color: inkColor }} className="text-xs font-black">+</Text></Pressable>
+          </View>
+          <Pressable onPress={() => setViewMode(VIEW_MODE_CYCLE[viewMode])} style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border px-2.5 py-1">
+            <Text style={{ color: accentGold }} className="text-[11px] font-bold">العرض: {VIEW_MODE_LABELS[viewMode]}</Text>
+          </Pressable>
+          <Pressable onPress={() => setIsThemePickerOpen(true)} style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border px-2.5 py-1">
+            <Text style={{ color: inkColor }} className="text-[11px] font-bold">ألوان الصفحة</Text>
+          </Pressable>
+        </View>
+      </View>
       ) : (
         <Pressable
           onPress={() => setImmersiveHidden(false)}
@@ -487,11 +505,7 @@ export default function QuranMushafScreen() {
 
       {quranReturnContext ? (
         <Pressable
-          onPress={() => {
-            const target = quranReturnContext.sourceRoute;
-            setQuranReturnContext(null);
-            router.push(target as never);
-          }}
+          onPress={() => { const ctx = quranReturnContext; setQuranReturnContext(null); if (ctx.useRouterBack && router.canGoBack()) router.back(); else router.replace(ctx.sourceRoute as never); }}
           style={{ backgroundColor: accentGold }}
           className="mx-3.5 mt-2 rounded-2xl px-3.5 py-2 flex-row items-center justify-between"
         >

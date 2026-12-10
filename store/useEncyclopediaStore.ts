@@ -25,7 +25,8 @@ export interface DuaBuilderDraft {
 
 export interface QuranReturnContext {
   titleAr: string;
-  sourceRoute: '/duas' | '/tasbih' | '/modesty' | '/gaze' | '/ruqyah' | '/dreams' | '/prophets';
+  sourceRoute: '/duas' | '/tasbih' | '/modesty' | '/gaze' | '/ruqyah' | '/dreams' | '/prophets' | '/verify';
+  useRouterBack?: boolean;
   surah: number;
   ayah: number;
 }
@@ -38,6 +39,8 @@ export interface EncyclopediaStoreState {
   favoriteDuaIds: string[];
   dailyDhikrCounts: Record<string, number>;
   dailyDhikrDateKey: string;
+  activePortalTab: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
+  selectedAdhkarGroupId: string | null;
   activeAfterPrayerVariant: PostPrayerVariant;
   builder: DuaBuilderDraft;
   quranReturnContext: QuranReturnContext | null;
@@ -46,6 +49,8 @@ export interface EncyclopediaStoreState {
   toggleFavoriteDua: (id: string) => void;
   incrementDhikrProgress: (dhikrId: string, maxCount: number) => void;
   resetDhikrProgress: (dhikrId: string) => void;
+  setActivePortalTab: (tab: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar') => void;
+  setSelectedAdhkarGroupId: (id: string | null) => void;
   setActiveAfterPrayerVariant: (variant: PostPrayerVariant) => void;
   setBuilderStep: (step: DuaBuilderStep) => void;
   toggleBuilderPrep: (field: 'prepWudu' | 'prepQiblah' | 'prepHandsRaised') => void;
@@ -105,6 +110,8 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
       favoriteDuaIds: [],
       dailyDhikrCounts: {},
       dailyDhikrDateKey: formatGregorianDateKey(new Date()),
+      activePortalTab: 'asma',
+      selectedAdhkarGroupId: null,
       activeAfterPrayerVariant: '33x3_TAHLIL',
       builder: DEFAULT_BUILDER,
       quranReturnContext: null,
@@ -160,6 +167,8 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
         set({ dailyDhikrCounts: map, dailyDhikrDateKey: today });
       },
 
+      setActivePortalTab: (activePortalTab) => set({ activePortalTab }),
+      setSelectedAdhkarGroupId: (selectedAdhkarGroupId) => set({ selectedAdhkarGroupId }),
       setActiveAfterPrayerVariant: (variant) => {
         set({ activeAfterPrayerVariant: variant });
       },

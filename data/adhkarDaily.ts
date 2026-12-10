@@ -1,3 +1,4 @@
+import { getDhikrEvidenceMeta } from '@/data/adhkarEvidenceMap';
 import { ASMA_ALLAH_99 } from '@/data/asmaAllah';
 import { ALL_DUAS_ENCYCLOPEDIA } from '@/data/duasEncyclopedia';
 import { ENCYCLOPEDIA_VISUAL_SCENES_12 } from '@/data/tasbihScenesData';
@@ -22,12 +23,13 @@ interface RawDhikrSpec {
 }
 
 function makeDhikr(x: RawDhikrSpec): DhikrEntry {
+  const ev = getDhikrEvidenceMeta(x.id);
   return {
     id: x.id, period: x.period, postPrayerVariant: x.variant, title: x.title,
     textDiacritized: x.text, textPlain: normalizeArabicForSearch(x.text),
     repeatCount: x.repeat, grade: x.grade, gradeDetails: x.gNote,
     sourceRef: x.src, quranRef: x.q, visualSceneId: x.scene,
-    useFingerCounting: true, virtueNote: x.virtue,
+    useFingerCounting: true, virtueNote: x.virtue ?? ev?.virtue, proofTextAr: ev?.proof,
   };
 }
 

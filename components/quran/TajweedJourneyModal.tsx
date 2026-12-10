@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { BookOpen, CheckCircle2, Lock, Sparkles, Volume2, X } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
@@ -5,6 +6,7 @@ import { TajweedMakharijDiagram } from '@/components/quran/TajweedMakharijDiagra
 import { TajweedSkiaText, useQuranSkiaFont, type SkiaAyahSegment } from '@/components/quran/TajweedSkiaText';
 import { useNafsiTheme } from '@/constants/theme';
 import { TAJWEED_JOURNEY_STAGES } from '@/data/tajweedJourneyData';
+import { prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
 import { getAyahRangeSync } from '@/lib/quranDb';
 import { getWirdPlanStateAsync, unlockTajweedStageAsync } from '@/lib/quranPlannerDb';
 import { useQuranAudioStore } from '@/store/useQuranAudioStore';
@@ -20,6 +22,7 @@ export function TajweedJourneyModal({ visible, onJumpToAyah, onClose }: Props) {
   const tajweedUnderlines = useQuranStore((s) => s.tajweedUnderlines);
   const playSingleAyah = useQuranAudioStore((s) => s.playSingleAyah);
   const isPlaying = useQuranAudioStore((s) => s.isPlaying);
+  const isAudioLoading = useQuranAudioStore((s) => s.isLoading);
   const activeAyah = useQuranAudioStore((s) => s.activeAyah);
   const stopAudio = useQuranAudioStore((s) => s.stopAudio);
 
@@ -28,6 +31,7 @@ export function TajweedJourneyModal({ visible, onJumpToAyah, onClose }: Props) {
   const [listenedMap, setListenedMap] = useState<Record<number, boolean>>({});
   const [pickedOption, setPickedOption] = useState<number | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [activeTapKey, setActiveTapKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -39,13 +43,16 @@ export function TajweedJourneyModal({ visible, onJumpToAyah, onClose }: Props) {
 
   const stageDef = TAJWEED_JOURNEY_STAGES.find((s) => s.stage === selectedStage) ?? TAJWEED_JOURNEY_STAGES[0];
   const exampleAyahs = useMemo(() => stageDef.examples.map((ex) => ({ ex, record: getAyahRangeSync(ex.surah, ex.ayah, ex.ayah)[0] ?? null })), [stageDef]);
+  useEffect(() => { stageDef.examples.forEach((ex) => { void prefetchAyahAudioAsync(reciterId, ex.surah, ex.ayah).catch(() => {}); }); }, [stageDef, reciterId]);
 
   const playExample = (surah: number, ayah: number, rate: 0.75 | 1) => {
+    void Haptics.selectionAsync().catch(() => {});
+    setActiveTapKey(`${surah}:${ayah}:${rate}`);
     const rec = getAyahRangeSync(surah, ayah, ayah)[0];
     if (!rec) return;
     setListenedMap((m) => ({ ...m, [stageDef.stage]: true }));
     setStatusMsg(rate < 1 ? 'جارٍ التشغيل بسرعة بطيئة للتدريب (0.75×)...' : 'جارٍ التشغيل بالسرعة الطبيعية (1.0×)...');
-    playSingleAyah(rec, reciterId, rate);
+    playSingleAyah(rec, reciterId, rate, true);
   };
 
   const handleAnswer = async (idx: number) => {
@@ -102,8 +109,8 @@ export function TajweedJourneyModal({ visible, onJumpToAyah, onClose }: Props) {
                   <TajweedSkiaText segments={[seg]} fontSize={22} lineMultiplier={1.85} inkColor={theme.textPrimary} ayahNumberColor={theme.gold} paletteId={tajweedPalette} isNight={theme.isDark} tajweedEnabled showUnderlines={tajweedUnderlines} textAlign="right" fontMgr={skiaFontMgr} />
                   <Text style={{ color: theme.textMuted }} className="text-[11px] text-right">{ex.noteAr}</Text>
                   <View className="flex-row-reverse gap-2">
-                    <Pressable onPress={() => playExample(ex.surah, ex.ayah, 0.75)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-1 rounded-xl border py-2 flex-row items-center justify-center gap-1.5"><Volume2 size={14} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-bold">استماع بطيء (0.75×)</Text></Pressable>
-                    <Pressable onPress={() => playExample(ex.surah, ex.ayah, 1)} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-xl py-2 flex-row items-center justify-center gap-1.5"><Volume2 size={14} color="#FFF" /><Text className="text-white text-xs font-bold">استماع طبيعي (1.0×)</Text></Pressable>
+                    <Pressable onPress={() => playExample(ex.surah, ex.ayah, 0.75)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-1 rounded-xl border py-2 flex-row items-center justify-center gap-1.5"><Volume2 size={14} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-bold">{(isAudioLoading || isPlaying) && activeTapKey === `${ex.surah}:${ex.ayah}:0.75` && activeAyah?.ayah === ex.ayah ? 'يُتلى ببطء...' : 'استماع بطيء (0.75×)'}</Text></Pressable>
+                    <Pressable onPress={() => playExample(ex.surah, ex.ayah, 1)} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-xl py-2 flex-row items-center justify-center gap-1.5"><Volume2 size={14} color="#FFF" /><Text className="text-white text-xs font-bold">{(isAudioLoading || isPlaying) && activeTapKey === `${ex.surah}:${ex.ayah}:1` && activeAyah?.ayah === ex.ayah ? 'يُتلى الآن...' : 'استماع طبيعي (1.0×)'}</Text></Pressable>
                   </View>
                 </View>
               );

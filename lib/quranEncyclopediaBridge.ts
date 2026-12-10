@@ -35,13 +35,14 @@ export function getEncyclopediaLinksForAyah(
 export function prepareQuranJumpAndReturn(
   ref: QuranVerseRef,
   titleAr: string,
-  sourceRoute: '/duas' | '/tasbih' | '/modesty' | '/gaze' | '/ruqyah' | '/dreams' | '/prophets'
+  sourceRoute: '/duas' | '/tasbih' | '/modesty' | '/gaze' | '/ruqyah' | '/dreams' | '/prophets' | '/verify'
 ): { surah: string; ayah: string; page?: string } {
   useEncyclopediaStore.getState().setQuranReturnContext({
     titleAr,
     sourceRoute,
     surah: ref.surah,
     ayah: ref.ayah,
+    useRouterBack: true,
   });
   const params: { surah: string; ayah: string; page?: string } = {
     surah: String(ref.surah),

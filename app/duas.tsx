@@ -110,7 +110,10 @@ export default function DuasEncyclopediaPortalScreen() {
   const hydrateDb = useEncyclopediaStore((s) => s.hydrateEncyclopediaDb);
   const isDbReady = useEncyclopediaStore((s) => s.isDbReady);
 
-  const [activeTab, setActiveTab] = useState<PortalTabId>('asma');
+  const activeTab = useEncyclopediaStore((s) => s.activePortalTab);
+  const setActiveTab = useEncyclopediaStore((s) => s.setActivePortalTab);
+  const setQuranReturnContext = useEncyclopediaStore((s) => s.setQuranReturnContext);
+  const selectedAdhkarGroupId = useEncyclopediaStore((s) => s.selectedAdhkarGroupId);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<EncyclopediaSearchHit[]>([]);
   const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
@@ -195,7 +198,7 @@ export default function DuasEncyclopediaPortalScreen() {
               <ArrowRight size={18} color={theme.textPrimary} />
             </Pressable>
             <Pressable
-              onPress={() => router.push('/quran')}
+              onPress={() => { setQuranReturnContext({ titleAr: selectedAdhkarGroupId ? 'قسم الأذكار' : 'موسوعة الدعاء والأذكار', sourceRoute: '/duas', surah: 1, ayah: 1, useRouterBack: true }); router.push('/quran'); }}
               style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
               className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
             >
