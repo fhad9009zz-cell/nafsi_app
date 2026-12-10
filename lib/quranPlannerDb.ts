@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as SQLite from 'expo-sqlite';
 import moment from 'moment-hijri';
 import { Platform } from 'react-native';
-import { NAFILAH_CHANNEL_ID } from '@/lib/adhanChannelMeta';
+import { ensureAdhanPermissionsAndChannel, NAFILAH_CHANNEL_ID } from '@/lib/adhanChannelMeta';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
@@ -112,6 +112,7 @@ export async function saveWirdPlanSelectionAsync(preset: WirdPresetId, startPage
   );
   if (Platform.OS !== 'web') {
     try {
+      await ensureAdhanPermissionsAndChannel('chime', false);
       await Notifications.scheduleNotificationAsync({
         identifier: 'nafsi-daily-wird-plan',
         content: { title: `وردك اليومي (${meta.titleAr})`, body: `مقدار اليوم: من ص ${safePage} (${meta.dailyPages} صفحة).` },

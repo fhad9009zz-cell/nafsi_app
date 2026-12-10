@@ -71,6 +71,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
       </View>
       {locStatus ? <Text style={{ color: theme.sage }} className="text-[11px] text-right mb-1">{locStatus}</Text> : null}
 
+      <SettingToggleRow label="تفعيل أذان الصلوات الخمس" hint="منبّه دخول الوقت بصوت المؤذن المختار" value={prefs.adhanEnabled} onValueChange={(v) => { prefs.setAdhanEnabled(v); syncAll(); }} />
       <SettingToggleRow label="تذكير قبل الصلاة بـ 5 دقائق" value={prefs.preReminderMinutes > 0} onValueChange={(v) => { prefs.updatePrefs({ preReminderMinutes: v ? 5 : 0, preReminderEnabled: v }); syncAll(); }} />
       <SettingToggleRow label="تنبيه الإقامة (بعد الأذان بـ 15 دقيقة)" value={prefs.iqamahReminderMinutes > 0} onValueChange={(v) => { prefs.updatePrefs({ iqamahReminderMinutes: v ? 15 : 0 }); syncAll(); }} />
       <SettingToggleRow label="وضع الهدوء أثناء الصلاة (20 دقيقة)" value={prefs.quietDuringPrayer} onValueChange={(v) => prefs.updatePrefs({ quietDuringPrayer: v })} />

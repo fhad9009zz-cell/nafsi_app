@@ -16,7 +16,7 @@ const DEFAULT_NAFILAH: NafilahRemindersMap = {
 };
 
 const DEFAULT_VALUES = {
-  preferredSoundEnabled: true, adhanEnabled: false, preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
+  preferredSoundEnabled: true, adhanEnabled: true, preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
   locationMode: 'auto_once' as const, customCoords: null, calculationMethod: 'auto_city' as const,
   asrJuristic: 'shafi' as const, manualMinuteOffsets: DEFAULT_OFFSETS,
   preReminderMinutes: 5 as const, iqamahReminderMinutes: 0 as const,
@@ -25,7 +25,7 @@ const DEFAULT_VALUES = {
   hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
   showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
   appThemeId: 'auto_system' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: true,
-  graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const,
+  graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const, startupPermissionsDone: false,
 };
 
 export const useAppPrefsStore = create<AppPrefsState>()(

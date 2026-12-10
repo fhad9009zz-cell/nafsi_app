@@ -1,7 +1,8 @@
 import * as IntentLauncher from 'expo-intent-launcher';
 import * as Notifications from 'expo-notifications';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
+import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 
 const isPermOk = (r: { granted?: boolean; status?: string } | null | undefined) =>
   Boolean(r && (typeof r.granted === 'boolean' ? r.granted : r.status === 'granted'));
@@ -15,21 +16,30 @@ export function useAndroidAlarmReadiness() {
     if (Platform.OS === 'web') { setIsChecking(false); return; }
     setIsChecking(true);
     try {
-      setNotificationsGranted(isPermOk(await Notifications.getPermissionsAsync()));
+      const notifOk = isPermOk(await Notifications.getPermissionsAsync());
+      setNotificationsGranted(notifOk);
       if (Platform.OS === 'android' && typeof Notifications.getExactAlarmPermissionsAsync === 'function') {
         setExactAlarmGranted(isPermOk(await Notifications.getExactAlarmPermissionsAsync()));
       }
-    } catch { /* unsupported */ } finally { setIsChecking(false); }
+      if (notifOk) void rescheduleIfPermittedSilentAsync().catch(() => {});
+    } catch {} finally { setIsChecking(false); }
   }, []);
 
-  useEffect(() => { void refreshReadiness(); }, [refreshReadiness]);
+  useEffect(() => {
+    void refreshReadiness();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void refreshReadiness(); });
+    return () => sub.remove();
+  }, [refreshReadiness]);
 
   const requestAllReadiness = useCallback(async () => {
     try {
-      setNotificationsGranted(isPermOk(await Notifications.requestPermissionsAsync()));
+      const notifOk = isPermOk(await Notifications.requestPermissionsAsync());
+      setNotificationsGranted(notifOk);
       if (Platform.OS === 'android' && typeof Notifications.requestExactAlarmPermissionsAsync === 'function') {
-        setExactAlarmGranted(isPermOk(await Notifications.requestExactAlarmPermissionsAsync()));
+        const exactOk = isPermOk(await Notifications.requestExactAlarmPermissionsAsync());
+        setExactAlarmGranted(exactOk);
       }
+      if (notifOk) void rescheduleIfPermittedSilentAsync().catch(() => {});
     } catch { await Linking.openSettings(); }
   }, []);
 

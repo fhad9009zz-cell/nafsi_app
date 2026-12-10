@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { ensureAdhanPermissionsAndChannel, IQAMAH_CHANNEL_ID, MUEZZIN_CHANNEL_MAP, NAFILAH_CHANNEL_ID, PRE_REMINDER_CHANNEL_ID } from '@/lib/adhanChannelMeta';
 import { computePropheticDaySnapshot, type PropheticTimeOverrides } from '@/lib/propheticTimeEngine';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
 import type { MuezzinChoice } from '@/types/settings';
 
 export { MUEZZIN_CHANNEL_MAP, ensureAdhanPermissionsAndChannel };
@@ -11,12 +12,12 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
-export async function rescheduleAdhanNotifications(params: { cityId: string; muezzin: MuezzinChoice; adhanEnabled: boolean; preReminderEnabled: boolean }): Promise<number> {
+export async function rescheduleAdhanNotifications(params: { cityId: string; muezzin: MuezzinChoice; adhanEnabled: boolean; preReminderEnabled: boolean; promptIfNeeded?: boolean }): Promise<number> {
   if (Platform.OS === 'web') return 0;
   try { await Notifications.cancelAllScheduledNotificationsAsync(); } catch { return 0; }
   const prefs = useAppPrefsStore.getState();
   if (!params.adhanEnabled && !Object.values(prefs.nafilahReminders).some(Boolean)) return 0;
-  if (!(await ensureAdhanPermissionsAndChannel(params.muezzin))) return 0;
+  if (!(await ensureAdhanPermissionsAndChannel(params.muezzin, params.promptIfNeeded ?? true))) return 0;
 
   const meta = MUEZZIN_CHANNEL_MAP[params.muezzin];
   const chimeFile = MUEZZIN_CHANNEL_MAP.chime.soundFile;
@@ -31,11 +32,21 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
 
   const scheduleAt = async (id: string, title: string, body: string, date: Date, sound: string, channelId: string) => {
     if (date.getTime() <= nowMs + 10_000) return;
-    await Notifications.scheduleNotificationAsync({
-      identifier: id, content: { title, body, sound },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId },
-    });
-    count += 1;
+    try {
+      await Notifications.scheduleNotificationAsync({
+        identifier: id, content: { title, body, sound },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId },
+      });
+      count += 1;
+    } catch {
+      try {
+        await Notifications.scheduleNotificationAsync({
+          identifier: id, content: { title, body, sound: true },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId },
+        });
+        count += 1;
+      } catch {}
+    }
   };
 
   for (let d = 0; d <= 1; d++) {
@@ -63,12 +74,24 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   return count;
 }
 
+export async function rescheduleIfPermittedSilentAsync(): Promise<number> {
+  if (Platform.OS === 'web') return 0;
+  const prefs = useAppPrefsStore.getState();
+  return rescheduleAdhanNotifications({
+    cityId: useNafsiStore.getState().selectedCityId,
+    muezzin: prefs.muezzin,
+    adhanEnabled: prefs.adhanEnabled,
+    preReminderEnabled: prefs.preReminderEnabled,
+    promptIfNeeded: false,
+  });
+}
+
 export async function triggerTestAdhanNotification(muezzin: MuezzinChoice): Promise<boolean> {
-  if (Platform.OS === 'web' || !(await ensureAdhanPermissionsAndChannel(muezzin))) return false;
+  if (Platform.OS === 'web' || !(await ensureAdhanPermissionsAndChannel(muezzin, true))) return false;
   const meta = MUEZZIN_CHANNEL_MAP[muezzin];
   await Notifications.scheduleNotificationAsync({
     identifier: 'nafsi-adhan-test',
-    content: { title: `تجربة ${meta.labelAr} — نفسي`, body: 'قناة v3 المحمية من R8 تعمل بنقاء.', sound: meta.soundFile },
+    content: { title: `تجربة ${meta.labelAr} — نفسي`, body: 'قناة v4 المحمية من R8 تعمل بنقاء.', sound: meta.soundFile },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: meta.channelId },
   });
   return true;

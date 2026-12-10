@@ -8,11 +8,13 @@ import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { NafsiBottomDock } from '@/components/nafsi/NafsiBottomDock';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
+import { StartupPermissionsModal } from '@/components/settings/StartupPermissionsModal';
 import { Nafsi3DStage, type Nafsi3DStageHandle } from '@/components/stage/Nafsi3DStage';
 import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
 import { getSunnahForToday } from '@/data/propheticSunan';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
+import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 import { getOrCreateDeviceId } from '@/lib/device';
 import { useUmmahPulse } from '@/lib/ummahPulse';
 import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
@@ -37,6 +39,7 @@ export default function NafsiHomeTab() {
   const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
   const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
   const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
+  const startupPermissionsDone = useAppPrefsStore((s) => s.startupPermissionsDone);
   const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
 
   const selectedCityId = useNafsiStore((s) => s.selectedCityId);
@@ -122,13 +125,14 @@ export default function NafsiHomeTab() {
             </Pressable>
           </View>
           {whisperText || lastActivityFeedback ? <View pointerEvents="none" style={{ backgroundColor: glassBg, borderColor: theme.sage }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{whisperText ?? lastActivityFeedback}</Text></View> : null}
-          {Platform.OS === 'android' && adhanEnabled && (!notificationsGranted || !exactAlarmGranted) ? <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه الأذان: اضغط لمراجعة إعدادات البطارية في هاتفك</Text></Pressable> : null}
+          {Platform.OS === 'android' && startupPermissionsDone && adhanEnabled && (!notificationsGranted || !exactAlarmGranted) ? <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه الأذان: اضغط لمراجعة إعدادات البطارية في هاتفك</Text></Pressable> : null}
         </View>
         <View pointerEvents="box-none" className="flex-1" />
         <NafsiBottomDock theme={theme} snapshot={snapshot} todaySunnah={todaySunnah} completedWindowIds={completedWindowIds} isTodaySunnahDone={isTodaySunnahDone} dockExpanded={dockExpanded} wirdSummary={wirdSummary} onToggleDock={() => { softTap(); setDockExpanded((v) => !v); }} onToggleWindow={handleToggleWindow} onToggleSunnah={handleToggleSunnah} onResumeWird={() => { if (wirdSummary) router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage) } }); }} onCompleteWird={handleCompleteWird} onShowEvidence={setEvidencePayload} />
       </SafeAreaView>
-      <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { softTap(); setSelectedCityId(id); }} onClose={() => setCityModalOpen(false)} />
+      <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { softTap(); setSelectedCityId(id); void rescheduleIfPermittedSilentAsync().catch(() => {}); }} onClose={() => setCityModalOpen(false)} />
       <OemAdhanGuideModal visible={oemAdhanOpen} onClose={() => setOemAdhanOpen(false)} />
+      <StartupPermissionsModal visible={!startupPermissionsDone} onDone={() => useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true })} />
       <EvidenceModal visible={Boolean(evidencePayload)} payload={evidencePayload} onClose={() => setEvidencePayload(null)} />
     </View>
   );

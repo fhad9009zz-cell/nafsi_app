@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   I18nManager,
   Platform,
   Text,
@@ -29,6 +30,7 @@ import { GlobalQuranAudioHost } from '@/components/quran/GlobalQuranAudioHost';
 import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { useNafsiTheme } from '@/constants/theme';
 import { completeOAuthCallbackUrl } from '@/lib/auth';
+import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
 import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
@@ -72,7 +74,10 @@ function RootNavigatorShell() {
     const unsubscribePresence = initializePresenceLifecycle();
     const dbWarmTimer = setTimeout(() => {
       void ensureQuranDatabaseReady();
+      void syncAutoLocationIfPermittedAsync().catch(() => {});
+      void rescheduleIfPermittedSilentAsync().catch(() => {});
     }, 120);
+    const appSub = AppState.addEventListener('change', (st) => { if (st === 'active') void rescheduleIfPermittedSilentAsync().catch(() => {}); });
 
     const handleDeepLink = (url: string | null) => {
       if (!url) return;
@@ -96,6 +101,7 @@ function RootNavigatorShell() {
       clearTimeout(dbWarmTimer);
       unsubscribeAuth();
       unsubscribePresence();
+      appSub.remove();
       linkSub.remove();
     };
   }, [

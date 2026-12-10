@@ -27,7 +27,7 @@ export interface AppPrefsState {
   hapticOnEachTasbih: boolean; hapticOnMilestone: boolean; rotateAfterPrayerFormulas: boolean;
   showPhalangesGuide: boolean; biometricLockEnabled: boolean; discreetHideCounters: boolean; contributeUmmahPulse: boolean;
   appThemeId: AppThemeId; cardShapePreset: CardShapePreset; syncMushafWithAppTheme: boolean; graphicsQuality: GraphicsQuality;
-  reduceMotion: boolean; startupScreen: StartupScreen;
+  reduceMotion: boolean; startupScreen: StartupScreen; startupPermissionsDone: boolean;
   togglePreferredSound: () => void; setAdhanEnabled: (val: boolean) => void;
   setPreReminderEnabled: (val: boolean) => void; setMuezzin: (val: MuezzinChoice) => void;
   updatePrefs: (partial: Partial<AppPrefsState>) => void;
