@@ -1,4 +1,5 @@
-import { AlertTriangle, BookOpen, CheckCircle2, Info, X } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { AlertTriangle, BookOpen, CheckCircle2, Info, ShieldCheck, X } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
@@ -51,6 +52,7 @@ export function EvidenceModal({
   onClose,
 }: EvidenceModalProps) {
   const theme = useNafsiTheme();
+  const router = useRouter();
 
   if (!payload) return null;
   const badge = getGradeBadgeStyle(payload.grade);
@@ -169,6 +171,17 @@ export function EvidenceModal({
                 التخريج والمصدر: {payload.sourceCitation}
               </Text>
             </View>
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push({ pathname: '/verify', params: { q: payload.titleAr } } as never);
+              }}
+              style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+              className="mt-3 rounded-2xl border py-2.5 px-4 flex-row-reverse items-center justify-center gap-2"
+            >
+              <ShieldCheck size={15} color={theme.gold} />
+              <Text style={{ color: theme.gold }} className="text-xs font-bold">توثيق سريع في «اسأل وتحقق»</Text>
+            </Pressable>
           </ScrollView>
         </View>
       </View>

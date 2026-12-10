@@ -54,7 +54,7 @@ export function GlbStudioModal({
             </Pressable>
             <View className="flex-row items-center gap-2">
               <Text style={{ color: theme.textPrimary }} className="text-base font-bold">
-                استوديو المجسم الثلاثي الأبعاد (.GLB)
+                تخصيص مظهر المشهد والشخصية
               </Text>
               <Box size={18} color={theme.gold} />
             </View>
@@ -62,17 +62,16 @@ export function GlbStudioModal({
 
           <ScrollView contentContainerStyle={{ padding: 20 }}>
             <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-4">
-              عندما تصمم مجسمك الاحترافي عبر Imagen 4 ثم Meshy أو Tripo بصيغة .GLB،
-              ارفعه على رابط عام والصقه هنا ليعمل فوراً بحركات Idle وJump وTasbeeh.
+              يعمل المظهر التفاعلي بهدوء ويسر على جهازك؛ ويمكنك اختيارياً إدخال رابط مشهد مخصص لتطبيقه في واجهة «نفسي».
             </Text>
 
             <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right mb-1.5">
-              رابط ملف المجسم (.glb)
+              رابط المشهد المخصص (اختياري)
             </Text>
             <TextInput
               value={draftUrl}
               onChangeText={setDraftUrl}
-              placeholder="https://.../nafsi-character.glb"
+              placeholder="https://.../nafsi-scene"
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               style={{
@@ -107,7 +106,7 @@ export function GlbStudioModal({
                 className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl py-3 active:opacity-85"
               >
                 <Check size={16} color="#FFFFFF" />
-                <Text className="text-white text-xs font-bold">تطبيق المجسم الآن</Text>
+                <Text className="text-white text-xs font-bold">حفظ المظهر الآن</Text>
               </Pressable>
             </View>
 
@@ -145,7 +144,7 @@ export function GlbStudioModal({
 
                 <View className="flex-row items-center gap-1">
                   <Text style={{ color: theme.gold }} className="text-xs font-bold">
-                    وصف Imagen 4 الشرعي
+                    ضوابط المظهر الشرعية
                   </Text>
                   <Sparkles size={13} color={theme.gold} />
                 </View>

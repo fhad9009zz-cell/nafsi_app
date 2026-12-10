@@ -3,6 +3,7 @@ import {
   SunnahTimes, type CalculationParameters,
 } from 'adhan';
 import moment from 'moment-hijri';
+import { ASMA_ALLAH_99 } from '@/data/asmaAllah';
 import { getCityPresetById } from '@/data/cities';
 import type {
   AnswerWindowInfo, CalculationPresetKey, CharacterPosture,
@@ -207,7 +208,13 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   const isMondayOrThursday = weekday === 1 || weekday === 4;
   const isWhiteDay = hijriDay === 13 || hijriDay === 14 || hijriDay === 15;
 
+  const isDhulHijjahTen = hijriMonthIndex === 11 && hijriDay >= 1 && hijriDay <= 9;
+  const isArafahDay = hijriMonthIndex === 11 && hijriDay === 9;
+  const isAshuraWindow = hijriMonthIndex === 0 && (hijriDay === 9 || hijriDay === 10);
   const specialDayBadges: string[] = [];
+  if (isArafahDay) specialDayBadges.push('يوم عرفة');
+  else if (isDhulHijjahTen) specialDayBadges.push('عشر ذي الحجة');
+  if (isAshuraWindow) specialDayBadges.push('عاشوراء');
   if (isFridayWindow) specialDayBadges.push('ليلة ويوم الجمعة');
   if (isFridayLastHour) specialDayBadges.push('ساعة الإجابة');
   if (isMondayOrThursday) specialDayBadges.push(weekday === 1 ? 'الإثنين (سنة الصيام)' : 'الخميس (تُعرض الأعمال)');
@@ -248,129 +255,156 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   const answerWindow = detectAnswerWindow(nowMs, isInLastThird, isFridayLastHour, nightEndMs, todayPrayers);
 
   const activeWindows: SmartActionWindow[] = [];
-
+  const fardToday = [
+    { name: 'الفجر', ms: fajrMs }, { name: 'الظهر', ms: dhuhrMs }, { name: 'العصر', ms: asrMs },
+    { name: 'المغرب', ms: maghribMs }, { name: 'العشاء', ms: ishaMs },
+  ];
+  for (const p of fardToday) {
+    if (nowMs >= p.ms && nowMs < p.ms + 10 * 60_000) {
+      activeWindows.push({
+        id: 'adhan_response', titleAr: `ترديد أذان ${p.name} وسؤال الوسيلة`,
+        subtitleAr: 'ردد مثل المؤذن وقل «لا حول ولا قوة إلا بالله» عند الحيعلتين ثم سل الله الوسيلة للنبي ﷺ',
+        timeRangeLabel: `${formatTimeAr(new Date(p.ms))} - ${formatTimeAr(new Date(p.ms + 10 * 60_000))}`,
+        expiresAtMs: p.ms + 10 * 60_000,
+        hadithText: '«إذا سمعتم المؤذن فقولوا مثل ما يقول، ثم صلوا عليّ، ثم سلوا الله لي الوسيلة...»',
+        sourceCitation: 'صحيح مسلم (384) وصحيح البخاري (614)', grade: 'sahih', accentTone: 'gold',
+        actionRoute: '/duas', actionTab: 'adhkar', actionParams: { tab: 'adhkar' }, actionLabelAr: 'أذكار الأذان',
+      });
+    }
+    if (nowMs >= p.ms && nowMs < p.ms + 15 * 60_000) {
+      activeWindows.push({
+        id: 'between_adhan_iqamah', titleAr: `الدعاء بين أذان ${p.name} والإقامة`,
+        subtitleAr: 'وقت إجابة عظيم لا يُرد فيه الدعاء قبل إقامة الصلاة',
+        timeRangeLabel: `${formatTimeAr(new Date(p.ms))} - ${formatTimeAr(new Date(p.ms + 15 * 60_000))}`,
+        expiresAtMs: p.ms + 15 * 60_000,
+        hadithText: '«الدعاء لا يُرد بين الأذان والإقامة»',
+        sourceCitation: 'أبو داود (521) والترمذي وصححه الألباني', grade: 'sahih', accentTone: 'gold',
+        actionRoute: '/duas', actionTab: 'duas', actionParams: { tab: 'duas' }, actionLabelAr: 'ادعُ الآن',
+      });
+    }
+    if (nowMs >= p.ms + 5 * 60_000 && nowMs < p.ms + 40 * 60_000) {
+      activeWindows.push({
+        id: 'post_prayer_adhkar', titleAr: `أذكار دبر صلاة ${p.name} وتدوير التسبيح`,
+        subtitleAr: 'استغفر ثلاثاً ثم أذكار السلام وآية الكرسي والمعوذات والتسبيح بالأنامل',
+        timeRangeLabel: `${formatTimeAr(new Date(p.ms + 5 * 60_000))} - ${formatTimeAr(new Date(p.ms + 40 * 60_000))}`,
+        expiresAtMs: p.ms + 40 * 60_000,
+        hadithText: '«من سبح الله في دبر كل صلاة ثلاثاً وثلاثين... غفرت خطاياه وإن كانت مثل زبد البحر».',
+        sourceCitation: 'صحيح مسلم (597)', grade: 'sahih', accentTone: 'sage',
+        actionRoute: '/tasbih', actionLabelAr: 'التسبيح بالأنامل',
+      });
+    }
+  }
   if (isInLastThird) {
     activeWindows.push({
-      id: 'last_third',
-      titleAr: 'الثلث الأخير من الليل: قيام ومناجاة',
+      id: 'last_third', titleAr: 'الثلث الأخير من الليل: قيام ومناجاة',
       subtitleAr: 'ساعة نزول إلهي ودعاء • من تعارّ (بعد نوم) وقرأ آخر 10 آيات من آل عمران',
       timeRangeLabel: `${formatTimeAr(new Date(activeLastThirdStartMs))} - ${formatTimeAr(new Date(nightEndMs))}`,
-      hadithText: '«ينزل ربنا تبارك وتعالى كل ليلة إلى السماء الدنيا حين يبقى ثلث الليل الآخر يقول: من يدعوني فأستجيب له؟ من يسألني فأعطيه؟ من يستغفرني فأغفر له؟»',
-      sourceCitation: 'صحيح البخاري (1145) وصحيح مسلم (758)',
-      grade: 'sahih',
-      accentTone: 'violet',
-      actionRoute: '/duas',
-      actionTab: 'duas',
-      actionLabelAr: 'دعاء ومناجاة',
+      expiresAtMs: nightEndMs,
+      hadithText: '«ينزل ربنا تبارك وتعالى كل ليلة إلى السماء الدنيا حين يبقى ثلث الليل الآخر...»',
+      sourceCitation: 'صحيح البخاري (1145) وصحيح مسلم (758)', grade: 'sahih', accentTone: 'violet',
+      actionRoute: '/duas', actionTab: 'duas', actionParams: { tab: 'duas' }, actionLabelAr: 'دعاء ومناجاة',
     });
   }
-
+  if (nowMs >= fajrMs && nowMs < sunriseMs + 90 * 60_000) {
+    activeWindows.push({
+      id: 'wakeup_sunnah', titleAr: 'سنن الاستيقاظ: الحمد والسواك والاستنثار',
+      subtitleAr: '«الحمد لله الذي أحيانا...» ثم غسل اليدين والاستنثار ثلاثاً في الوضوء',
+      timeRangeLabel: `حتى ${formatTimeAr(new Date(sunriseMs + 90 * 60_000))}`,
+      expiresAtMs: sunriseMs + 90 * 60_000,
+      hadithText: '«إذا استيقظ أحدكم من منامه فتوضأ فليستنثر ثلاث مرات؛ فإن الشيطان يبيت على خياشيمه».',
+      sourceCitation: 'متفق عليه: البخاري (3295) ومسلم (238)', grade: 'sahih', accentTone: 'sage',
+      actionRoute: '/duas', actionTab: 'adhkar', actionParams: { tab: 'adhkar' }, actionLabelAr: 'سنن الصباح',
+    });
+  }
   if (nowMs >= fajrMs && nowMs < dhuhrMs) {
     activeWindows.push({
-      id: 'morning_adhkar',
-      titleAr: 'أذكار الصباح والتحصين النبوي',
-      subtitleAr: 'سيد الاستغفار، الاستنثار 3، السواك، وصيغة «وإليك النشور» صباحاً',
-      timeRangeLabel: 'من الفجر حتى قبيل الزوال',
-      hadithText: '«من قالها من النهار موقناً بها فمات من يومه قبل أن يمسي فهو من أهل الجنة» (سيد الاستغفار).',
-      sourceCitation: 'صحيح البخاري (6306)',
-      grade: 'sahih',
-      accentTone: 'sage',
-      actionRoute: '/duas',
-      actionTab: 'adhkar',
-      actionLabelAr: 'أذكار الصباح',
+      id: 'morning_adhkar', titleAr: 'أذكار الصباح والتحصين النبوي',
+      subtitleAr: 'سيد الاستغفار، المعوذات، وبسم الله الذي لا يضر بصيغة «وإليك النشور»',
+      timeRangeLabel: `من الفجر حتى ${formatTimeAr(todayPrayers.dhuhr)}`, expiresAtMs: dhuhrMs,
+      hadithText: '«من قالها من النهار موقناً بها فمات من يومه قبل أن يمسي فهو من أهل الجنة».',
+      sourceCitation: 'صحيح البخاري (6306)', grade: 'sahih', accentTone: 'sage',
+      actionRoute: '/duas', actionTab: 'adhkar', actionParams: { tab: 'adhkar' }, actionLabelAr: 'أذكار الصباح',
     });
   }
-
   if (nowMs >= duhaStartMs && nowMs <= duhaEndMs) {
     activeWindows.push({
-      id: 'duha_prayer',
-      titleAr: 'صلاة الضحى (صلاة الأوابين)',
-      subtitleAr: 'ركعتان بعد ارتفاع الشمس 15 د (شكر 360 مفصلاً) — ولا تُشرك مع الراتبة',
-      timeRangeLabel: `${formatTimeAr(new Date(duhaStartMs))} - ${formatTimeAr(new Date(duhaEndMs))}`,
+      id: 'duha_prayer', titleAr: 'صلاة الضحى (صلاة الأوابين)',
+      subtitleAr: 'ركعتان على الأقل شكر 360 مفصلاً (ولا تُشرك مع السنة الراتبة)',
+      timeRangeLabel: `${formatTimeAr(new Date(duhaStartMs))} - ${formatTimeAr(new Date(duhaEndMs))}`, expiresAtMs: duhaEndMs,
       hadithText: '«يصبح على كل سُلامى من أحدكم صدقة... ويجزئ من ذلك ركعتان يركعهما من الضحى».',
-      sourceCitation: 'صحيح مسلم (720)',
-      grade: 'sahih',
-      accentTone: 'gold',
-      actionRoute: '/tasbih',
-      actionLabelAr: 'تسبيح وشكر',
+      sourceCitation: 'صحيح مسلم (720)', grade: 'sahih', accentTone: 'gold', actionRoute: '/tasbih', actionLabelAr: 'تسبيح وشكر',
     });
   }
-
   if (isFridayLastHour) {
     activeWindows.push({
-      id: 'friday_last_hour',
-      titleAr: 'ساعة الإجابة آخر يوم الجمعة',
+      id: 'friday_last_hour', titleAr: 'ساعة الإجابة آخر يوم الجمعة',
       subtitleAr: 'تحرَّ الدعاء بيقين وحضور قلب قبل غروب الشمس',
-      timeRangeLabel: `${formatTimeAr(todayPrayers.asr)} - ${formatTimeAr(todayPrayers.maghrib)}`,
+      timeRangeLabel: `${formatTimeAr(todayPrayers.asr)} - ${formatTimeAr(todayPrayers.maghrib)}`, expiresAtMs: maghribMs,
       hadithText: '«إن في الجمعة لساعةً لا يوافقها عبد مسلم وهو قائم يصلي يسأل الله شيئاً إلا أعطاه إياه».',
-      sourceCitation: 'صحيح البخاري (935) وصحيح مسلم (852)',
-      grade: 'sahih',
-      accentTone: 'gold',
-      actionRoute: '/duas',
-      actionTab: 'duas',
-      actionLabelAr: 'دعاء الإجابة',
+      sourceCitation: 'صحيح البخاري (935) وصحيح مسلم (852)', grade: 'sahih', accentTone: 'gold',
+      actionRoute: '/duas', actionTab: 'duas', actionParams: { tab: 'duas' }, actionLabelAr: 'دعاء الإجابة',
     });
   }
-
   if (isFridayWindow) {
     activeWindows.push({
-      id: 'kahf_friday',
-      titleAr: 'نور جمعتك: سورة الكهف والصلاة على النبي ﷺ',
+      id: 'kahf_friday', titleAr: 'نور جمعتك: سورة الكهف والصلاة على النبي ﷺ',
       subtitleAr: 'قراءة سورة الكهف والإكثار من الصلاة الإبراهيمية',
-      timeRangeLabel: 'ليلة الجمعة ويومها إلى المغرب',
+      timeRangeLabel: 'ليلة الجمعة ويومها إلى المغرب', expiresAtMs: weekday === 5 ? maghribMs : undefined,
       hadithText: '«من قرأ سورة الكهف في يوم الجمعة أضاء له من النور ما بين الجمعتين».',
-      sourceCitation: 'رواه النسائي والبيهقي والحاكم وصححه وحسنه ابن حجر',
-      grade: 'hasan_disputed',
-      disputeNote: 'صححه الحاكم والألباني وحسّنه ابن حجر، وأشار بعض المحققين إلى ترجيح وقفه على أبي سعيد الخدري رضي الله عنه ومثله لا يُقال بالرأي.',
-      accentTone: 'gold',
-      actionRoute: '/quran',
-      actionLabelAr: 'سورة الكهف',
+      sourceCitation: 'النسائي والحاكم وصححه الألباني وحسنه ابن حجر', grade: 'hasan_disputed',
+      disputeNote: 'صححه الحاكم والألباني وحسّنه ابن حجر، وأشار بعض المحققين إلى ترجيح وقفه على أبي سعيد ومثله لا يُقال بالرأي.',
+      accentTone: 'gold', actionRoute: '/quran', actionParams: { surah: '18' }, actionLabelAr: 'سورة الكهف',
     });
   }
-
   if (nowMs >= asrMs && nowMs < ishaMs + 90 * 60_000) {
     activeWindows.push({
-      id: 'evening_adhkar',
-      titleAr: 'أذكار المساء والسكينة',
-      subtitleAr: 'حصّن مساءك بصيغة «وإليك المصير» وباسم الله الذي لا يضر',
-      timeRangeLabel: 'من بعد العصر حتى العشاء',
-      hadithText: '«من قال: بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم ثلاث مرات لم يضره شيء».',
-      sourceCitation: 'أبو داود والترمذي وصححه ابن باز والألباني',
-      grade: 'sahih',
-      accentTone: 'sky',
-      actionRoute: '/duas',
-      actionTab: 'adhkar',
-      actionLabelAr: 'أذكار المساء',
+      id: 'evening_adhkar', titleAr: 'أذكار المساء والسكينة',
+      subtitleAr: 'حصّن مساءك بصيغة «وإليك المصير» وأعوذ بكلمات الله التامات',
+      timeRangeLabel: `من العصر حتى ${formatTimeAr(new Date(ishaMs + 90 * 60_000))}`, expiresAtMs: ishaMs + 90 * 60_000,
+      hadithText: '«من قال: بسم الله الذي لا يضر مع اسمه شيء... ثلاث مرات لم يضره شيء».',
+      sourceCitation: 'أبو داود والترمذي وصححه ابن باز والألباني', grade: 'sahih', accentTone: 'sky',
+      actionRoute: '/duas', actionTab: 'adhkar', actionParams: { tab: 'adhkar' }, actionLabelAr: 'أذكار المساء',
     });
   }
-
+  if (isMondayOrThursday || isWhiteDay || isDhulHijjahTen || isAshuraWindow) {
+    activeWindows.push({
+      id: 'seasonal_fiqh_fast', titleAr: 'موسم طاعة وصيام: دليلك الفقهي المختصر',
+      subtitleAr: 'أحكام الصيام والنية والمفطرات والطهارة من فتاوى اللجنة الدائمة وابن باز وابن عثيمين',
+      timeRangeLabel: specialDayBadges.join(' • ') || 'يوم فاضل',
+      hadithText: '«تُعرض الأعمال يوم الإثنين والخميس فأحب أن يُعرض عملي وأنا صائم».',
+      sourceCitation: 'الترمذي (747 - صحيح) وفتاوى اللجنة الدائمة', grade: 'sahih', accentTone: 'sage',
+      actionRoute: '/verify', actionParams: { cat: 'fiqh_worship' }, actionLabelAr: 'دليلك الفقهي',
+    });
+  }
   if (isNightSleepTime) {
     activeWindows.push({
-      id: 'sleep_wird',
-      titleAr: 'ورد النوم الليلي: سورة الملك وآخر البقرة',
-      subtitleAr: 'الملك (للنوم الليلي فقط)، نفض الفراش 3، المعوذات، 33-33-34، و«ونبيك الذي أرسلت»',
+      id: 'sleep_wird', titleAr: 'ورد النوم الليلي: سورة الملك وآخر البقرة',
+      subtitleAr: 'الملك، نفض الفراش 3، المعوذات، 33-33-34، و«ونبيك الذي أرسلت»',
       timeRangeLabel: 'قبل النوم ليلاً',
-      hadithText: '«إن سورةً من القرآن ثلاثون آية شفعت لرجل حتى غُفر له وهي: تبارك الذي بيده الملك» + «من قرأ بالآيتين من آخر سورة البقرة في ليلة كفتاه».',
-      sourceCitation: 'الترمذي (2891 - حسن/صحيح) ومتفق عليه لآخر البقرة',
-      grade: 'sahih',
-      accentTone: 'violet',
-      actionRoute: '/quran',
-      actionLabelAr: 'سورة الملك',
+      hadithText: '«إن سورةً من القرآن ثلاثون آية شفعت لرجل حتى غُفر له وهي: تبارك الذي بيده الملك».',
+      sourceCitation: 'الترمذي (2892 - حسن صحيح) ومتفق عليه لآخر البقرة', grade: 'sahih', accentTone: 'violet',
+      actionRoute: '/quran', actionParams: { surah: '67' }, actionLabelAr: 'سورة الملك',
     });
   }
-
-  activeWindows.push({
-    id: 'daily_wird',
-    titleAr: 'افتح وردك اليومي من القرآن الكريم',
-    subtitleAr: 'قراءة بتدبر وخشوع لتزهر أرض قلبك بالنور (أحب الدين إليه ما دام)',
-    timeRangeLabel: 'ورد اليوم والليلة',
-    hadithText: '«اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعاً لأصحابه».',
-    sourceCitation: 'صحيح مسلم (804)',
-    grade: 'sahih',
-    accentTone: 'sage',
-    actionRoute: '/quran',
-    actionLabelAr: 'فتح المصحف',
-  });
+  const dailyAsma = ASMA_ALLAH_99[Math.abs(hijriDay + hijriMonthIndex * 30) % ASMA_ALLAH_99.length];
+  activeWindows.push(
+    {
+      id: 'daily_wird', titleAr: 'وردك اليومي ورحلة القارئ المتقن',
+      subtitleAr: 'تابع قراءتك وتجويدك ليزهر قلبك بالسكينة (أحب الدين إليه ما دام)',
+      timeRangeLabel: 'ورد اليوم والليلة',
+      hadithText: '«اقرؤوا القرآن فإنه يأتي يوم القيامة شفيعاً لأصحابه».',
+      sourceCitation: 'صحيح مسلم (804)', grade: 'sahih', accentTone: 'sage', actionRoute: '/quran', actionLabelAr: 'فتح المصحف',
+    },
+    {
+      id: 'asma_contemplation', titleAr: `تدبر اسم الله اليوم: ${dailyAsma.nameDiacritized}`,
+      subtitleAr: dailyAsma.simpleMeaning,
+      timeRangeLabel: 'بطاقة التدبر اليومي',
+      hadithText: `${dailyAsma.evidenceText}
+دعاء مقترح: «${dailyAsma.lifeApplicationDuas.guidance}»`,
+      sourceCitation: `${dailyAsma.evidenceRef} — بمرجعية السعدي وابن عثيمين والبدر`, grade: 'sahih', accentTone: 'gold',
+      actionRoute: '/duas', actionTab: 'asma', actionParams: { tab: 'asma', q: dailyAsma.namePlain }, actionLabelAr: 'تدبر وادعُ',
+    }
+  );
 
   return {
     gregorianDateKey: formatGregorianDateKey(now),

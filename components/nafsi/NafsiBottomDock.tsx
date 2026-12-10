@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import {
   BookOpen, Check, CheckCircle2, ChevronDown, ChevronUp,
-  Clock, Droplets, Eye, LampCeiling, Moon, ShieldAlert, Sparkles, Trees,
+  Clock, Droplets, Eye, LampCeiling, Lock, Moon, ShieldAlert, ShieldCheck, Sparkles, Trees,
 } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -9,10 +9,7 @@ import { getGradeBadgeStyle, type EvidencePayload } from '@/components/nafsi/Evi
 import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
 import type { StageActionType } from '@/components/stage/Nafsi3DStage';
 import type { NafsiThemePalette } from '@/constants/theme';
-import type {
-  PropheticDaySnapshot, PropheticSunnahItem,
-  PropheticWindowId, SmartActionWindow,
-} from '@/types/phase2';
+import type { PropheticDaySnapshot, PropheticSunnahItem, PropheticWindowId, SmartActionWindow } from '@/types/phase2';
 
 interface NafsiBottomDockProps {
   theme: NafsiThemePalette;
@@ -27,6 +24,15 @@ interface NafsiBottomDockProps {
   onToggleSunnah: () => void;
   onShowEvidence: (payload: EvidencePayload) => void;
   onTriggerInteraction: (action: StageActionType, whisper: string) => void;
+}
+
+function formatDeadlineAr(win: SmartActionWindow): string {
+  if (!win.expiresAtMs) return win.timeRangeLabel;
+  const mins = Math.max(1, Math.round((win.expiresAtMs - Date.now()) / 60_000));
+  if (mins < 60) return `ينتهي فضلها خلال ${mins} د`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? `ينتهي خلال ${h} س و${m} د` : `ينتهي خلال ${h} س`;
 }
 
 export function NafsiBottomDock({
@@ -47,14 +53,17 @@ export function NafsiBottomDock({
   const glassDockBorder = theme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(184, 146, 74, 0.28)';
 
   const openWindowTarget = (win: SmartActionWindow) => {
+    if (win.actionParams) {
+      router.push({ pathname: (win.actionRoute ?? '/quran') as never, params: win.actionParams } as never);
+      return;
+    }
     if (win.id === 'kahf_friday') { router.push({ pathname: '/quran', params: { surah: '18' } }); return; }
     if (win.id === 'sleep_wird') { router.push({ pathname: '/quran', params: { surah: '67' } }); return; }
     if (win.actionRoute === '/duas') {
       router.push({ pathname: '/duas', params: win.actionTab ? { tab: win.actionTab } : undefined });
       return;
     }
-    if (win.actionRoute === '/tasbih') { router.push('/tasbih'); return; }
-    if (win.actionRoute === '/explore') { router.push('/(tabs)/explore' as never); return; }
+    if (win.actionRoute) { router.push(win.actionRoute as never); return; }
     router.push('/quran');
   };
 
@@ -103,42 +112,28 @@ export function NafsiBottomDock({
         </Pressable>
       </View>
 
-      <View
-        style={{
-          backgroundColor: glassDockBg,
-          borderColor: glassDockBorder,
-          maxHeight: dockExpanded ? Math.round(screenHeight * 0.56) : undefined,
-        }}
-        className="rounded-3xl border overflow-hidden"
-      >
+      <View style={{ backgroundColor: glassDockBg, borderColor: glassDockBorder, maxHeight: dockExpanded ? Math.round(screenHeight * 0.56) : undefined }} className="rounded-3xl border overflow-hidden">
         <Pressable onPress={onToggleDock} className="flex-row items-center justify-between px-4 py-2.5 active:opacity-80">
           <View className="flex-row items-center gap-1.5">
             {dockExpanded ? <ChevronDown size={18} color={theme.textPrimary} /> : <ChevronUp size={18} color={theme.textPrimary} />}
             <Text style={{ color: theme.sage }} className="text-xs font-bold">
-              {dockExpanded ? 'إخفاء القائمة' : 'أوراد ومواقيت اليوم'}
+              {dockExpanded ? 'إخفاء القائمة' : !nextPendingWindow && isTodaySunnahDone ? 'واجهتك صافية' : 'مهام وقتك ومواقيتك'}
             </Text>
-            <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2 py-0.5">
-              <Text style={{ color: theme.sage }} className="text-[10px] font-bold">{doneTodayCount} من {totalTodayCount}</Text>
+            <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2 py-0.5 flex-row items-center gap-1">
+              <Lock size={9} color={theme.sage} />
+              <Text style={{ color: theme.sage }} className="text-[10px] font-bold">{doneTodayCount}/{totalTodayCount}</Text>
             </View>
           </View>
           <View className="flex-row items-center gap-1.5">
-            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">
-              {snapshot.nextPrayerNameAr} • {snapshot.nextPrayerCountdownAr}
-            </Text>
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{snapshot.nextPrayerNameAr} • {snapshot.nextPrayerCountdownAr}</Text>
             <Clock size={14} color={theme.gold} />
           </View>
         </Pressable>
 
         {!dockExpanded && snapshot.answerWindow ? (
           <View style={{ borderTopColor: theme.border, backgroundColor: theme.goldSoftBg }} className="flex-row items-center justify-between px-4 py-1.5 border-t gap-2">
-            <Text style={{ color: theme.gold }} className="flex-1 text-[11px] font-bold text-right" numberOfLines={1}>
-              {snapshot.answerWindow.titleAr} • {snapshot.answerWindow.countdownAr}
-            </Text>
-            <Pressable
-              onPress={() => router.push({ pathname: '/duas', params: { tab: snapshot.answerWindow!.targetTab } })}
-              style={{ backgroundColor: theme.gold }}
-              className="rounded-lg px-2.5 py-1 shrink-0"
-            >
+            <Text style={{ color: theme.gold }} className="flex-1 text-[11px] font-bold text-right" numberOfLines={1}>{snapshot.answerWindow.titleAr} • {snapshot.answerWindow.countdownAr}</Text>
+            <Pressable onPress={() => router.push({ pathname: '/duas', params: { tab: snapshot.answerWindow!.targetTab } })} style={{ backgroundColor: theme.gold }} className="rounded-lg px-2.5 py-1 shrink-0">
               <Text className="text-[10px] font-bold text-white">ادعُ الآن</Text>
             </Pressable>
           </View>
@@ -146,80 +141,45 @@ export function NafsiBottomDock({
 
         {!dockExpanded && snapshot.prohibitedPrayerWindow ? (
           <View style={{ borderTopColor: theme.border, backgroundColor: theme.coralSoftBg }} className="flex-row items-center justify-between px-4 py-1.5 border-t gap-2">
-            <Text style={{ color: theme.coral }} className="flex-1 text-[10px] font-bold text-right" numberOfLines={1}>
-              {snapshot.prohibitedPrayerWindow.titleAr} — ركّز على القرآن والتسبيح
-            </Text>
+            <Text style={{ color: theme.coral }} className="flex-1 text-[10px] font-bold text-right" numberOfLines={1}>{snapshot.prohibitedPrayerWindow.titleAr} — ركّز على القرآن والتسبيح</Text>
             <View className="flex-row items-center gap-1 shrink-0">
-              <Pressable onPress={() => router.push('/quran')} style={{ backgroundColor: theme.surface }} className="rounded-lg px-2 py-1">
-                <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">القرآن</Text>
-              </Pressable>
-              <Pressable onPress={() => router.push('/tasbih')} style={{ backgroundColor: theme.surface }} className="rounded-lg px-2 py-1">
-                <Text style={{ color: theme.sage }} className="text-[10px] font-bold">التسبيح</Text>
-              </Pressable>
+              <Pressable onPress={() => router.push('/quran')} style={{ backgroundColor: theme.surface }} className="rounded-lg px-2 py-1"><Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">القرآن</Text></Pressable>
+              <Pressable onPress={() => router.push('/tasbih')} style={{ backgroundColor: theme.surface }} className="rounded-lg px-2 py-1"><Text style={{ color: theme.sage }} className="text-[10px] font-bold">التسبيح</Text></Pressable>
             </View>
           </View>
         ) : null}
 
-        {!dockExpanded ? (
-          nextPendingWindow ? (
-            <View style={{ borderTopColor: theme.border }} className="flex-row items-center justify-between px-4 py-2 border-t gap-2">
+        {!dockExpanded && nextPendingWindow ? (
+          <View style={{ borderTopColor: theme.border }} className="px-4 py-2.5 border-t gap-2">
+            <View className="flex-row items-start justify-between gap-2">
               <View className="flex-1">
-                <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right" numberOfLines={1}>
-                  {nextPendingWindow.titleAr}
-                </Text>
-                <Text style={{ color: theme.textMuted }} className="text-[10px] text-right" numberOfLines={1}>
-                  الأولوية الآن • {nextPendingWindow.timeRangeLabel}
-                </Text>
-              </View>
-              <View className="flex-row items-center gap-1.5 shrink-0">
-                <Pressable onPress={() => openWindowTarget(nextPendingWindow)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2.5 py-1.5">
-                  <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
-                    {nextPendingWindow.actionLabelAr ?? 'تنفيذ'}
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => onToggleWindow(nextPendingWindow)} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl px-3 py-1.5">
-                  <Text style={{ color: theme.sage }} className="text-[11px] font-bold">تم</Text>
-                </Pressable>
+                <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right" numberOfLines={1}>{nextPendingWindow.titleAr}</Text>
+                <Text style={{ color: theme.gold }} className="text-[10px] text-right font-semibold mt-0.5" numberOfLines={1}>{formatDeadlineAr(nextPendingWindow)} • {nextPendingWindow.subtitleAr}</Text>
               </View>
             </View>
-          ) : (
-            <View style={{ borderTopColor: theme.border }} className="flex-row items-center justify-between px-4 py-2 border-t gap-2">
-              <Text style={{ color: theme.sage }} className="flex-1 text-[11px] font-bold text-right" numberOfLines={1}>
-                أتممت أوراد الوقت — «أحب الدين إليه ما دام عليه صاحبه»
-              </Text>
-              <Pressable onPress={() => router.push({ pathname: '/duas', params: { tab: 'asma' } })} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2.5 py-1.5 shrink-0">
-                <Text style={{ color: theme.gold }} className="text-[10px] font-bold">الأسماء الـ 99</Text>
+            <View className="flex-row-reverse items-center justify-between gap-1.5">
+              <Pressable onPress={() => onToggleWindow(nextPendingWindow)} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3.5 py-1.5 flex-row-reverse items-center gap-1">
+                <Check size={12} color="#FFFFFF" />
+                <Text className="text-[11px] font-bold text-white">أتممت</Text>
+              </Pressable>
+              <Pressable onPress={() => openWindowTarget(nextPendingWindow)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-3 py-1.5">
+                <Text style={{ color: theme.gold }} className="text-[11px] font-bold">{nextPendingWindow.actionLabelAr ?? 'افتح القسم'}</Text>
+              </Pressable>
+              <Pressable onPress={() => onShowEvidence({ titleAr: nextPendingWindow.titleAr, authenticText: nextPendingWindow.hadithText, whyEvidenceAr: `${nextPendingWindow.subtitleAr}\nالوقت الشرعي: ${nextPendingWindow.timeRangeLabel}.`, sourceCitation: nextPendingWindow.sourceCitation, grade: nextPendingWindow.grade, disputeNote: nextPendingWindow.disputeNote })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5 flex-row-reverse items-center gap-1">
+                <ShieldCheck size={11} color={theme.textSecondary} />
+                <Text style={{ color: theme.textSecondary }} className="text-[10px] font-semibold">توثيق سريع</Text>
               </Pressable>
             </View>
-          )
-        ) : null}
-
-        {!dockExpanded ? (
+          </View>
+        ) : !dockExpanded && !isTodaySunnahDone ? (
           <View style={{ borderTopColor: theme.border }} className="flex-row items-center justify-between px-4 py-2 border-t gap-2">
             <View className="flex-1">
-              <View className="flex-row items-center gap-1.5 mb-0.5">
-                <View style={{ backgroundColor: isTodaySunnahDone ? theme.sageSoftBg : theme.goldSoftBg }} className="rounded-full px-2 py-0.5 shrink-0">
-                  <Text style={{ color: isTodaySunnahDone ? theme.sage : theme.gold }} className="text-[10px] font-bold">مهمة اليوم</Text>
-                </View>
-                <Text style={{ color: theme.textPrimary }} className="flex-1 text-xs font-bold text-right" numberOfLines={1}>{todaySunnah.titleAr}</Text>
-              </View>
+              <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right" numberOfLines={1}>سنة اليوم: {todaySunnah.titleAr}</Text>
               <Text style={{ color: theme.textMuted }} className="text-[10px] text-right" numberOfLines={1}>{todaySunnah.shortActionAr}</Text>
             </View>
             <View className="flex-row items-center gap-1.5 shrink-0">
-              <Pressable
-                onPress={() => onShowEvidence({
-                  titleAr: todaySunnah.titleAr, authenticText: todaySunnah.authenticText,
-                  whyEvidenceAr: todaySunnah.whyEvidenceAr, sourceCitation: todaySunnah.sourceCitation,
-                  grade: todaySunnah.grade, disputeNote: todaySunnah.disputeNote,
-                })}
-                style={{ backgroundColor: theme.surfaceElevated }}
-                className="rounded-xl px-2.5 py-1.5 active:opacity-80"
-              >
-                <Text style={{ color: theme.textSecondary }} className="text-[11px] font-semibold">الدليل</Text>
-              </Pressable>
-              <Pressable onPress={onToggleSunnah} style={{ backgroundColor: isTodaySunnahDone ? theme.sage : theme.goldSoftBg }} className="rounded-xl px-3 py-1.5 flex-row items-center gap-1 active:opacity-80">
-                {isTodaySunnahDone ? <><Check size={13} color="#FFFFFF" /><Text className="text-[11px] font-bold text-white">تم</Text></> : <Text style={{ color: theme.gold }} className="text-[11px] font-bold">تطبيق</Text>}
-              </Pressable>
+              <Pressable onPress={() => onShowEvidence({ titleAr: todaySunnah.titleAr, authenticText: todaySunnah.authenticText, whyEvidenceAr: todaySunnah.whyEvidenceAr, sourceCitation: todaySunnah.sourceCitation, grade: todaySunnah.grade, disputeNote: todaySunnah.disputeNote })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5"><Text style={{ color: theme.textSecondary }} className="text-[10px] font-semibold">الدليل</Text></Pressable>
+              <Pressable onPress={onToggleSunnah} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3 py-1.5"><Text className="text-[11px] font-bold text-white">أتممت</Text></Pressable>
             </View>
           </View>
         ) : null}
@@ -227,50 +187,27 @@ export function NafsiBottomDock({
         {dockExpanded ? (
           <ScrollView style={{ borderTopColor: theme.border }} className="border-t" contentContainerStyle={{ padding: 14, paddingBottom: 18 }} showsVerticalScrollIndicator={false}>
             <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-3 py-2 mb-3">
-              <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right leading-4">
-                سجل إنجازك سري ومحلي على جهازك فقط (بلا نقاط ولا تنافس) — «سددوا وقاربوا وأبشروا» والعافية والقصد والنشاط على العبادة.
-              </Text>
+              <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right leading-4">خلوتي مع الله (سجل سري محلي 100%): بلا نقاط علنية ولا لوحات صدارة — «سددوا وقاربوا وأبشروا».</Text>
             </View>
-
             {snapshot.prohibitedPrayerWindow ? (
               <View style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border p-3 mb-3 gap-1">
                 <Text style={{ color: theme.coral }} className="text-xs font-black text-right">{snapshot.prohibitedPrayerWindow.titleAr}</Text>
                 <Text style={{ color: theme.textPrimary }} className="text-[11px] text-right leading-4">{snapshot.prohibitedPrayerWindow.guidanceAr}</Text>
               </View>
             ) : null}
-
             <View style={{ backgroundColor: theme.surface, borderColor: isTodaySunnahDone ? theme.sage : theme.gold }} className="rounded-2xl border p-4 mb-4">
               <View className="flex-row items-center justify-between mb-2 gap-2">
                 <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1">مهمة اليوم (سنة مهجورة)</Text>
-                <View style={{ backgroundColor: todaySunnahBadge.bg }} className="rounded-full px-2.5 py-0.5 shrink-0">
-                  <Text style={{ color: todaySunnahBadge.color }} className="text-[10px] font-bold">{todaySunnah.categoryLabel}</Text>
-                </View>
+                <View style={{ backgroundColor: todaySunnahBadge.bg }} className="rounded-full px-2.5 py-0.5 shrink-0"><Text style={{ color: todaySunnahBadge.color }} className="text-[10px] font-bold">{todaySunnah.categoryLabel}</Text></View>
               </View>
               <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right mb-1">{todaySunnah.titleAr}</Text>
               <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5 mb-3">{todaySunnah.shortActionAr}</Text>
               <View className="flex-row items-center gap-2">
-                <Pressable onPress={onToggleSunnah} style={{ backgroundColor: isTodaySunnahDone ? theme.sageSoftBg : theme.sage }} className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 active:opacity-85">
-                  <CheckCircle2 size={15} color={isTodaySunnahDone ? theme.sage : '#FFFFFF'} />
-                  <Text style={{ color: isTodaySunnahDone ? theme.sage : '#FFFFFF' }} className="text-xs font-bold">
-                    {isTodaySunnahDone ? 'أحييت هذه السنة اليوم' : 'تطبيق وإحياء السنة'}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => onShowEvidence({
-                    titleAr: todaySunnah.titleAr, authenticText: todaySunnah.authenticText,
-                    whyEvidenceAr: todaySunnah.whyEvidenceAr, sourceCitation: todaySunnah.sourceCitation,
-                    grade: todaySunnah.grade, disputeNote: todaySunnah.disputeNote,
-                  })}
-                  style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
-                  className="flex-row items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 active:opacity-80"
-                >
-                  <BookOpen size={14} color={theme.textPrimary} />
-                  <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">لماذا؟ (الدليل)</Text>
-                </Pressable>
+                <Pressable onPress={onToggleSunnah} style={{ backgroundColor: isTodaySunnahDone ? theme.sageSoftBg : theme.sage }} className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"><CheckCircle2 size={15} color={isTodaySunnahDone ? theme.sage : '#FFFFFF'} /><Text style={{ color: isTodaySunnahDone ? theme.sage : '#FFFFFF' }} className="text-xs font-bold">{isTodaySunnahDone ? 'تم الحفظ في خلوتي' : 'أتممت السنة'}</Text></Pressable>
+                <Pressable onPress={() => onShowEvidence({ titleAr: todaySunnah.titleAr, authenticText: todaySunnah.authenticText, whyEvidenceAr: todaySunnah.whyEvidenceAr, sourceCitation: todaySunnah.sourceCitation, grade: todaySunnah.grade, disputeNote: todaySunnah.disputeNote })} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="flex-row items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5"><BookOpen size={14} color={theme.textPrimary} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">الدليل</Text></Pressable>
               </View>
             </View>
-
-            <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right mb-2.5">المتاح في وقتك الآن (طابور الأولوية)</Text>
+            <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right mb-2.5">مهام الوقت المتاحة الآن</Text>
             <View className="gap-2 mb-4">
               {snapshot.activeWindows.map((win) => {
                 const isDone = completedWindowIds.includes(win.id);
@@ -278,35 +215,17 @@ export function NafsiBottomDock({
                 return (
                   <View key={win.id} style={{ backgroundColor: theme.surface, borderColor: isDone ? theme.sage : theme.border }} className="rounded-2xl border p-3">
                     <View className="flex-row items-center justify-between gap-2">
-                      <View className="flex-1">
-                        <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">{win.titleAr}</Text>
-                        <Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5">{win.timeRangeLabel}</Text>
-                      </View>
+                      <View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">{win.titleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5">{formatDeadlineAr(win)}</Text></View>
                       <View className="flex-row items-center gap-1.5 shrink-0">
-                        <Pressable
-                          onPress={() => onShowEvidence({
-                            titleAr: win.titleAr, authenticText: win.hadithText,
-                            whyEvidenceAr: `${win.subtitleAr}\nالوقت الشرعي: ${win.timeRangeLabel}.`,
-                            sourceCitation: win.sourceCitation, grade: win.grade, disputeNote: win.disputeNote,
-                          })}
-                          style={{ backgroundColor: theme.surfaceElevated }}
-                          className="rounded-xl px-2.5 py-1.5 active:opacity-80"
-                        >
-                          <Text style={{ color: theme.textSecondary }} className="text-[11px] font-semibold">لماذا؟</Text>
-                        </Pressable>
-                        <Pressable onPress={() => openWindowTarget(win)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2.5 py-1.5">
-                          <Text style={{ color: theme.gold }} className="text-[11px] font-bold">{win.actionLabelAr ?? 'تنفيذ'}</Text>
-                        </Pressable>
-                        <Pressable onPress={() => onToggleWindow(win)} style={{ backgroundColor: isDone ? theme.sage : accent.bg }} className="rounded-xl px-3 py-1.5 flex-row items-center gap-1 active:opacity-80">
-                          {isDone ? <><Check size={13} color="#FFFFFF" /><Text className="text-[11px] font-bold text-white">تم</Text></> : <Text style={{ color: accent.fg }} className="text-[11px] font-bold">أتممته</Text>}
-                        </Pressable>
+                        <Pressable onPress={() => onShowEvidence({ titleAr: win.titleAr, authenticText: win.hadithText, whyEvidenceAr: `${win.subtitleAr}\nالوقت الشرعي: ${win.timeRangeLabel}.`, sourceCitation: win.sourceCitation, grade: win.grade, disputeNote: win.disputeNote })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5"><Text style={{ color: theme.textSecondary }} className="text-[11px] font-semibold">الدليل</Text></Pressable>
+                        <Pressable onPress={() => openWindowTarget(win)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2.5 py-1.5"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">{win.actionLabelAr ?? 'افتح'}</Text></Pressable>
+                        <Pressable onPress={() => onToggleWindow(win)} style={{ backgroundColor: isDone ? theme.sage : accent.bg }} className="rounded-xl px-3 py-1.5 flex-row items-center gap-1">{isDone ? <><Check size={13} color="#FFFFFF" /><Text className="text-[11px] font-bold text-white">تم</Text></> : <Text style={{ color: accent.fg }} className="text-[11px] font-bold">أتممت</Text>}</Pressable>
                       </View>
                     </View>
                   </View>
                 );
               })}
             </View>
-
             <PrayerStripCard snapshot={snapshot} />
           </ScrollView>
         ) : null}

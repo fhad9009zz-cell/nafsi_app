@@ -317,7 +317,7 @@ export default function NafsiHomeTab() {
               >
                 <Box size={12} color="#F8E3A3" />
                 <Text className="text-[10px] font-bold text-white">
-                  {customGlbUrl ? 'GLB مفعّل' : 'ربط GLB'}
+                  {customGlbUrl ? 'مشهد مخصص' : 'مظهر المشهد'}
                 </Text>
               </Pressable>
 

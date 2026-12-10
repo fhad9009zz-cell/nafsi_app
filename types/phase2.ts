@@ -22,8 +22,11 @@ export type DayAtmospherePhase =
 export type CharacterPosture = 'standing' | 'walking' | 'sitting' | 'sleeping';
 
 export type PropheticWindowId =
-  | 'last_third' | 'morning_adhkar' | 'duha_prayer' | 'daily_wird'
-  | 'evening_adhkar' | 'kahf_friday' | 'friday_last_hour' | 'sleep_wird';
+  | 'last_third' | 'wakeup_sunnah' | 'morning_adhkar' | 'duha_prayer'
+  | 'adhan_response' | 'between_adhan_iqamah' | 'post_prayer_adhkar'
+  | 'daily_wird' | 'tajweed_journey' | 'asma_contemplation'
+  | 'evening_adhkar' | 'kahf_friday' | 'friday_last_hour'
+  | 'seasonal_fiqh_fast' | 'sleep_wird';
 
 export interface SmartActionWindow {
   id: PropheticWindowId;
@@ -34,9 +37,11 @@ export interface SmartActionWindow {
   sourceCitation: string;
   grade: HadithGrade;
   disputeNote?: string;
+  expiresAtMs?: number;
   accentTone: 'sage' | 'gold' | 'sky' | 'violet';
-  actionRoute?: '/quran' | '/duas' | '/tasbih' | '/explore';
+  actionRoute?: '/quran' | '/duas' | '/tasbih' | '/explore' | '/verify' | '/gaze' | '/modesty' | '/ruqyah';
   actionTab?: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
+  actionParams?: Record<string, string>;
   actionLabelAr?: string;
 }
 

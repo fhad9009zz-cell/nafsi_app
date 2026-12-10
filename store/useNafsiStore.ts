@@ -42,8 +42,8 @@ export const useNafsiStore = create<NafsiStoreState>()(
         set({
           customGlbUrl: cleaned,
           lastActivityFeedback: cleaned
-            ? 'تم حفظ رابط مجسمك ثلاثي الأبعاد وتطبيقه على المشهد.'
-            : 'تمت العودة إلى المجسم ثلاثي الأبعاد الافتراضي.',
+            ? 'تم حفظ مظهر المشهد المخصص وتطبيقه على «نفسي».'
+            : 'تمت العودة إلى المظهر الهادئ الافتراضي.',
         });
       },
 
@@ -62,7 +62,7 @@ export const useNafsiStore = create<NafsiStoreState>()(
           lastActiveDateKey: dateKey,
           lastActivityFeedback: alreadyDone
             ? `تم إلغاء توثيق «${labelAr}» لليوم.`
-            : `أحسنت! تم توثيق «${labelAr}»؛ فازدادت بيئة نفسك خضرةً ونوراً.`,
+            : `أحسنت! حُفظت «${labelAr}» في سجلك السري «خلوتي مع الله» وصفَت واجهتك.`,
         });
 
         return !alreadyDone;
