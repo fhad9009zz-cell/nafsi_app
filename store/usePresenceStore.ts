@@ -315,7 +315,7 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
       if (nextState === 'background' || nextState === 'inactive') {
         if (activeChannel || activeMeta) {
           void get().leaveRoomPresence(
-            'خروج أو تصغير التطبيق (حماية من اللاعب الشبح)'
+            'تمت مغادرة المجلس تلقائياً عند تصغير التطبيق'
           );
         }
       }
@@ -347,7 +347,7 @@ export const usePresenceStore = create<PresenceStoreState>()((set, get) => ({
         removeWebListeners();
       }
       if (activeChannel || activeMeta) {
-        void get().leaveRoomPresence('تفكيك دورة الحياة');
+        void get().leaveRoomPresence('تم إغلاق الجلسة بأمان');
       }
     };
   },
