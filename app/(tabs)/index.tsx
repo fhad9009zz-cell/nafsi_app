@@ -35,6 +35,8 @@ import {
 import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { useUmmahPulse } from '@/lib/ummahPulse';
 import { useAuthStore } from '@/store/useAuthStore';
+import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
+import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import {
   computeEnvironmentEvolution,
@@ -57,6 +59,8 @@ export default function NafsiHomeTab() {
   const locationMode = useAppPrefsStore((s) => s.locationMode);
   const customCoords = useAppPrefsStore((s) => s.customCoords);
   const calculationMethod = useAppPrefsStore((s) => s.calculationMethod);
+  const adhanEnabled = useAppPrefsStore((s) => s.adhanEnabled);
+  const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
   const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
   const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
   const ummahPulse = useUmmahPulse(deviceId, contributeUmmahPulse);
@@ -89,6 +93,7 @@ export default function NafsiHomeTab() {
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [nafsModalOpen, setNafsModalOpen] = useState(false);
   const [glbModalOpen, setGlbModalOpen] = useState(false);
+  const [oemAdhanOpen, setOemAdhanOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetMode>('hero');
   const [tasbeehTapCount, setTasbeehTapCount] = useState(0);
@@ -349,6 +354,12 @@ export default function NafsiHomeTab() {
             )}
           </View>
 
+          {Platform.OS === 'android' && adhanEnabled && (!notificationsGranted || !exactAlarmGranted) ? (
+            <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassNoticeBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2 mt-2">
+              <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه مهم لهاتفك: اضغط لضمان وصول الأذان في الخلفية</Text>
+            </Pressable>
+          ) : null}
+
           {lastActivityFeedback ? (
             <View
               pointerEvents="none"
@@ -419,6 +430,8 @@ export default function NafsiHomeTab() {
         }}
         onClose={() => setGlbModalOpen(false)}
       />
+
+      <OemAdhanGuideModal visible={oemAdhanOpen} onClose={() => setOemAdhanOpen(false)} />
 
       <EvidenceModal
         visible={Boolean(evidencePayload)}

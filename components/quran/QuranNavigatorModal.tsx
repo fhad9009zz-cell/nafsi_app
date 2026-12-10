@@ -1,4 +1,4 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, useRecyclingState } from '@shopify/flash-list';
 import {
   BookOpen,
   Bookmark,
@@ -7,7 +7,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -27,6 +27,63 @@ import {
 import { filterSurahsSmart, toWesternDigits } from '@/lib/quranSmartSearch';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { QuranSearchHit, QuranSurahMeta } from '@/types/quran';
+
+const SurahNavRow = memo(function SurahNavRow({
+  s,
+  theme,
+  onSelect,
+}: {
+  s: QuranSurahMeta;
+  theme: ReturnType<typeof useNafsiTheme>;
+  onSelect: (target: QuranNavigationTarget) => void;
+}) {
+  const [tapped, setTapped] = useRecyclingState(false, [s.number]);
+  return (
+    <Pressable
+      onPress={() => { setTapped(true); onSelect({ page: s.startPage, surah: s.number, ayah: 1 }); }}
+      style={{ backgroundColor: tapped ? theme.sageSoftBg : theme.surfaceElevated, borderColor: tapped ? theme.sage : theme.border }}
+      className="flex-row items-center justify-between rounded-2xl border px-4 py-3 mb-2"
+    >
+      <Text style={{ color: theme.sage }} className="text-xs font-bold">ص {s.startPage} • {s.ayahCount} آية</Text>
+      <View className="flex-row items-center gap-2.5">
+        <View className="items-end">
+          <Text style={{ color: theme.textPrimary }} className="text-sm font-bold">{s.name}</Text>
+          <Text style={{ color: theme.textMuted }} className="text-[10px]">{s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}</Text>
+        </View>
+        <View style={{ backgroundColor: theme.goldSoftBg }} className="w-8 h-8 rounded-full items-center justify-center">
+          <Text style={{ color: theme.gold }} className="text-xs font-bold">{s.number}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+});
+
+const SearchHitRow = memo(function SearchHitRow({
+  hit,
+  theme,
+  onSelect,
+}: {
+  hit: QuranSearchHit;
+  theme: ReturnType<typeof useNafsiTheme>;
+  onSelect: (target: QuranNavigationTarget) => void;
+}) {
+  return (
+    <Pressable
+      onPress={() => onSelect({ page: hit.page, surah: hit.surah, ayah: hit.ayah, isolateSurah: false })}
+      style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
+      className="rounded-2xl border p-3.5 mb-2.5"
+    >
+      <View className="flex-row items-center justify-between mb-1.5">
+        <View className="flex-row items-center gap-1.5">
+          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">ص {hit.page}</Text>
+          {hit.matchHintAr ? <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-lg px-2 py-0.5"><Text style={{ color: theme.sage }} className="text-[9px] font-bold">{hit.matchHintAr}</Text></View> : null}
+        </View>
+        <Text style={{ color: theme.gold }} className="text-xs font-bold">{hit.surahName} • آية {hit.ayah}</Text>
+      </View>
+      <Text style={{ color: theme.textPrimary, fontFamily: 'UthmanicHafs', fontSize: 18, lineHeight: 31 }} className="text-right">{hit.uthmaniText}</Text>
+    </Pressable>
+  );
+});
 
 type NavTab = 'surahs' | 'juz' | 'search' | 'bookmarks' | 'waqf';
 
@@ -144,96 +201,13 @@ function QuranNavigatorModalBody({
   };
 
   const renderSurahItem = useCallback(
-    ({ item: s }: { item: QuranSurahMeta }) => (
-      <Pressable
-        onPress={() =>
-          navigateTo({ page: s.startPage, surah: s.number, ayah: 1 })
-        }
-        style={{
-          backgroundColor: theme.surfaceElevated,
-          borderColor: theme.border,
-        }}
-        className="flex-row items-center justify-between rounded-2xl border px-4 py-3 mb-2"
-      >
-        <Text style={{ color: theme.sage }} className="text-xs font-bold">
-          ص {s.startPage} • {s.ayahCount} آية
-        </Text>
-        <View className="flex-row items-center gap-2.5">
-          <View className="items-end">
-            <Text style={{ color: theme.textPrimary }} className="text-sm font-bold">
-              {s.name}
-            </Text>
-            <Text style={{ color: theme.textMuted }} className="text-[10px]">
-              {s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}
-            </Text>
-          </View>
-          <View
-            style={{ backgroundColor: theme.goldSoftBg }}
-            className="w-8 h-8 rounded-full items-center justify-center"
-          >
-            <Text style={{ color: theme.gold }} className="text-xs font-bold">
-              {s.number}
-            </Text>
-          </View>
-        </View>
-      </Pressable>
-    ),
+    ({ item: s }: { item: QuranSurahMeta }) => <SurahNavRow s={s} theme={theme} onSelect={navigateTo} />,
     [navigateTo, theme]
   );
-
   const renderSearchHit = useCallback(
-    ({ item: hit }: { item: QuranSearchHit }) => (
-      <Pressable
-        onPress={() =>
-          navigateTo({
-            page: hit.page,
-            surah: hit.surah,
-            ayah: hit.ayah,
-            isolateSurah: false,
-          })
-        }
-        style={{
-          backgroundColor: theme.surfaceElevated,
-          borderColor: theme.border,
-        }}
-        className="rounded-2xl border p-3.5 mb-2.5"
-      >
-        <View className="flex-row items-center justify-between mb-1.5">
-          <View className="flex-row items-center gap-1.5">
-            <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
-              ص {hit.page}
-            </Text>
-            {hit.matchHintAr ? (
-              <View
-                style={{ backgroundColor: theme.sageSoftBg }}
-                className="rounded-lg px-2 py-0.5"
-              >
-                <Text style={{ color: theme.sage }} className="text-[9px] font-bold">
-                  {hit.matchHintAr}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={{ color: theme.gold }} className="text-xs font-bold">
-            {hit.surahName} • آية {hit.ayah}
-          </Text>
-        </View>
-        <Text
-          style={{
-            color: theme.textPrimary,
-            fontFamily: 'UthmanicHafs',
-            fontSize: 18,
-            lineHeight: 31,
-          }}
-          className="text-right"
-        >
-          {hit.uthmaniText}
-        </Text>
-      </Pressable>
-    ),
+    ({ item: hit }: { item: QuranSearchHit }) => <SearchHitRow hit={hit} theme={theme} onSelect={navigateTo} />,
     [navigateTo, theme]
   );
-
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View className="flex-1 bg-black/55 justify-end pt-12">

@@ -1,14 +1,18 @@
 import { useRouter } from 'expo-router';
 import { Bell, BookOpen, Compass, HandHeart, Lock, ShieldCheck, Sparkles } from 'lucide-react-native';
-import React from 'react';
+import React, { useState } from 'react';
+import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { Pressable, Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useNafsiCardShapeClass, useNafsiTheme } from '@/constants/theme';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 
 export function ExploreEssentialCards({ leftForAllahCount = 0 }: { leftForAllahCount?: number }) {
   const theme = useNafsiTheme();
+  const cardShape = useNafsiCardShapeClass();
+  const [oemGuideOpen, setOemGuideOpen] = useState(false);
   const router = useRouter();
-  const { notificationsGranted, exactAlarmGranted, requestAllReadiness, openBatteryOptimizationSettings } = useAndroidAlarmReadiness();
+  const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
+  void cardShape;
   const alarmReady = notificationsGranted && exactAlarmGranted;
 
   return (
@@ -84,7 +88,7 @@ export function ExploreEssentialCards({ leftForAllahCount = 0 }: { leftForAllahC
           <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4">متابعة محلية خاصة بلا نقاط علنية أو مقارنة</Text>
         </Pressable>
 
-        <Pressable onPress={() => { if (!alarmReady) void requestAllReadiness(); else void openBatteryOptimizationSettings(); }} style={{ backgroundColor: theme.surface, borderColor: alarmReady ? theme.sage : theme.coral }} className="flex-1 rounded-3xl border p-3.5 gap-2 active:opacity-85">
+        <Pressable onPress={() => setOemGuideOpen(true)} style={{ backgroundColor: theme.surface, borderColor: alarmReady ? theme.sage : theme.coral }} className="flex-1 rounded-3xl border p-3.5 gap-2 active:opacity-85">
           <View className="flex-row items-center justify-between">
             <Text style={{ color: alarmReady ? theme.sage : theme.coral }} className="text-[10px] font-bold">{alarmReady ? 'مُؤمّن' : 'يحتاج ضبطاً'}</Text>
             <View style={{ backgroundColor: alarmReady ? theme.sageSoftBg : theme.coralSoftBg }} className="w-9 h-9 rounded-2xl items-center justify-center">
@@ -95,6 +99,7 @@ export function ExploreEssentialCards({ leftForAllahCount = 0 }: { leftForAllahC
           <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4">{alarmReady ? 'اضغط لمراجعة استثناء البطارية' : 'اضغط لتفعيل الإشعارات والمنبه'}</Text>
         </Pressable>
       </View>
+    <OemAdhanGuideModal visible={oemGuideOpen} onClose={() => setOemGuideOpen(false)} />
     </View>
   );
 }

@@ -30,6 +30,7 @@ import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { useNafsiTheme } from '@/constants/theme';
 import { completeOAuthCallbackUrl } from '@/lib/auth';
 import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
+import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usePresenceStore } from '@/store/usePresenceStore';
@@ -39,6 +40,9 @@ if (Platform.OS !== 'web' && !I18nManager.isRTL) {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
 }
+const TextDefaults = Text as unknown as { defaultProps?: { maxFontSizeMultiplier?: number } };
+if (!TextDefaults.defaultProps) TextDefaults.defaultProps = {};
+TextDefaults.defaultProps.maxFontSizeMultiplier = MAX_ARABIC_FONT_SCALE;
 
 const queryClient = new QueryClient({
   defaultOptions: {

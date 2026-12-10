@@ -2,6 +2,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Bell, MapPin, Play, Square } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
+import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
 import { useStopPreviewOnBackground } from '@/hooks/useStopPreviewOnBackground';
@@ -37,6 +38,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setAdhanEnabled = useAppPrefsStore((s) => s.setAdhanEnabled);
   const setMuezzin = useAppPrefsStore((s) => s.setMuezzin);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [oemGuideOpen, setOemGuideOpen] = useState(false);
   const previewPlayer = useAudioPlayer(null);
   const isPreviewPlaying = useAudioPlayerStatus(previewPlayer).playing;
 
@@ -103,8 +105,12 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
         <Pressable onPress={() => { void triggerTestAdhanNotification(muezzin).then((ok) => setStatusMsg(ok ? 'سيصل إشعار تجريبي خلال 3ث.' : 'فعّل إذن الإشعارات.')); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2">
           <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">إشعار 3ث</Text>
         </Pressable>
+        <Pressable onPress={() => setOemGuideOpen(true)} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-2.5 py-2">
+          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">دليل هاتفك</Text>
+        </Pressable>
       </View>
       {statusMsg ? <Text style={{ color: theme.sage }} className="text-[11px] text-right font-semibold">{statusMsg}</Text> : null}
+      <OemAdhanGuideModal visible={oemGuideOpen} onClose={() => setOemGuideOpen(false)} />
     </View>
   );
 }

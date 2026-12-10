@@ -17,6 +17,11 @@ export function resolveNafsiPalette(appThemeId: AppThemeId, systemScheme: 'light
   return NAFSI_THEME_PRESETS[appThemeId] ?? NAFSI_DARK_PALETTE;
 }
 
+export function useNafsiCardShapeClass(): string {
+  const shape = useAppPrefsStore((s) => s.cardShapePreset);
+  return shape === 'islamic_framed' ? 'rounded-xl border-2' : 'rounded-3xl border';
+}
+
 export function useNafsiTheme(): NafsiThemePalette {
   const systemScheme = useColorScheme();
   const appThemeId = useAppPrefsStore((s) => s.appThemeId);

@@ -6,6 +6,7 @@ export type LocationMode = 'manual_city' | 'auto_once';
 export type AsrJuristicMode = 'shafi' | 'hanafi';
 export type GraphicsQuality = 'high_3d' | 'balanced' | 'battery_saver';
 export type StartupScreen = 'nafsi_scene' | 'quran';
+export type CardShapePreset = 'modern_soft' | 'islamic_framed';
 export type PreReminderMinutes = 0 | 5 | 10 | 15;
 export type IqamahReminderMinutes = 0 | 10 | 15 | 20;
 
@@ -25,7 +26,7 @@ export interface AppPrefsState {
   quranLineHeightMultiplier: number; dailyWirdTargetPages: number;
   hapticOnEachTasbih: boolean; hapticOnMilestone: boolean; rotateAfterPrayerFormulas: boolean;
   showPhalangesGuide: boolean; biometricLockEnabled: boolean; discreetHideCounters: boolean; contributeUmmahPulse: boolean;
-  appThemeId: AppThemeId; syncMushafWithAppTheme: boolean; graphicsQuality: GraphicsQuality;
+  appThemeId: AppThemeId; cardShapePreset: CardShapePreset; syncMushafWithAppTheme: boolean; graphicsQuality: GraphicsQuality;
   reduceMotion: boolean; startupScreen: StartupScreen;
   togglePreferredSound: () => void; setAdhanEnabled: (val: boolean) => void;
   setPreReminderEnabled: (val: boolean) => void; setMuezzin: (val: MuezzinChoice) => void;

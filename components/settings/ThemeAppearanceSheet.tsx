@@ -4,10 +4,13 @@ import { Pressable, Text, View } from 'react-native';
 import { SettingsBottomSheet, SettingToggleRow } from '@/components/settings/SettingsPrimitives';
 import { APP_THEME_LIST, useNafsiTheme } from '@/constants/theme';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
-import type { GraphicsQuality, StartupScreen } from '@/types/settings';
+import type { CardShapePreset, GraphicsQuality, StartupScreen } from '@/types/settings';
 
 const QUALITIES: { id: GraphicsQuality; label: string }[] = [
-  { id: 'high_3d', label: 'عالية 3D' }, { id: 'balanced', label: 'متوازنة' }, { id: 'battery_saver', label: 'توفير البطارية' },
+  { id: 'high_3d', label: 'المشهد التفاعلي' }, { id: 'balanced', label: 'متوازن' }, { id: 'battery_saver', label: 'العرض الهادئ' },
+];
+const CARD_SHAPES: { id: CardShapePreset; label: string }[] = [
+  { id: 'modern_soft', label: 'حواف ناعمة عصرية' }, { id: 'islamic_framed', label: 'إطار هندسي إسلامي' },
 ];
 const STARTUPS: { id: StartupScreen; label: string }[] = [
   { id: 'nafsi_scene', label: 'مشهد «نفسي»' }, { id: 'quran', label: 'المصحف الشريف' },
@@ -16,6 +19,7 @@ const STARTUPS: { id: StartupScreen; label: string }[] = [
 export function ThemeAppearanceSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useNafsiTheme();
   const appThemeId = useAppPrefsStore((s) => s.appThemeId);
+  const cardShapePreset = useAppPrefsStore((s) => s.cardShapePreset);
   const syncMushaf = useAppPrefsStore((s) => s.syncMushafWithAppTheme);
   const graphicsQuality = useAppPrefsStore((s) => s.graphicsQuality);
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
@@ -62,6 +66,15 @@ export function ThemeAppearanceSheet({ visible, onClose }: { visible: boolean; o
       </View>
 
       <SettingToggleRow label="المؤثرات الصوتية الهادئة (دون موسيقى)" value={preferredSoundEnabled} onValueChange={togglePreferredSound} />
+      <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right mb-1.5">شكل البطاقات</Text>
+      <View className="flex-row gap-2 mb-3">
+        {CARD_SHAPES.map((cs) => (
+          <Pressable key={cs.id} onPress={() => updatePrefs({ cardShapePreset: cs.id })} style={{ backgroundColor: cardShapePreset === cs.id ? theme.gold : theme.surface, borderColor: cardShapePreset === cs.id ? theme.gold : theme.border }} className="flex-1 rounded-xl border py-2 items-center">
+            <Text style={{ color: cardShapePreset === cs.id ? theme.onGold : theme.textPrimary }} className="text-[11px] font-bold">{cs.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       <SettingToggleRow label="مزامنة لون المصحف تلقائياً مع النمط" value={syncMushaf} onValueChange={(v) => updatePrefs({ syncMushafWithAppTheme: v })} />
 
       <Pressable onPress={() => setShowAdv((v) => !v)} className="flex-row items-center justify-between py-3">

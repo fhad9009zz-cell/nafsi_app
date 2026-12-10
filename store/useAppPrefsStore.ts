@@ -23,7 +23,7 @@ const DEFAULT_VALUES = {
   quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4,
   hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
   showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
-  appThemeId: 'auto_system' as AppThemeId, syncMushafWithAppTheme: true,
+  appThemeId: 'auto_system' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: true,
   graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const,
 };
 

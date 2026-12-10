@@ -100,7 +100,7 @@ export function QuranSettingsSheet({ visible, onClose }: { visible: boolean; onC
 
       <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 gap-2 mt-1">
         <View className="flex-row items-center justify-between"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">حالة المصحف والتفسير المحلي</Text><Database size={14} color={theme.sage} /></View>
-        <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right">مصحف المدينة KFGQPC V2.2 والميسر أوفلاين بالكامل ✓{cacheCount > 0 ? ` • مخزن إضافياً: ${cacheCount} آية` : ''}</Text>
+        <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right">مصحف المدينة المعتمد والتفسير الميسر محفوظان بالكامل على الجهاز ✓{cacheCount > 0 ? ` • مخزن إضافياً: ${cacheCount} آية` : ''}</Text>
         {cacheCount > 0 ? (
           <Pressable onPress={() => { void clearCache(); }} style={{ backgroundColor: theme.coralSoftBg }} className="rounded-xl py-2 flex-row items-center justify-center gap-1.5"><Trash2 size={13} color={theme.coral} /><Text style={{ color: theme.coral }} className="text-xs font-bold">تفريغ ذاكرة التفاسير الإضافية</Text></Pressable>
         ) : null}
