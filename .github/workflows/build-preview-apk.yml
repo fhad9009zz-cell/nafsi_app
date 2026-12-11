@@ -6,6 +6,7 @@ on:
 jobs:
   build_preview_apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       CI: "1"
     steps:
@@ -18,25 +19,29 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Setup Android SDK 35 and NDK 28
+      - name: Setup swap and Android SDK 35
         run: |
+          (sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile) || true
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           MGR=$(find "$SDK/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)
-          test -x "$MGR"
           echo "$(dirname "$MGR")" >> "$GITHUB_PATH"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           yes | "$MGR" --licenses >/dev/null || true
           yes | "$MGR" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.0.13004108"
           yes | "$MGR" --licenses >/dev/null || true
-          ls -d "$SDK/platforms/android-35" "$SDK/ndk/28.0.13004108"
       - run: npm ci --legacy-peer-deps
       - run: echo "/// <reference types=\"expo/types\" />" > expo-env.d.ts && node scripts/verify-handoff.mjs && node scripts/audit-app.mjs
       - run: npx expo prebuild --platform android --clean --non-interactive
-      - run: ls -lh android/app/src/main/res/raw/
-      - name: Build APK
-        run: cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+      - name: Optimize Gradle for arm64-v8a preview
+        run: |
+          sed -i "s/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/" android/gradle.properties
+          sed -i "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m/" android/gradle.properties
+          grep -E "reactNativeArchitectures|org.gradle.jvmargs|enableMinify|Shrink" android/gradle.properties
+          ls -lh android/app/src/main/res/raw/
+      - name: Build APK (arm64-v8a)
+        run: cd android && ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a
       - name: Sign and package APK
         run: |
           APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
