@@ -32,7 +32,7 @@ jobs:
           yes | "$MGR" --licenses >/dev/null || true
           ls -d "$SDK/platforms/android-35" "$SDK/ndk/28.0.13004108"
       - run: npm ci --legacy-peer-deps
-      - run: node scripts/verify-handoff.mjs && node scripts/audit-app.mjs
+      - run: echo "/// <reference types=\"expo/types\" />" > expo-env.d.ts && node scripts/verify-handoff.mjs && node scripts/audit-app.mjs
       - run: npx expo prebuild --platform android --clean --non-interactive
       - run: ls -lh android/app/src/main/res/raw/
       - name: Build APK
