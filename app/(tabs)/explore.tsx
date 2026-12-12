@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   BookOpen,
   Compass,
@@ -8,11 +8,12 @@ import {
   Sparkles,
   X,
 } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExploreSearchResultsList } from '@/components/discovery/ExploreSearchResultsList';
+import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
 import { ExploreEssentialCards } from '@/components/discovery/ExploreEssentialCards';
 import { ExploreShieldCards } from '@/components/discovery/ExploreShieldCards';
 import { useNafsiTheme } from '@/constants/theme';
@@ -23,6 +24,7 @@ import {
 } from '@/lib/exploreUniversalSearch';
 import { shareAppReferralAsync } from '@/lib/externalShare';
 import { getSurahMeta } from '@/lib/quranDb';
+import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useQuranStore } from '@/store/useQuranStore';
 
@@ -48,6 +50,16 @@ export default function ExploreTab() {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<ExploreScope>('all');
   const [results, setResults] = useState<ExploreSearchResult[]>([]);
+  const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
+  const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
+
+  const refreshWird = useCallback(() => {
+    void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {});
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    refreshWird();
+  }, [refreshWird]));
 
   useEffect(() => {
     let active = true;
@@ -277,6 +289,41 @@ export default function ExploreTab() {
           </View>
         </Pressable>
 
+        {wirdSummary ? (
+          <View style={{ backgroundColor: theme.surface, borderColor: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="rounded-3xl border p-4 mb-3.5 gap-2.5">
+            <View className="flex-row-reverse items-center justify-between gap-2">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">خطة الختمة والورد: {wirdSummary.presetTitleAr}</Text>
+              <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-2.5 py-0.5">
+                <Text style={{ color: theme.gold }} className="text-[10px] font-black">الأوراد المنجزة: {wirdSummary.completedWirdsCount}</Text>
+              </View>
+            </View>
+            <View className="flex-row-reverse items-center justify-between">
+              <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">نطاق اليوم: ص {wirdSummary.startPage}–{wirdSummary.targetEndPage}</Text>
+              <Text style={{ color: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="text-[11px] font-black">
+                {wirdSummary.isCompletedToday ? '✓ أُنجز ورد اليوم' : 'المنجز ' + wirdSummary.readPagesToday + ' ص (' + wirdSummary.progressPct + '%) • المتبقي ' + wirdSummary.remainingPages + ' ص'}
+              </Text>
+            </View>
+            <View style={{ backgroundColor: theme.surfaceElevated }} className="h-2 w-full rounded-full overflow-hidden">
+              <View style={{ width: (wirdSummary.isCompletedToday ? 100 : wirdSummary.progressPct) + '%', backgroundColor: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="h-full rounded-full" />
+            </View>
+            <View className="flex-row-reverse items-center gap-2">
+              {!wirdSummary.isCompletedToday ? (
+                <Pressable onPress={() => router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage), ...(wirdSummary.pausedSurah && wirdSummary.pausedAyah ? { surah: String(wirdSummary.pausedSurah), ayah: String(wirdSummary.pausedAyah) } : {}), wirdMin: String(wirdSummary.startPage), wirdMax: String(wirdSummary.targetEndPage) } })} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-2xl py-2 items-center">
+                  <Text style={{ color: theme.onGold }} className="text-xs font-black">متابعة من ص {wirdSummary.resumePage}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => setWirdPickerOpen(true)} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3.5 py-2 items-center">
+                <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تعديل الخطة</Text>
+              </Pressable>
+              {!wirdSummary.isCompletedToday ? (
+                <Pressable onPress={() => { void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {}); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl px-3.5 py-2 items-center">
+                  <Text className="text-white text-xs font-black">إتمام اليوم</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
         <View className="flex-row-reverse flex-wrap justify-between gap-y-3 mb-3">
           <Pressable onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })} style={{ backgroundColor: theme.surface, borderColor: theme.sage, width: '48.5%' }} className="rounded-3xl border p-3.5 gap-2 active:opacity-85">
             <View className="flex-row-reverse items-center justify-between">
@@ -353,6 +400,7 @@ export default function ExploreTab() {
           <ExploreShieldCards leftForAllahCount={leftForAllahCount} />
         </View>
       </ScrollView>
+      <QuickWirdPickerModal visible={wirdPickerOpen} currentPages={wirdSummary?.dailyPages ?? 4} onUpdated={setWirdSummary} onClose={() => setWirdPickerOpen(false)} />
     </SafeAreaView>
   );
 }

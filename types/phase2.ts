@@ -42,7 +42,7 @@ export interface SmartActionWindow {
   disputeNote?: string;
   expiresAtMs?: number;
   accentTone: 'sage' | 'gold' | 'sky' | 'violet';
-  actionRoute?: '/quran' | '/duas' | '/tasbih' | '/explore' | '/verify' | '/gaze' | '/modesty' | '/ruqyah';
+  actionRoute?: '/quran' | '/duas' | '/tasbih' | '/explore' | '/verify' | '/gaze' | '/modesty' | '/ruqyah' | '/fasting';
   actionTab?: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
   actionParams?: Record<string, string>;
   actionLabelAr?: string;

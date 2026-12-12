@@ -296,7 +296,9 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   const isFridayWindow = isThursdayNight || (weekday === 5 && nowMs < maghribMs);
   const isFridayLastHour = weekday === 5 && nowMs >= asrMs && nowMs < maghribMs;
   const isMondayOrThursday = weekday === 1 || weekday === 4;
+  const isPrepMondayOrThursday = (weekday === 0 && nowMs >= maghribMs) || (weekday === 3 && nowMs >= maghribMs);
   const isWhiteDay = hijriDay === 13 || hijriDay === 14 || hijriDay === 15;
+  const isPrepWhiteDay = (hijriDay === 12 || hijriDay === 13 || hijriDay === 14) && nowMs >= maghribMs;
 
   const isDhulHijjahTen = hijriMonthIndex === 11 && hijriDay >= 1 && hijriDay <= 9;
   const isArafahDay = hijriMonthIndex === 11 && hijriDay === 9;
@@ -308,8 +310,11 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   if (weekday === 4) specialDayBadges.push(isThursdayNight ? 'الخميس • ليلة الجمعة' : 'الخميس (تُعرض الأعمال)');
   else if (weekday === 5 && nowMs < maghribMs) specialDayBadges.push('يوم الجمعة المبارك');
   else if (weekday === 1) specialDayBadges.push('الإثنين (سنة الصيام)');
+  else if (weekday === 0 && nowMs >= maghribMs) specialDayBadges.push('ليلة الإثنين (استعداد للصيام)');
+  else if (weekday === 3 && nowMs >= maghribMs) specialDayBadges.push('ليلة الخميس (استعداد للصيام)');
   if (isFridayLastHour) specialDayBadges.push('ساعة الإجابة');
   if (isWhiteDay) specialDayBadges.push('الأيام البيض');
+  else if (isPrepWhiteDay) specialDayBadges.push('ليلة الأيام البيض (صيام الغد)');
   if (overrides?.isTraveler) specialDayBadges.unshift('وضع المسافر (رخصة القصر)');
   if (overrides?.isExcuseMode) specialDayBadges.unshift('العذر الشرعي (الذكر والدعاء)');
 
@@ -459,14 +464,16 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
       actionRoute: '/duas', actionTab: 'adhkar', actionParams: { tab: 'adhkar' }, actionLabelAr: 'أذكار المساء',
     });
   }
-  if (isMondayOrThursday || isWhiteDay || isDhulHijjahTen || isAshuraWindow) {
+  if (isMondayOrThursday || isWhiteDay || isDhulHijjahTen || isAshuraWindow || isPrepMondayOrThursday || isPrepWhiteDay) {
+    const isEveningPrepOnly = !(isMondayOrThursday || isWhiteDay || isDhulHijjahTen || isAshuraWindow);
     activeWindows.push({
-      id: 'seasonal_fiqh_fast', titleAr: 'موسم طاعة وصيام: دليلك الفقهي المختصر',
-      subtitleAr: 'أحكام الصيام والنية والمفطرات والطهارة من فتاوى اللجنة الدائمة وابن باز وابن عثيمين',
+      id: 'seasonal_fiqh_fast',
+      titleAr: isEveningPrepOnly ? 'ليلة صيام مبارك: تبييت النية والسحور' : 'موسم طاعة وصيام: دليلك الفقهي المختصر',
+      subtitleAr: isEveningPrepOnly ? 'يستحب السحور وتبييت النية؛ يصح جمع نية التطوع دون القضاء الواجب (ابن باز)' : 'أحكام الصيام والنية والمفطرات والطهارة من فتاوى اللجنة الدائمة وابن باز وابن عثيمين',
       timeRangeLabel: specialDayBadges.join(' • ') || 'يوم فاضل',
       hadithText: '«تُعرض الأعمال يوم الإثنين والخميس فأحب أن يُعرض عملي وأنا صائم».',
       sourceCitation: 'الترمذي (747 - صحيح) وفتاوى اللجنة الدائمة', grade: 'sahih', accentTone: 'sage',
-      actionRoute: '/verify', actionParams: { cat: 'fiqh_worship' }, actionLabelAr: 'دليلك الفقهي',
+      actionRoute: isEveningPrepOnly ? '/fasting' : '/verify', actionParams: isEveningPrepOnly ? undefined : { cat: 'fiqh_worship' }, actionLabelAr: isEveningPrepOnly ? 'مؤشرات الصيام' : 'دليلك الفقهي',
     });
   }
   if (isNightSleepTime) {

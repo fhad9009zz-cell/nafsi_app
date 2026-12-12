@@ -58,6 +58,7 @@ interface QuranAudioState {
     reciterId: QuranReciterId;
   }) => void;
   togglePlayPause: () => void;
+  skipAyah: (direction: 1 | -1) => void;
   stopAudio: () => void;
   switchReciterLive: (reciterId: QuranReciterId) => void;
   setGapStyle: (style: GapStyle) => void;
@@ -190,6 +191,18 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
         action: isPlaying ? 'pause' : 'resume',
       },
     });
+  },
+
+  skipAyah: (direction) => {
+    const { isActive, activeAyah, reciterId, mode } = get();
+    if (!isActive || !activeAyah) return;
+    void import('@/lib/quranDb').then(async ({ getAyahNeighbor }) => {
+      const neighbor = await getAyahNeighbor(activeAyah.surah, activeAyah.ayah, direction);
+      const latest = get();
+      if (!neighbor || !latest.isActive) return;
+      if (mode === 'single_ayah') latest.playSingleAyah(neighbor, reciterId);
+      else latest.startContinuousFrom(neighbor, reciterId);
+    }).catch(() => {});
   },
 
   stopAudio: () => {

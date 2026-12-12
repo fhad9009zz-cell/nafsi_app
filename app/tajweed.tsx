@@ -32,7 +32,10 @@ export default function TajweedJourneyScreen() {
   const isPlaying = useQuranAudioStore((s) => s.isPlaying);
   const isAudioLoading = useQuranAudioStore((s) => s.isLoading);
   const activeAyah = useQuranAudioStore((s) => s.activeAyah);
+  const gapStyle = useQuranAudioStore((s) => s.gapStyle);
+  const setGapStyle = useQuranAudioStore((s) => s.setGapStyle);
   const stopAudio = useQuranAudioStore((s) => s.stopAudio);
+  const [defaultRate, setDefaultRate] = useState<0.75 | 1>(1);
 
   const [unlockedStage, setUnlockedStage] = useState(1);
   const [selectedStage, setSelectedStage] = useState(1);
@@ -53,7 +56,7 @@ export default function TajweedJourneyScreen() {
   const exampleAyahs = useMemo(() => stageDef.examples.map((ex) => ({ ex, record: getAyahRangeSync(ex.surah, ex.ayah, ex.ayah)[0] ?? null })), [stageDef]);
   useEffect(() => { stageDef.examples.forEach((ex) => { void prefetchAyahAudioAsync(reciterId, ex.surah, ex.ayah).catch(() => {}); }); }, [stageDef, reciterId]);
 
-  const playExample = (surah: number, ayah: number, rate: 0.75 | 1) => {
+  const playExample = (surah: number, ayah: number, rate: 0.75 | 1 = defaultRate) => {
     void Haptics.selectionAsync().catch(() => {});
     setActiveTapKey(`${surah}:${ayah}:${rate}`);
     const rec = getAyahRangeSync(surah, ayah, ayah)[0];
@@ -123,6 +126,24 @@ export default function TajweedJourneyScreen() {
                 </Pressable>
               );
             })}
+          </View>
+          <View className="flex-row-reverse gap-1.5">
+            <Pressable onPress={() => setGapStyle('gapless')} style={{ backgroundColor: gapStyle === 'gapless' ? theme.sage : theme.surfaceElevated, borderColor: gapStyle === 'gapless' ? theme.sage : theme.border }} className="flex-1 rounded-xl border py-2 items-center">
+              <Text style={{ color: gapStyle === 'gapless' ? '#FFF' : theme.textPrimary }} className="text-[10px] font-bold">ترتيل متصل بلا توقف</Text>
+            </Pressable>
+            <Pressable onPress={() => setGapStyle('pause_after_ayah')} style={{ backgroundColor: gapStyle === 'pause_after_ayah' ? theme.gold : theme.surfaceElevated, borderColor: gapStyle === 'pause_after_ayah' ? theme.gold : theme.border }} className="flex-1 rounded-xl border py-2 items-center">
+              <Text style={{ color: gapStyle === 'pause_after_ayah' ? '#FFF' : theme.textPrimary }} className="text-[10px] font-bold">وقفة للترديد بعد كل آية</Text>
+            </Pressable>
+          </View>
+          <View className="flex-row-reverse items-center justify-between gap-2">
+            <View className="flex-row-reverse gap-1.5">
+              {([0.75, 1] as const).map((spd) => (
+                <Pressable key={spd} onPress={() => setDefaultRate(spd)} style={{ backgroundColor: defaultRate === spd ? theme.sage : theme.surfaceElevated, borderColor: defaultRate === spd ? theme.sage : theme.border }} className="rounded-xl border px-3 py-1">
+                  <Text style={{ color: defaultRate === spd ? '#FFF' : theme.textPrimary }} className="text-[10px] font-bold">{spd === 0.75 ? 'تعليمي بطيء 0.75×' : 'طبيعي 1.0×'}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">السرعة الافتراضية للتدريب:</Text>
           </View>
           <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold text-right">قارئ الترتيل والتعليم:</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row-reverse', gap: 6 }}>

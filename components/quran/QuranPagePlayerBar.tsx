@@ -1,5 +1,7 @@
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Pause,
   Play,
   Repeat,
@@ -76,6 +78,7 @@ export function QuranPagePlayerBar({
   const startContinuousFrom = useQuranAudioStore((s) => s.startContinuousFrom);
   const startHifzLoop = useQuranAudioStore((s) => s.startHifzLoop);
   const togglePlayPause = useQuranAudioStore((s) => s.togglePlayPause);
+  const skipAyah = useQuranAudioStore((s) => s.skipAyah);
   const stopAudio = useQuranAudioStore((s) => s.stopAudio);
   const switchReciterLive = useQuranAudioStore((s) => s.switchReciterLive);
   const setGapStyle = useQuranAudioStore((s) => s.setGapStyle);
@@ -155,16 +158,36 @@ export function QuranPagePlayerBar({
           </Pressable>
 
           {isActive ? (
-            <Pressable
-              onPress={stopAudio}
-              style={{ backgroundColor: 'rgba(194, 109, 91, 0.16)' }}
-              className="flex-row items-center gap-1 rounded-xl px-2 py-1.5"
-            >
-              <Square size={11} color="#C26D5B" />
-              <Text style={{ color: '#C26D5B' }} className="text-[10px] font-bold">
-                إيقاف
-              </Text>
-            </Pressable>
+            <>
+              <Pressable
+                onPress={() => skipAyah(-1)}
+                accessibilityRole="button"
+                accessibilityLabel="الآية السابقة"
+                style={{ backgroundColor: 'rgba(0, 0, 0, 0.06)' }}
+                className="w-7 h-7 rounded-xl items-center justify-center"
+              >
+                <ChevronRight size={13} color={inkColor} />
+              </Pressable>
+              <Pressable
+                onPress={() => skipAyah(1)}
+                accessibilityRole="button"
+                accessibilityLabel="الآية التالية"
+                style={{ backgroundColor: 'rgba(0, 0, 0, 0.06)' }}
+                className="w-7 h-7 rounded-xl items-center justify-center"
+              >
+                <ChevronLeft size={13} color={inkColor} />
+              </Pressable>
+              <Pressable
+                onPress={stopAudio}
+                style={{ backgroundColor: 'rgba(194, 109, 91, 0.16)' }}
+                className="flex-row items-center gap-1 rounded-xl px-2 py-1.5"
+              >
+                <Square size={11} color="#C26D5B" />
+                <Text style={{ color: '#C26D5B' }} className="text-[10px] font-bold">
+                  إيقاف
+                </Text>
+              </Pressable>
+            </>
           ) : (
             <Pressable
               onPress={() => setHifzOpen(true)}

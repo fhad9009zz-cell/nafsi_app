@@ -14,7 +14,6 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo } from 'react';
 import {
   ActivityIndicator,
-  AppState,
   I18nManager,
   Platform,
   Text,
@@ -34,6 +33,7 @@ import { startCloudSyncWatchers, syncUserProgressWithCloudAsync } from '@/lib/cl
 import { registerTaskInteractiveCategoriesAsync, rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
 import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
+import { startProactiveEngineLifecycle } from '@/lib/proactiveEngine';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -92,13 +92,14 @@ function RootNavigatorShell() {
     const unsubscribeAuth = initializeAuth();
     const unsubscribePresence = initializePresenceLifecycle();
     const unsubscribeCloudSync = startCloudSyncWatchers();
+    const unsubscribeProactive = startProactiveEngineLifecycle();
     const dbWarmTimer = setTimeout(() => {
       void ensureQuranDatabaseReady();
       void syncAutoLocationIfPermittedAsync().catch(() => {});
       void registerTaskInteractiveCategoriesAsync().catch(() => {});
       void rescheduleIfPermittedSilentAsync().catch(() => {});
     }, 120);
-    const appSub = AppState.addEventListener('change', (st) => { if (st === 'active') void rescheduleIfPermittedSilentAsync().catch(() => {}); });
+
 
     const handleDeepLink = (url: string | null) => {
       if (!url) return;
@@ -127,7 +128,7 @@ function RootNavigatorShell() {
       unsubscribeAuth();
       unsubscribePresence();
       unsubscribeCloudSync();
-      appSub.remove();
+      unsubscribeProactive();
       linkSub.remove();
     };
   }, [

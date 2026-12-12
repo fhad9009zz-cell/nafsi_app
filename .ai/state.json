@@ -89,6 +89,12 @@
       "name": "إقفال الدفعة 5 وتدقيق الحزم والبحث الذكي والصدقات والمصحف والمجالس",
       "status": "completed",
       "notes": "تطوير التصنيف الحديثي الثلاثي في sadaqahData وsadaqah.tsx، إصلاح التكرار اللانهائي وJSONP في verifyHybridEngine.ts وسباق الإدخال في verify.tsx، ترقية smartFuzzySearch وexploreUniversalSearch، تلاشي الأذكار المكتملة مع سجل منجزات مطوي وفصل العرضية في AdhkarCategoryGrid.tsx، بطاقة مقارنة التلوين الموضوعي في QuranOptionsModal.tsx، إصلاح سباق صفحات quran.tsx، تحديث welcome.tsx، إزالة three/@react-three/react-native-webview مع مزامنة package-lock.json، وتوحيد scheme: nafsi في app.json."
+    },
+    {
+      "id": 19.7,
+      "name": "المحرك الاستباقي الموحّد وتكامل الختمة في الاكتشاف وأزرار التنقل الصوتي",
+      "status": "completed",
+      "notes": "بناء lib/proactiveEngine.ts وربطه في _layout.tsx (التنبؤ بالسياق وحفظ الخروج واستباق السورة التالية وتنبيهات مغرب الأحد/الأربعاء والأيام البيض)، إصلاح استباق نهاية السورة في quranAudioDualQueue.ts، إدراج بطاقة الختمة والورد في explore.tsx، إضافة skipAyah وأزرار السابق/التالي في المشغّل والمنبثق العائم، خيارات الترتيل والسرعة في tajweed.tsx، وتمرير hijriDayOffset لـ SkiaHeroStage.native.tsx."
     }
   ],
   "preview_apk_authorized_by_owner": true

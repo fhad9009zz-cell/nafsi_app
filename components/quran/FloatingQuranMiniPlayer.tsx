@@ -1,5 +1,5 @@
 import { useRouter, useSegments } from 'expo-router';
-import { BookOpen, Pause, Play, Square, Volume2 } from 'lucide-react-native';
+import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, Square, Volume2 } from 'lucide-react-native';
 import React from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ export function FloatingQuranMiniPlayer() {
   const reciterId = useQuranAudioStore((s) => s.reciterId);
   const activeAyah = useQuranAudioStore((s) => s.activeAyah);
   const togglePlayPause = useQuranAudioStore((s) => s.togglePlayPause);
+  const skipAyah = useQuranAudioStore((s) => s.skipAyah);
   const stopAudio = useQuranAudioStore((s) => s.stopAudio);
 
   const firstSeg = segments[0];
@@ -80,6 +81,26 @@ export function FloatingQuranMiniPlayer() {
             ) : (
               <Play size={15} color="#FFFFFF" />
             )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => skipAyah(-1)}
+            accessibilityRole="button"
+            accessibilityLabel="الآية السابقة"
+            style={{ backgroundColor: theme.surfaceElevated }}
+            className="w-8 h-9 rounded-xl items-center justify-center"
+          >
+            <ChevronRight size={15} color={theme.textPrimary} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => skipAyah(1)}
+            accessibilityRole="button"
+            accessibilityLabel="الآية التالية"
+            style={{ backgroundColor: theme.surfaceElevated }}
+            className="w-8 h-9 rounded-xl items-center justify-center"
+          >
+            <ChevronLeft size={15} color={theme.textPrimary} />
           </Pressable>
         </View>
 

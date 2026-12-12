@@ -97,9 +97,16 @@ export async function prepareStandbyAyah(params: {
   reciterId: QuranReciterId;
 }) {
   const { rt, sessionSeq, standbySlot, standbyPlayer, surah, nextAyah, reciterId } = params;
-  if (!getEveryAyahUrl(reciterId, surah, nextAyah)) return;
-  void prefetchAyahAudioAsync(reciterId, surah, nextAyah + 1).catch(() => {});
-  void prefetchAyahAudioAsync(reciterId, surah, nextAyah + 2).catch(() => {});
+  const surahAyahCount = getSurahMeta(surah).ayahCount;
+  if (nextAyah > surahAyahCount || !getEveryAyahUrl(reciterId, surah, nextAyah)) return;
+  for (const offset of [1, 2]) {
+    const target = nextAyah + offset;
+    if (target <= surahAyahCount) {
+      void prefetchAyahAudioAsync(reciterId, surah, target).catch(() => {});
+    } else if (surah < 114) {
+      void prefetchAyahAudioAsync(reciterId, surah + 1, target - surahAyahCount).catch(() => {});
+    }
+  }
   await prefetchAyahAudioAsync(reciterId, surah, nextAyah);
   if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
 

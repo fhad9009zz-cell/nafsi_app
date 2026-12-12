@@ -29,6 +29,7 @@ export const SkiaHeroStage = memo(function SkiaHeroStage({
 }: SkiaHeroStageProps) {
   const { width: winW, height: winH } = useWindowDimensions();
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
+  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
   const lightMode = shouldPreferLightSkia(useAppPrefsStore((s) => s.graphicsQuality), reduceMotion);
   const [boxSize, setBoxSize] = useState({ width: winW || 390, height: winH || 800 });
   const [isFocused, setIsFocused] = useState(true); const [isActive, setIsActive] = useState(true);
@@ -55,7 +56,7 @@ export const SkiaHeroStage = memo(function SkiaHeroStage({
 
   const isNight = phase === 'night' || phase === 'last_third_night' || phase === 'fajr_dawn';
   const palette = useMemo(() => getSkyPalette(phase, evolutionLevel), [phase, evolutionLevel]);
-  const season = useMemo(() => computeSeasonAtmosphere(latitude, new Date(), phase), [latitude, phase]);
+  const season = useMemo(() => computeSeasonAtmosphere(latitude, new Date(), phase, hijriDayOffset), [latitude, phase, hijriDayOffset]);
   const paletteRgba = useMemo(() => ({ top: hexToRgba(palette.top), mid: hexToRgba(palette.mid), bot: hexToRgba(palette.bottom), glow: hexToRgba(palette.glow) }), [palette]);
   const geo = useMemo(() => buildArchAndLandscape(w, h, groundY), [groundY, h, w]);
   const shaderTime = useDerivedValue(() => { 'worklet'; return animOn.value ? rawClock.value / 1000 : frozenSec.value; });
