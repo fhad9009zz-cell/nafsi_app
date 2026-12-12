@@ -121,6 +121,8 @@ const NAV_TABS: { id: NavTab; label: string }[] = [
   { id: 'waqf', label: 'الوقف والسكت' },
 ];
 
+const EMPTY_AYAH_BOOKMARKS: never[] = [];
+
 export function QuranNavigatorModal(props: QuranNavigatorModalProps) {
   if (!props.visible) return null;
   return <QuranNavigatorModalBody {...props} />;
@@ -135,7 +137,7 @@ function QuranNavigatorModalBody({
   onClose,
 }: QuranNavigatorModalProps) {
   const theme = useNafsiTheme();
-  const ayahBookmarks = useQuranStore((s) => s.ayahBookmarks ?? []);
+  const ayahBookmarks = useQuranStore((s) => s.ayahBookmarks ?? EMPTY_AYAH_BOOKMARKS);
   const [activeTab, setActiveTab] = useState<NavTab>(initialTab);
   const [surahFilter, setSurahFilter] = useState('');
   const [pageInput, setPageInput] = useState(String(currentPage));

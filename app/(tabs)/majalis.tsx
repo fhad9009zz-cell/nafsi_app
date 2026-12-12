@@ -40,7 +40,9 @@ export default function MajalisTabScreen() {
   const roundQuestions = useMemo(() => {
     const pool = MAJALIS_QUESTIONS_BANK.filter((q) => q.tier === tier);
     const list = pool.length >= 5 ? pool : [...pool, ...MAJALIS_QUESTIONS_BANK];
-    return list.slice(0, 5);
+    const count = Math.min(5, list.length);
+    const offset = list.length > 0 ? (roundNonce * 5) % list.length : 0;
+    return Array.from({ length: count }, (_, idx) => list[(offset + idx) % list.length]);
   }, [tier, roundNonce]);
 
   const enterChannel = async (code: string, nextScreen: 'radar') => {
@@ -52,7 +54,7 @@ export default function MajalisTabScreen() {
       onMembersSync: setMembers,
       onStatusChange: (st) => setIsConnected(st === 'connected'),
       onBroadcastEvent: (evt) => {
-        if (evt.kind === 'round_start') setScreen('arena');
+        if (evt.kind === 'round_start') { setOpponentScore(0); setRoundNonce((v) => v + 1); setScreen('arena'); }
         else if (evt.kind === 'answer_submit') { if (evt.userId !== myId && evt.isCorrect) setOpponentScore((s) => s + 1); setLastFeedMsg(`${evt.displayName}: ${evt.isCorrect ? 'إجابة موفقة ✓' : 'حاول في التالية'}`); }
         else if (evt.kind === 'chat_phrase') setLastFeedMsg(`${evt.displayName}: «${evt.textAr}»`);
       },
@@ -67,7 +69,7 @@ export default function MajalisTabScreen() {
       setOpponentScore(0);
       setRoundNonce((v) => v + 1);
       setScreen('arena');
-      void sendMajalisEvent({ kind: 'round_start', questionId: roundQuestions[0].id, mode: 'quiz', hostName: myName });
+      void sendMajalisEvent({ kind: 'round_start', questionId: roundQuestions[0]?.id ?? 'q1', mode: 'quiz', hostName: myName });
     }, 1100);
     return () => clearTimeout(t);
   }, [screen, tier, members.length, electedHost, myId, myName, roundQuestions]);
@@ -85,7 +87,7 @@ export default function MajalisTabScreen() {
       ) : screen === 'radar' ? (
         <MajalisRadarView
           tier={tier} roomCode={roomCode} myName={myName} members={members} isConnected={isConnected}
-          onStartNow={() => { setRoundNonce((v) => v + 1); setScreen('arena'); void sendMajalisEvent({ kind: 'round_start', questionId: roundQuestions[0].id, mode: 'quiz', hostName: myName }); }}
+          onStartNow={() => { setOpponentScore(0); setRoundNonce((v) => v + 1); setScreen('arena'); void sendMajalisEvent({ kind: 'round_start', questionId: roundQuestions[0]?.id ?? 'q1', mode: 'quiz', hostName: myName }); }}
           onCancel={exitToLobby}
         />
       ) : screen === 'arena' ? (

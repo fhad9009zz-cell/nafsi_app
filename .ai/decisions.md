@@ -16,3 +16,5 @@
 
 13. **قرار المالك (تحديث 2026):** إزالة `SkiaStickman` لصالح واجهة فاتحة حديثة و`lottie-react-native` دون ذوات أرواح، واعتماد إشعار `Chronometer` في `nafsi-adhan-alarm` بدل `SYSTEM_ALERT_WINDOW`، وإبراز دخول جوجل مع إبقاء دخول الزائر الكريم.
 14. **توحيد عدد القراء:** التحقق الفعلي من مصفوفة `QURAN_RECITERS` في `lib/quranAudioTimings.ts` أكد أنها تضم 16 قارئاً نقياً معتمداً.
+
+15. **إقفال التدقيق البرمجي والمعماري (الدفعات 1–6 / 2026-12-12):** إزالة مخلفات وحزم Three.js و`react-native-webview` ومزامنة `package-lock.json` لـ CI، توحيد `"scheme": "nafsi"` في `app.json`، إصلاح محدّدات Zustand 5 في `QuranNavigatorModal`/`TafsirBottomSheet`، استعادة وضع الخلفية في `voiceReminder.ts`، تدوير أسئلة المجالس وتصفير النقاط، وإلزام بقاء `build_and_publish_locked: true` حتى يُكمل المالك إضافاته المستقبلية ويأمر بالنشر.

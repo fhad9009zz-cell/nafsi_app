@@ -80,7 +80,7 @@ export function mergeCloudSnapshots(local: CloudSyncSnapshot, remote: CloudSyncS
     majalis: { totalRounds: Math.max(local.majalis.totalRounds, remote.majalis.totalRounds), totalQuestions: Math.max(local.majalis.totalQuestions, remote.majalis.totalQuestions), totalCorrect: Math.max(local.majalis.totalCorrect, remote.majalis.totalCorrect) },
     prayerStreaks: {
       logsByDate: mergePrayerLogs(local.prayerStreaks?.logsByDate ?? {}, remote.prayerStreaks?.logsByDate ?? {}),
-      excuseDates: { ...(remote.prayerStreaks?.excuseDates ?? {}), ...(local.prayerStreaks?.excuseDates ?? {}) },
+      excuseDates: preferRemote ? { ...(local.prayerStreaks?.excuseDates ?? {}), ...(remote.prayerStreaks?.excuseDates ?? {}) } : { ...(remote.prayerStreaks?.excuseDates ?? {}), ...(local.prayerStreaks?.excuseDates ?? {}) },
       longestStreakDays: Math.max(local.prayerStreaks?.longestStreakDays ?? 0, remote.prayerStreaks?.longestStreakDays ?? 0),
     },
     prefs: { ...primary.prefs, hijriDayOffset: primary.prefs.hijriDayOffset ?? 0, voiceRemindersEnabled: primary.prefs.voiceRemindersEnabled ?? true, adhanVolume: typeof primary.prefs.adhanVolume === 'number' ? primary.prefs.adhanVolume : 1.0, manualMinuteOffsets: { ...primary.prefs.manualMinuteOffsets }, nafilahReminders: { ...primary.prefs.nafilahReminders } },

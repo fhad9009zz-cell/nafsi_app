@@ -48,11 +48,16 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setMuezzin = useAppPrefsStore((s) => s.setMuezzin);
   const adhanVolume = useAppPrefsStore((s) => s.adhanVolume);
   const setAdhanVolume = useAppPrefsStore((s) => s.setAdhanVolume);
+  const reschedTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (reschedTimerRef.current) clearTimeout(reschedTimerRef.current); }, []);
   const updateAdhanVolumeLive = (val: number) => {
     const clamped = Math.max(0.1, Math.min(1, Number(val.toFixed(1))));
-    updateAdhanVolumeLive(clamped);
+    setAdhanVolume(clamped);
     void setDefaultNativeAdhanVolumeAsync(clamped);
-    if (adhanEnabled) void rescheduleIfPermittedSilentAsync().catch(() => {});
+    if (adhanEnabled) {
+      if (reschedTimerRef.current) clearTimeout(reschedTimerRef.current);
+      reschedTimerRef.current = setTimeout(() => { void rescheduleIfPermittedSilentAsync().catch(() => {}); }, 350);
+    }
   };
   const voiceRemindersEnabled = useAppPrefsStore((s) => s.voiceRemindersEnabled);
   const setVoiceRemindersEnabled = useAppPrefsStore((s) => s.setVoiceRemindersEnabled);

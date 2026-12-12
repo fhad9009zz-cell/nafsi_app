@@ -49,7 +49,6 @@ export default function NafsiHomeTab() {
   const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
   const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
   const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
-  const voiceRemindersEnabled = useAppPrefsStore((s) => s.voiceRemindersEnabled);
   const startupPermissionsDone = useAppPrefsStore((s) => s.startupPermissionsDone);
   const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
 
@@ -195,7 +194,7 @@ export default function NafsiHomeTab() {
           {Platform.OS === 'android' && startupPermissionsDone && adhanEnabled && (!notificationsGranted || !exactAlarmGranted) ? <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه الأذان: اضغط لمراجعة إعدادات البطارية في هاتفك</Text></Pressable> : null}
         </View>
         <View pointerEvents="box-none" className="flex-1" />
-        <NafsiBottomDock theme={theme} snapshot={snapshot} todaySunnah={todaySunnah} completedWindowIds={completedWindowIds} isTodaySunnahDone={isTodaySunnahDone} dockExpanded={dockExpanded} wirdSummary={wirdSummary} onToggleDock={() => { softTap(); setDockExpanded((v) => !v); }} onToggleWindow={handleToggleWindow} onToggleSunnah={handleToggleSunnah} onResumeWird={() => { if (wirdSummary) router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage), wirdMin: String(wirdSummary.startPage), wirdMax: String(wirdSummary.targetEndPage) } }); }} onCompleteWird={handleCompleteWird} onChangeWird={() => setWirdPickerOpen(true)} onShowEvidence={setEvidencePayload} />
+        <NafsiBottomDock theme={theme} snapshot={snapshot} todaySunnah={todaySunnah} completedWindowIds={completedWindowIds} isTodaySunnahDone={isTodaySunnahDone} dockExpanded={dockExpanded} wirdSummary={wirdSummary} onToggleDock={() => { softTap(); setDockExpanded((v) => !v); }} onToggleWindow={handleToggleWindow} onToggleSunnah={handleToggleSunnah} onResumeWird={() => { if (wirdSummary) router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage), ...(wirdSummary.pausedSurah && wirdSummary.pausedAyah ? { surah: String(wirdSummary.pausedSurah), ayah: String(wirdSummary.pausedAyah) } : {}), wirdMin: String(wirdSummary.startPage), wirdMax: String(wirdSummary.targetEndPage) } }); }} onCompleteWird={handleCompleteWird} onChangeWird={() => setWirdPickerOpen(true)} onPausedWird={setWirdSummary} onShowEvidence={setEvidencePayload} />
       </SafeAreaView>
       <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { softTap(); setSelectedCityId(id); void rescheduleIfPermittedSilentAsync().catch(() => {}); }} onClose={() => setCityModalOpen(false)} />
       <OemAdhanGuideModal visible={oemAdhanOpen} onClose={() => setOemAdhanOpen(false)} />

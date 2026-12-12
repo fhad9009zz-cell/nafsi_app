@@ -1,8 +1,11 @@
 import { BookOpen, Check, Clock, SlidersHorizontal } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { NafsiThemePalette } from '@/constants/theme';
 import { pauseWirdProgressAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useQuranStore } from '@/store/useQuranStore';
 
 export function NafsiWirdCard({
   theme,
@@ -10,17 +13,24 @@ export function NafsiWirdCard({
   onResume,
   onComplete,
   onChangeWird,
+  onPaused,
 }: {
   theme: NafsiThemePalette;
   summary: WirdDailySummary;
   onResume: () => void;
   onComplete: () => void;
   onChangeWird: () => void;
+  onPaused?: (next: WirdDailySummary) => void;
 }) {
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
+  const fadeOpacity = useSharedValue(1);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pausedNote, setPausedNote] = useState(summary.isPausedToday);
-  useEffect(() => { setPausedNote(summary.isPausedToday); }, [summary.isPausedToday]);
 
+  useEffect(() => { setPausedNote(summary.isPausedToday); }, [summary.isPausedToday]);
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+
+  const animStyle = useAnimatedStyle(() => ({ opacity: fadeOpacity.value }));
   const pct = summary.progressPct ?? Math.min(100, Math.round((summary.readPagesToday / Math.max(1, summary.dailyPages)) * 100));
 
   if (summary.isCompletedToday) {
@@ -33,16 +43,26 @@ export function NafsiWirdCard({
   }
 
   const handleFadeComplete = () => {
-    Animated.timing(fadeAnim, { toValue: 0, duration: 240, useNativeDriver: true }).start(() => { onComplete(); fadeAnim.setValue(1); });
+    if (reduceMotion) { onComplete(); return; }
+    if (timerRef.current) return;
+    fadeOpacity.value = withTiming(0, { duration: 220 });
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      onComplete();
+      fadeOpacity.value = 1;
+    }, 230);
   };
 
   const handlePauseLater = () => {
     setPausedNote(true);
-    void pauseWirdProgressAsync(summary.resumePage, pct).catch(() => {});
+    const q = useQuranStore.getState();
+    const surah = q.lastPage === summary.resumePage ? q.lastSurah : undefined;
+    const ayah = q.lastPage === summary.resumePage ? q.lastAyah : undefined;
+    void pauseWirdProgressAsync(summary.resumePage, pct, surah, ayah).then((next) => onPaused?.(next)).catch(() => {});
   };
 
   return (
-    <Animated.View style={{ opacity: fadeAnim, borderTopColor: theme.border, backgroundColor: theme.goldSoftBg }} className="px-4 py-2.5 border-t gap-2">
+    <Reanimated.View style={[animStyle, { borderTopColor: theme.border, backgroundColor: theme.goldSoftBg }]} className="px-4 py-2.5 border-t gap-2">
       <View className="flex-row items-center justify-between gap-2">
         <Pressable onPress={onChangeWird} style={{ backgroundColor: theme.surface }} className="rounded-full px-2.5 py-0.5 flex-row-reverse items-center gap-1">
           <SlidersHorizontal size={10} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[10px] font-black">تغيير الورد</Text>
@@ -53,13 +73,13 @@ export function NafsiWirdCard({
         <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right font-semibold">نطاق اليوم: ص {summary.startPage}–{summary.targetEndPage}</Text>
         <Text style={{ color: theme.gold }} className="text-[10px] font-black">المنجز {summary.readPagesToday} ص ({pct}%) • المتبقي {summary.remainingPages} ص</Text>
       </View>
-      <View style={{ backgroundColor: theme.surface }} className="h-2 w-full rounded-full overflow-hidden"><View style={{ width: `${pct}%`, backgroundColor: theme.gold }} className="h-full rounded-full" /></View>
+      <View style={{ backgroundColor: theme.surface }} className="h-2 w-full rounded-full overflow-hidden"><View style={{ width: pct + '%', backgroundColor: theme.gold }} className="h-full rounded-full" /></View>
       {pausedNote ? <Text style={{ color: theme.sage }} className="text-[10px] font-bold text-right">✓ حُفظ موضعك لإكماله لاحقاً عند ص {summary.resumePage}</Text> : null}
       <View className="flex-row-reverse items-center gap-1.5">
-        <Pressable onPress={onResume} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-xl py-1.5 items-center justify-center"><Text style={{ color: theme.onGold }} className="text-[11px] font-black">{pausedNote ? `متابعة من ص ${summary.resumePage}` : `اقرأ وردك (ص ${summary.resumePage})`}</Text></Pressable>
+        <Pressable onPress={onResume} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-xl py-1.5 items-center justify-center"><Text style={{ color: theme.onGold }} className="text-[11px] font-black">{pausedNote ? 'متابعة من ص ' + summary.resumePage : 'اقرأ وردك (ص ' + summary.resumePage + ')'}</Text></Pressable>
         <Pressable onPress={handlePauseLater} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"><Clock size={11} color={theme.textSecondary} /><Text style={{ color: theme.textSecondary }} className="text-[10px] font-bold">إكمال لاحقاً</Text></Pressable>
         <Pressable onPress={handleFadeComplete} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3 py-1.5 flex-row-reverse items-center gap-1"><Check size={12} color="#FFF" /><Text className="text-[11px] font-bold text-white">أتممت</Text></Pressable>
       </View>
-    </Animated.View>
+    </Reanimated.View>
   );
 }

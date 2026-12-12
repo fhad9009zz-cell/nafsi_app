@@ -1,5 +1,5 @@
 import { Check, CheckCircle2, Sparkles } from 'lucide-react-native';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
@@ -29,7 +29,11 @@ export function PrayerStreakBadge({ compact = false, dateKey, onPrayerToggled }:
   const togglePrayerLogged = usePrayerStreakStore((s) => s.togglePrayerLogged);
   const voiceEnabled = useAppPrefsStore((s) => s.voiceRemindersEnabled && s.preferredSoundEnabled);
   const excuseModeActive = useFastingStore((s) => s.excuseModeActive);
+  const isExcuseLogged = Boolean(usePrayerStreakStore((s) => s.excuseDates[activeKey]));
   const setExcuseDay = usePrayerStreakStore((s) => s.setExcuseDay);
+  useEffect(() => {
+    if (excuseModeActive && !isExcuseLogged) setExcuseDay(activeKey, true);
+  }, [excuseModeActive, isExcuseLogged, activeKey, setExcuseDay]);
 
   const completedCount = countCompletedPrayersInDay(dayLog);
 

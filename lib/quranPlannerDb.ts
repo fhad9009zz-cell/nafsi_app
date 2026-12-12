@@ -144,7 +144,7 @@ export async function checkAndAutoCompleteWirdOnPageAsync(viewedPage: number): P
     return false;
   }
   const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
-  await db.runAsync('UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1', [nextPage, Math.max(0, nextPage - 1), todayHijri]);
+  await db.runAsync("UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1", [nextPage, Math.max(0, nextPage - 1), todayHijri]);
   const gKey = formatGregorianDateKey(new Date());
   const store = useNafsiStore.getState();
   if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
@@ -227,7 +227,7 @@ export async function completeTodayWirdManuallyAsync(): Promise<WirdDailySummary
   const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
   const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
   const db = await getDb();
-  await db.runAsync('UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1', [nextPage, Math.max(0, nextPage - 1), todayHijri]);
+  await db.runAsync("UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1", [nextPage, Math.max(0, nextPage - 1), todayHijri]);
   const gKey = formatGregorianDateKey(new Date());
   const store = useNafsiStore.getState();
   if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
@@ -250,7 +250,7 @@ export async function changeWirdFromHomeAsync(preset: WirdPresetId, dailyPages: 
   const safePages = Math.max(1, Math.min(60, Math.round(dailyPages)));
   const nextStart = typeof startPage === 'number' ? Math.max(1, Math.min(604, startPage)) : cur.currentPage;
   const nextProg = typeof startPage === 'number' ? Math.max(0, nextStart - 1) : cur.progressPage;
-  await db.runAsync('UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = ? WHERE id = 1', [preset, nextStart, safePages, nextProg, '']);
+  await db.runAsync("UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = '', paused_hijri = '', paused_surah = 0, paused_ayah = 0 WHERE id = 1", [preset, nextStart, safePages, nextProg]);
   return getWirdDailySummaryAsync();
 }
 

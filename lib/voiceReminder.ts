@@ -1,4 +1,5 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Speech from 'expo-speech';
 import { VoiceQuality } from 'expo-speech';
@@ -34,6 +35,8 @@ export interface VoiceReminderOptions {
   onError?: (error: Error) => void;
 }
 
+const IS_EXPO_GO_VOICE = Constants.executionEnvironment === 'storeClient';
+
 function cleanupAudioPlayer() {
   try { activeSub?.remove(); } catch {}
   activeSub = null;
@@ -41,6 +44,9 @@ function cleanupAudioPlayer() {
     try { activeVoicePlayer.pause(); } catch {}
     try { activeVoicePlayer.remove(); } catch {}
     activeVoicePlayer = null;
+    if (Platform.OS !== 'web') {
+      void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO_VOICE, interruptionMode: 'doNotMix' }).catch(() => {});
+    }
   }
 }
 

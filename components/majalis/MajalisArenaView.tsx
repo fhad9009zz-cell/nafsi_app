@@ -36,7 +36,7 @@ export function MajalisArenaView(p: Props) {
   onCompleteRef.current = p.onRoundComplete;
 
   useEffect(() => {
-    if (finished || picked !== null) return;
+    if (!curQ || finished || picked !== null) return;
     if (timeLeft <= 0) {
       setPicked(-1);
       onAnswerRef.current(curQ.id, false);
@@ -44,7 +44,7 @@ export function MajalisArenaView(p: Props) {
     }
     const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000);
     return () => clearTimeout(t);
-  }, [curQ.id, finished, picked, timeLeft]);
+  }, [curQ, finished, picked, timeLeft]);
 
   useEffect(() => {
     if (picked === null || finished) return;
@@ -100,6 +100,8 @@ export function MajalisArenaView(p: Props) {
       </ScrollView>
     );
   }
+
+  if (!curQ) return null;
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 12 }} showsVerticalScrollIndicator={false}>

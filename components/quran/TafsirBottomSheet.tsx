@@ -82,7 +82,8 @@ export function TafsirBottomSheet({
   const thematicColoringEnabled = useQuranStore(
     (s) => s.thematicColoringEnabled
   );
-  const ayahBookmarks = useQuranStore((s) => s.ayahBookmarks ?? []);
+  const [emptyAyahBookmarks] = useState<never[]>([]);
+  const ayahBookmarks = useQuranStore((s) => s.ayahBookmarks ?? emptyAyahBookmarks);
   const toggleAyahBookmark = useQuranStore((s) => s.toggleAyahBookmark);
 
   const isAudioActive = useQuranAudioStore((s) => s.isActive);
