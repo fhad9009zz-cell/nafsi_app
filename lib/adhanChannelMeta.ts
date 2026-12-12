@@ -26,16 +26,18 @@ export async function ensureAdhanPermissionsAndChannel(muezzin: MuezzinChoice, p
   if (Platform.OS === 'web') return false;
   try {
     if (Platform.OS === 'android') {
-      const meta = MUEZZIN_CHANNEL_MAP[muezzin];
-      const chime = MUEZZIN_CHANNEL_MAP.chime.soundFile;
-      await Notifications.setNotificationChannelAsync(meta.channelId, {
-        name: meta.labelAr, importance: Notifications.AndroidImportance.MAX, sound: meta.soundFile,
-        vibrationPattern: [0, 300, 200, 300], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true,
-        audioAttributes: { usage: Notifications.AndroidAudioUsage.ALARM, contentType: Notifications.AndroidAudioContentType.SONIFICATION },
-      });
-      await Notifications.setNotificationChannelAsync(PRE_REMINDER_CHANNEL_ID, { name: 'تذكير ما قبل الصلاة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
-      await Notifications.setNotificationChannelAsync(IQAMAH_CHANNEL_ID, { name: 'تنبيه الإقامة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
-      await Notifications.setNotificationChannelAsync(NAFILAH_CHANNEL_ID, { name: 'تذكير المهام والنوافل والأذكار', importance: Notifications.AndroidImportance.HIGH, sound: chime, vibrationPattern: [0, 220, 140, 220], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
+      try {
+        const meta = MUEZZIN_CHANNEL_MAP[muezzin];
+        const chime = MUEZZIN_CHANNEL_MAP.chime.soundFile;
+        await Notifications.setNotificationChannelAsync(meta.channelId, {
+          name: meta.labelAr, importance: Notifications.AndroidImportance.MAX, sound: meta.soundFile,
+          vibrationPattern: [0, 300, 200, 300], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true,
+          audioAttributes: { usage: Notifications.AndroidAudioUsage.ALARM, contentType: Notifications.AndroidAudioContentType.SONIFICATION },
+        });
+        await Notifications.setNotificationChannelAsync(PRE_REMINDER_CHANNEL_ID, { name: 'تذكير ما قبل الصلاة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
+        await Notifications.setNotificationChannelAsync(IQAMAH_CHANNEL_ID, { name: 'تنبيه الإقامة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
+        await Notifications.setNotificationChannelAsync(NAFILAH_CHANNEL_ID, { name: 'تذكير المهام والنوافل والأذكار', importance: Notifications.AndroidImportance.HIGH, sound: chime, vibrationPattern: [0, 220, 140, 220], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
+      } catch {}
     }
     const { status: existing } = await Notifications.getPermissionsAsync();
     if (existing === 'granted') return true;

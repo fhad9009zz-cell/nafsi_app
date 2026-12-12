@@ -27,7 +27,7 @@ export function useDualQuranAudioEngine() {
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
-      if (Platform.OS === 'android') LogBox.ignoreLogs(['Failed to activate lock screen', 'Failed to start the expo-audio']);
+      if (Platform.OS === 'android') LogBox.ignoreLogs(['Failed to activate lock screen', 'Failed to start the expo-audio', ...(IS_EXPO_GO ? ['expo-notifications'] : [])]);
       void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO, interruptionMode: 'doNotMix' }).catch(() => {});
     }
     const s0 = player0.addListener('playbackStatusUpdate', (st) => onStatusEventRef.current(0, st));
