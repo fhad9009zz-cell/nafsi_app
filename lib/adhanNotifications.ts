@@ -5,6 +5,8 @@ import { computePropheticDaySnapshot, type PropheticTimeOverrides } from '@/lib/
 import {
   cancelAllNativeAdhanAlarmsAsync, getNativeAdhanDiagnosticsAsync,
   isNativeAdhanModuleAvailable, scheduleNativeAdhanAlarmsAsync, triggerNativeTestAdhanAsync,
+  setDefaultNativeAdhanVolumeAsync,
+  showNativeCountdownBannerAsync,
   type NativeAdhanAlarmItem,
 } from '@/modules/nafsi-adhan-alarm';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
@@ -70,7 +72,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
         const title = `حان الآن موعد صلاة ${p.n}`;
         const body = 'حيّ على الصلاة — منبّه دخول الوقت (لا يغني الرجال عن المسجد).';
         if (useNativeAndroid || useAlarmKit) {
-          nativeAlarms.push({ id: `adhan-${d}-${p.k}`, triggerAtMs: p.t.getTime(), title, body, soundName: meta.rawName, iosSoundName: meta.iosSoundFile });
+          nativeAlarms.push({ id: `adhan-${d}-${p.k}`, triggerAtMs: p.t.getTime(), title, body, soundName: meta.rawName, iosSoundName: meta.iosSoundFile, volume: prefs.adhanVolume });
         } else if (d <= 5) {
           await scheduleNotif(`adhan-${d}-${p.k}`, title, body, p.t, Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile, meta.channelId);
         }
@@ -79,6 +81,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   }
 
   let nativeCount = 0;
+  await setDefaultNativeAdhanVolumeAsync(prefs.adhanVolume);
   if (params.adhanEnabled && (useNativeAndroid || useAlarmKit)) {
     nativeCount = await scheduleNativeAdhanAlarmsAsync(nativeAlarms);
   } else {
@@ -119,6 +122,7 @@ export async function rescheduleIfPermittedSilentAsync(): Promise<number> {
 export async function triggerTestAdhanNotification(muezzin: MuezzinChoice): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const meta = MUEZZIN_CHANNEL_MAP[muezzin];
+  await setDefaultNativeAdhanVolumeAsync(useAppPrefsStore.getState().adhanVolume);
   if (isNativeAdhanModuleAvailable()) {
     const ok = await triggerNativeTestAdhanAsync(5, `اختبار ${meta.labelAr}`, 'تحقق من الصوت ثم اسحب الإشعار أو اخفض الصوت للإيقاف.', meta.rawName, meta.iosSoundFile);
     if (ok) return true;
@@ -130,4 +134,40 @@ export async function triggerTestAdhanNotification(muezzin: MuezzinChoice): Prom
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, ...(Platform.OS === 'android' ? { channelId: meta.channelId } : {}) },
   });
   return true;
+}
+
+export const TASK_ACTION_CATEGORY_ID = 'nafsi_task_actions';
+
+export async function registerTaskInteractiveCategoriesAsync(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await Notifications.setNotificationCategoryAsync(TASK_ACTION_CATEGORY_ID, [
+      { identifier: 'task_done', buttonTitle: 'أتممت المهمة ✓', options: { opensAppToForeground: false } },
+      { identifier: 'task_snooze', buttonTitle: 'تذكير لاحقاً', options: { opensAppToForeground: false } },
+    ]);
+  } catch {}
+}
+
+export async function scheduleTaskCountdownBannerAsync(titleAr: string, bodyAr: string, durationSec = 300): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  await registerTaskInteractiveCategoriesAsync();
+  if (Platform.OS === 'android' && isNativeAdhanModuleAvailable()) {
+    const shown = await showNativeCountdownBannerAsync(titleAr, bodyAr, durationSec);
+    if (shown) return true;
+  }
+  if (!(await ensureAdhanPermissionsAndChannel('chime', false))) return false;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'nafsi-task-countdown',
+      content: {
+        title: titleAr,
+        body: bodyAr,
+        categoryIdentifier: TASK_ACTION_CATEGORY_ID,
+        sound: Platform.OS === 'ios' ? MUEZZIN_CHANNEL_MAP.chime.iosSoundFile : MUEZZIN_CHANNEL_MAP.chime.soundFile,
+        priority: Notifications.AndroidNotificationPriority.MAX,
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}) },
+    });
+    return true;
+  } catch { return false; }
 }

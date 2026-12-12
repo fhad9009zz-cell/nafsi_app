@@ -1,9 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import * as SQLite from 'expo-sqlite';
-import moment from 'moment-hijri';
 import { Platform } from 'react-native';
 import { ensureAdhanPermissionsAndChannel, NAFILAH_CHANNEL_ID } from '@/lib/adhanChannelMeta';
-import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { formatGregorianDateKey, getUmmAlQuraHijriParts } from '@/lib/propheticTimeEngine';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
 export type WirdPresetId = 'khatmah_30' | 'khatmah_15' | 'daily_quarter' | 'daily_page' | 'daily_surahs';
@@ -16,6 +16,9 @@ export interface WirdPlanState {
   wifiOnlyAudio: boolean;
   progressPage: number;
   lastCompletedHijri: string;
+  pausedHijri?: string;
+  pausedSurah?: number;
+  pausedAyah?: number;
   tajweedUnlockedStage: number;
   completedWirdsCount: number;
 }
@@ -53,8 +56,8 @@ async function getDb(): Promise<SQLite.SQLiteDatabase> {
 }
 
 export function getTodayHijriKey(): string {
-  const m = moment();
-  return `${m.iYear()}-${m.iMonth() + 1}-${m.iDate()}`;
+  const h = getUmmAlQuraHijriParts(new Date(), useAppPrefsStore.getState().hijriDayOffset);
+  return `${h.year}-${h.monthNumber}-${h.day}`;
 }
 
 export async function ensurePlannerReady(): Promise<void> {
@@ -82,6 +85,9 @@ export async function ensurePlannerReady(): Promise<void> {
     );
     try { await db.execAsync('ALTER TABLE wird_plan ADD COLUMN progress_page INTEGER NOT NULL DEFAULT 0'); } catch {}
     try { await db.execAsync('ALTER TABLE wird_plan ADD COLUMN completed_wirds_count INTEGER NOT NULL DEFAULT 0'); } catch {}
+    try { await db.execAsync("ALTER TABLE wird_plan ADD COLUMN paused_hijri TEXT NOT NULL DEFAULT ''"); } catch {}
+    try { await db.execAsync('ALTER TABLE wird_plan ADD COLUMN paused_surah INTEGER NOT NULL DEFAULT 0'); } catch {}
+    try { await db.execAsync('ALTER TABLE wird_plan ADD COLUMN paused_ayah INTEGER NOT NULL DEFAULT 0'); } catch {}
   })();
   return readyPromise;
 }
@@ -91,15 +97,15 @@ export async function getWirdPlanStateAsync(): Promise<WirdPlanState> {
   const db = await getDb();
   const row = await db.getFirstAsync<{
     preset: WirdPresetId; current_page: number; daily_pages: number;
-    reminder_hour: number; wifi_only_audio: number; progress_page?: number; last_completed_hijri: string; tajweed_stage: number; completed_wirds_count?: number;
+    reminder_hour: number; wifi_only_audio: number; progress_page?: number; last_completed_hijri: string; paused_hijri?: string; paused_surah?: number; paused_ayah?: number; tajweed_stage: number; completed_wirds_count?: number;
   }>('SELECT * FROM wird_plan WHERE id = 1');
   if (!row) {
-    return { preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, progressPage: 0, lastCompletedHijri: '', tajweedUnlockedStage: 1, completedWirdsCount: 0 };
+    return { preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, progressPage: 0, lastCompletedHijri: '', pausedHijri: '', tajweedUnlockedStage: 1, completedWirdsCount: 0 };
   }
   return {
     preset: row.preset, currentPage: row.current_page, dailyPages: row.daily_pages,
     reminderHour: row.reminder_hour, wifiOnlyAudio: row.wifi_only_audio === 1,
-    progressPage: row.progress_page ?? 0, lastCompletedHijri: row.last_completed_hijri, tajweedUnlockedStage: row.tajweed_stage, completedWirdsCount: row.completed_wirds_count ?? 0,
+    progressPage: row.progress_page ?? 0, lastCompletedHijri: row.last_completed_hijri, pausedHijri: row.paused_hijri ?? '', pausedSurah: row.paused_surah ?? 0, pausedAyah: row.paused_ayah ?? 0, tajweedUnlockedStage: row.tajweed_stage, completedWirdsCount: row.completed_wirds_count ?? 0,
   };
 }
 
@@ -193,19 +199,24 @@ export async function reviewSrsCardAsync(id: string, rating: 1 | 2 | 3): Promise
 
 export interface WirdDailySummary {
   preset: WirdPresetId; presetTitleAr: string; startPage: number; targetEndPage: number;
-  resumePage: number; dailyPages: number; readPagesToday: number; remainingPages: number; isCompletedToday: boolean;
+  resumePage: number; dailyPages: number; readPagesToday: number; remainingPages: number; progressPct: number; isCompletedToday: boolean; isPausedToday: boolean;
   completedWirdsCount: number;
+  pausedSurah?: number;
+  pausedAyah?: number;
 }
 export function computeWirdDailySummary(plan: WirdPlanState): WirdDailySummary {
   const meta = WIRD_PRESETS.find((p) => p.id === plan.preset) ?? WIRD_PRESETS[0];
-  const isCompletedToday = plan.lastCompletedHijri === getTodayHijriKey();
+  const todayKey = getTodayHijriKey();
+  const isCompletedToday = plan.lastCompletedHijri === todayKey;
+  const isPausedToday = !isCompletedToday && plan.pausedHijri === todayKey;
   const targetEndPage = Math.min(604, plan.currentPage + plan.dailyPages - 1);
   const totalToday = Math.max(1, targetEndPage - plan.currentPage + 1);
   const readPagesToday = isCompletedToday ? totalToday : (plan.progressPage >= plan.currentPage ? Math.min(totalToday, plan.progressPage - plan.currentPage + 1) : 0);
   const remainingPages = isCompletedToday ? 0 : Math.max(0, totalToday - readPagesToday);
   const resumePage = Math.max(plan.currentPage, Math.min(targetEndPage, plan.progressPage >= plan.currentPage ? plan.progressPage : plan.currentPage));
   const presetTitleAr = meta.dailyPages === plan.dailyPages ? meta.titleAr : `ورد يومي (${plan.dailyPages} صفحات)`;
-  return { preset: plan.preset, presetTitleAr, completedWirdsCount: plan.completedWirdsCount, startPage: plan.currentPage, targetEndPage, resumePage, dailyPages: totalToday, readPagesToday, remainingPages, isCompletedToday };
+  const progressPct = Math.min(100, Math.round((readPagesToday / Math.max(1, totalToday)) * 100));
+  return { preset: plan.preset, presetTitleAr, completedWirdsCount: plan.completedWirdsCount, startPage: plan.currentPage, targetEndPage, resumePage, dailyPages: totalToday, readPagesToday, remainingPages, progressPct, isCompletedToday, isPausedToday, pausedSurah: plan.pausedSurah || undefined, pausedAyah: plan.pausedAyah || undefined };
 }
 export async function getWirdDailySummaryAsync(): Promise<WirdDailySummary> {
   return computeWirdDailySummary(await getWirdPlanStateAsync());
@@ -222,7 +233,7 @@ export async function completeTodayWirdManuallyAsync(): Promise<WirdDailySummary
   if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
     store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي');
   }
-  return computeWirdDailySummary({ ...plan, currentPage: nextPage, progressPage: Math.max(0, nextPage - 1), lastCompletedHijri: todayHijri, completedWirdsCount: plan.completedWirdsCount + 1 });
+  return computeWirdDailySummary({ ...plan, currentPage: nextPage, progressPage: Math.max(0, nextPage - 1), lastCompletedHijri: todayHijri, pausedHijri: '', completedWirdsCount: plan.completedWirdsCount + 1 });
 }
 
 export async function syncDailyWirdTargetPagesAsync(dailyPages: number): Promise<void> {
@@ -241,4 +252,19 @@ export async function changeWirdFromHomeAsync(preset: WirdPresetId, dailyPages: 
   const nextProg = typeof startPage === 'number' ? Math.max(0, nextStart - 1) : cur.progressPage;
   await db.runAsync('UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = ? WHERE id = 1', [preset, nextStart, safePages, nextProg, '']);
   return getWirdDailySummaryAsync();
+}
+
+export async function pauseWirdProgressAsync(currentPage: number, _progressPct?: number, surah?: number, ayah?: number): Promise<WirdDailySummary> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const plan = await getWirdPlanStateAsync();
+  const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
+  const safeProgress = Math.max(plan.currentPage, Math.min(targetEnd, Math.round(currentPage)));
+  await db.runAsync('UPDATE wird_plan SET progress_page = ?, paused_hijri = ?, paused_surah = ?, paused_ayah = ? WHERE id = 1', [safeProgress, getTodayHijriKey(), surah ?? 0, ayah ?? 0]);
+  return getWirdDailySummaryAsync();
+}
+
+export async function getWirdProgressStatsAsync(): Promise<{ readPages: number; remainingPages: number; progressPct: number; isPausedToday: boolean; resumePage: number; dailyPages: number }> {
+  const s = await getWirdDailySummaryAsync();
+  return { readPages: s.readPagesToday, remainingPages: s.remainingPages, progressPct: s.progressPct, isPausedToday: s.isPausedToday, resumePage: s.resumePage, dailyPages: s.dailyPages };
 }

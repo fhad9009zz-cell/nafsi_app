@@ -13,16 +13,10 @@ import {
   Eye,
   EyeOff,
   List,
-  Minus,
   Navigation,
-  Palette,
-  Plus,
-  Calendar,
   ChevronDown,
   ChevronUp,
-  Compass,
   Menu,
-  Sparkles,
   X,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -57,7 +51,7 @@ import {
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
 import { detectWaqfMarksInText, getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
-import { findThemeRangeForAyah, getPageThemesMapAsync, THEMATIC_PASTEL_SLOTS, type QuranThemeRange } from '@/lib/quranThemesDb';
+import { findThemeRangeForAyah, getPageThemesMapAsync, THEMATIC_PASTEL_SLOTS, type QuranThemeRange, THEMATIC_SCHEME_GUIDE } from '@/lib/quranThemesDb';
 import { checkAndAutoCompleteWirdOnPageAsync, completeTodayWirdManuallyAsync } from '@/lib/quranPlannerDb';
 import {
   getAyahNeighbor,
@@ -117,7 +111,7 @@ export default function QuranMushafScreen() {
   const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
   const completedWindowsByDate = useNafsiStore((s) => s.completedWindowsByDate);
 
-  const initialTargetPage = useMemo(() => {
+  const explicitParamPage = useMemo(() => {
     if (params.page) {
       const p = parseInt(params.page, 10);
       if (!Number.isNaN(p) && p >= 1 && p <= 604) return p;
@@ -133,8 +127,8 @@ export default function QuranMushafScreen() {
       const sNum = parseInt(params.surah, 10);
       if (!Number.isNaN(sNum) && sNum >= 1 && sNum <= 114) return getSurahMeta(sNum).startPage;
     }
-    return lastPage || 1;
-  }, [params.page, params.surah, params.ayah, lastPage]);
+    return null;
+  }, [params.page, params.surah, params.ayah]);
 
   const initialSurahNum = useMemo(() => {
     if (params.surah) {
@@ -144,7 +138,7 @@ export default function QuranMushafScreen() {
     return lastSurah || 1;
   }, [params.surah, lastSurah]);
 
-  const [currentPage, setCurrentPage] = useState<number>(initialTargetPage);
+  const [currentPage, setCurrentPage] = useState<number>(() => explicitParamPage ?? (lastPage || 1));
   const [isolateSurah, setIsolateSurah] = useState<boolean>(false);
   const [isolatedSurahNum, setIsolatedSurahNum] = useState<number>(initialSurahNum);
   const [pageAyahs, setPageAyahs] = useState<QuranAyahRecord[]>([]);
@@ -215,7 +209,9 @@ export default function QuranMushafScreen() {
   }, [params.modal, params.thematic, router]);
 
   useEffect(() => {
-    setCurrentPage(initialTargetPage);
+    if (explicitParamPage !== null) {
+      setCurrentPage(explicitParamPage);
+    }
     if (params.surah && params.ayah) {
       const sNum = parseInt(params.surah, 10);
       const aNum = parseInt(params.ayah, 10);
@@ -224,7 +220,7 @@ export default function QuranMushafScreen() {
         setFocusedTarget({ surah: sNum, ayah: aNum });
       }
     }
-  }, [initialTargetPage, params.surah, params.ayah]);
+  }, [explicitParamPage, params.surah, params.ayah]);
 
   useEffect(() => {
     if (!isAudioActive || !playingAyah) {
@@ -485,7 +481,7 @@ export default function QuranMushafScreen() {
       {!immersiveHidden ? (
         <View style={{ borderBottomColor: borderCol, backgroundColor: paperBg }} className="flex-row items-center justify-between px-3.5 py-2.5 border-b">
           <View className="flex-row items-center gap-1.5">
-            <Pressable onPress={() => { setQuranReturnContext(null); router.back(); }} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
+            <Pressable onPress={() => { setQuranReturnContext(null); if (router.canGoBack()) router.back(); else router.replace('/(tabs)'); }} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
               <ArrowRight size={18} color={inkColor} />
             </Pressable>
             <Pressable onPress={() => setImmersiveHidden(true)} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
@@ -629,6 +625,12 @@ export default function QuranMushafScreen() {
               </Pressable>
             ))}
           </View>
+          <View style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border px-2.5 py-1.5 mb-2">
+            {(() => {
+              const g = THEMATIC_SCHEME_GUIDE.find((x) => x.id === thematicScheme) ?? THEMATIC_SCHEME_GUIDE[0];
+              return <Text style={{ color: mutedInk }} className="text-[10px] text-right leading-4"><Text style={{ color: accentGold }} className="font-bold">{g.titleAr}: </Text>{g.scopeAr}</Text>;
+            })()}
+          </View>
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <Pressable onPress={toggleThematicColoring} className="rounded-lg px-2 py-0.5 bg-black/10"><Text style={{ color: mutedInk }} className="text-[10px] font-bold">إيقاف</Text></Pressable>
@@ -640,7 +642,13 @@ export default function QuranMushafScreen() {
             <Text style={{ color: inkColor }} className="text-[11px] font-bold">التلوين الموضوعي السداسي (اضغط الآية للتفسير)</Text>
           </View>
           {thematicBarExpanded ? (
-            <View className="flex-row-reverse flex-wrap gap-1.5 mt-2">
+            <View className="gap-1.5 mt-2">
+              <View style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border p-2 gap-1">
+                {THEMATIC_SCHEME_GUIDE.map((g) => (
+                  <Text key={g.id} style={{ color: mutedInk }} className="text-[10px] text-right leading-4">• <Text style={{ color: inkColor }} className="font-bold">{g.titleAr}: </Text>{g.differenceAr}</Text>
+                ))}
+              </View>
+              <View className="flex-row-reverse flex-wrap gap-1.5">
               {SIX_THEMATIC_AXES.map((cat) => {
                 const meta = getQuranThemeMeta(cat, isNight);
                 if (!meta) return null;
@@ -650,6 +658,7 @@ export default function QuranMushafScreen() {
                   </View>
                 );
               })}
+              </View>
             </View>
           ) : null}
         </View>
@@ -1050,6 +1059,7 @@ export default function QuranMushafScreen() {
         borderCol={borderCol} accentSage={accentSage} accentGold={accentGold} fontSize={fontSize}
         onChangeFontSize={setFontSize} tajweedEnabled={tajweedEnabled} onToggleTajweed={handleToggleTajweed}
         thematicEnabled={thematicColoringEnabled} onToggleThematic={toggleThematicColoring}
+        thematicScheme={thematicScheme} onSelectThematicScheme={setThematicScheme}
         isHifzMasked={isHifzMasked} onCycleHifzMask={handleCycleHifzMask}
         isolateSurah={isolateSurah} onToggleIsolateSurah={() => setIsolateSurah((v) => !v)}
         viewModeLabel={VIEW_MODE_LABELS[viewMode]} onCycleViewMode={() => setViewMode(VIEW_MODE_CYCLE[viewMode])}

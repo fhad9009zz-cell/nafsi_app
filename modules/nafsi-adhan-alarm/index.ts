@@ -8,6 +8,7 @@ export interface NativeAdhanAlarmItem {
   body: string;
   soundName: string;
   iosSoundName?: string;
+  volume?: number;
 }
 
 export interface NativeAdhanDiagnostics {
@@ -32,6 +33,10 @@ interface NativeMod {
   getDiagnostics(): Promise<Partial<NativeAdhanDiagnostics>>;
   requestNativeAlarmPermissions(): Promise<boolean>;
   openBatterySettings(): Promise<boolean>;
+  showCountdownBanner?(title: string, body: string, durationSec: number): Promise<boolean>;
+  showTaskCountdownBanner?(title: string, body: string, durationSec: number, windowId: string, dateKey: string): Promise<boolean>;
+  setDefaultAdhanVolume?(volume: number): Promise<boolean>;
+  consumeCompletedTaskIds?(): Promise<string[]>;
   openFullScreenSettings(): Promise<boolean>;
 }
 
@@ -74,4 +79,26 @@ export async function getNativeAdhanDiagnosticsAsync(): Promise<NativeAdhanDiagn
   };
   if (!nativeMod) return base;
   try { return { ...base, ...(await nativeMod.getDiagnostics()), available: true }; } catch { return base; }
+}
+
+export async function showNativeCountdownBannerAsync(title: string, body: string, durationSec: number): Promise<boolean> {
+  if (!nativeMod?.showCountdownBanner) return false;
+  try { return await nativeMod.showCountdownBanner(title, body, durationSec); } catch { return false; }
+}
+
+export async function setDefaultNativeAdhanVolumeAsync(volume: number): Promise<boolean> {
+  if (!nativeMod?.setDefaultAdhanVolume) return false;
+  try { return await nativeMod.setDefaultAdhanVolume(Math.max(0.05, Math.min(1, volume))); } catch { return false; }
+}
+
+export async function showTaskCountdownBannerAsync(title: string, body: string, durationSec: number, windowId: string, dateKey: string): Promise<boolean> {
+  if (nativeMod?.showTaskCountdownBanner) {
+    try { return await nativeMod.showTaskCountdownBanner(title, body, durationSec, windowId, dateKey); } catch { return false; }
+  }
+  return showNativeCountdownBannerAsync(title, body, durationSec);
+}
+
+export async function consumeNativeCompletedTaskIdsAsync(): Promise<string[]> {
+  if (!nativeMod?.consumeCompletedTaskIds) return [];
+  try { return await nativeMod.consumeCompletedTaskIds(); } catch { return []; }
 }

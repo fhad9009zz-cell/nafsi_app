@@ -31,7 +31,7 @@ import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { useNafsiTheme } from '@/constants/theme';
 import { completeOAuthCallbackUrl } from '@/lib/auth';
 import { startCloudSyncWatchers, syncUserProgressWithCloudAsync } from '@/lib/cloudSync';
-import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
+import { registerTaskInteractiveCategoriesAsync, rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
 import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
@@ -95,6 +95,7 @@ function RootNavigatorShell() {
     const dbWarmTimer = setTimeout(() => {
       void ensureQuranDatabaseReady();
       void syncAutoLocationIfPermittedAsync().catch(() => {});
+      void registerTaskInteractiveCategoriesAsync().catch(() => {});
       void rescheduleIfPermittedSilentAsync().catch(() => {});
     }, 120);
     const appSub = AppState.addEventListener('change', (st) => { if (st === 'active') void rescheduleIfPermittedSilentAsync().catch(() => {}); });
@@ -179,6 +180,7 @@ function RootNavigatorShell() {
         <Stack.Screen name="dreams" options={{ headerShown: false }} />
         <Stack.Screen name="prophets" options={{ headerShown: false }} />
         <Stack.Screen name="verify" options={{ headerShown: false }} />
+        <Stack.Screen name="sadaqah" options={{ headerShown: false }} />
         <Stack.Screen name="privacy" options={{ headerShown: false }} />
         <Stack.Screen name="licenses" options={{ headerShown: false }} />
         <Stack.Screen name="support" options={{ headerShown: false }} />

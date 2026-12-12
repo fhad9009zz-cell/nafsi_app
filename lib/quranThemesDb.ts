@@ -3,6 +3,34 @@ import { Platform } from 'react-native';
 
 export type ThematicSchemeType = 'general_axes' | 'aysar_tafasir' | 'thematic_mushaf';
 
+export interface ThematicSchemeGuideItem {
+  id: ThematicSchemeType;
+  titleAr: string;
+  scopeAr: string;
+  differenceAr: string;
+}
+
+export const THEMATIC_SCHEME_GUIDE: readonly ThematicSchemeGuideItem[] = [
+  {
+    id: 'general_axes',
+    titleAr: 'المحاور الستة العامة',
+    scopeAr: 'تصنيف موضوعي شمولي لمقاصد السور الكبرى (العقيدة، التشريع، القصص، الرقائق، البشارات والنذر، الدعاء).',
+    differenceAr: 'يعرض الإطار العام لموضوع السورة دون تقطيع الآيات التفصيلي.',
+  },
+  {
+    id: 'aysar_tafasir',
+    titleAr: 'أيسر التفاسير (المقاطع الإجمالية)',
+    scopeAr: 'تجميع الآيات ذات المعنى الواحد في مقاطع واضحة مستخلصة من أيسر التفاسير.',
+    differenceAr: 'يركّز على المعنى التفسيري المجمّل لكل مقطع قرآني طويل نسبياً.',
+  },
+  {
+    id: 'thematic_mushaf',
+    titleAr: 'المصحف الموضوعي التفصيلي',
+    scopeAr: 'تلوين دقيق لمجموعات الآيات المتقاربة موضوعياً داخل الصفحة الواحدة.',
+    differenceAr: 'يميز الانتقالات الموضوعية السريعة بين بضع آيات وأخرى أثناء التلاوة.',
+  },
+];
+
 export interface QuranThemeRange {
   surahId: number;
   startAyah: number;

@@ -1,8 +1,9 @@
 import { ArrowRight, BookOpen, Share2, Users } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Pressable, Share, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import type { MajalisTier } from '@/data/majalisQuestionBank';
+import { shareMajlisInviteAsync } from '@/lib/externalShare';
 import type { MajalisMemberState } from '@/lib/majalisEngine';
 
 interface Props {
@@ -42,10 +43,8 @@ export function MajalisRadarView({ tier, roomCode, myName, members, isConnected,
   const ss = String(elapsedSec % 60).padStart(2, '0');
   const partnerCount = Math.max(0, members.length - 1);
 
-  const shareRoom = async () => {
-    try {
-      await Share.share({ message: `تحدّني في مجالس العلم بتطبيق «أفق التزكية» (${TIER_NAMES[tier]}) عبر رمز الغرفة: ${roomCode}` });
-    } catch {}
+  const shareRoom = async (preferWhatsApp = false) => {
+    await shareMajlisInviteAsync(roomCode, TIER_NAMES[tier], preferWhatsApp);
   };
 
   return (
@@ -92,6 +91,10 @@ export function MajalisRadarView({ tier, roomCode, myName, members, isConnected,
       </View>
 
       <View className="gap-2.5">
+        <Pressable onPress={() => { void shareRoom(true); }} className="rounded-2xl bg-amber-500/20 border border-amber-300/60 py-3 items-center flex-row justify-center gap-2">
+          <Share2 size={15} color="#FDE68A" />
+          <Text className="text-amber-100 text-xs font-black">دعوة صديق عبر واتساب (#{roomCode})</Text>
+        </Pressable>
         <Pressable onPress={onStartNow} className="rounded-2xl bg-emerald-600 border border-emerald-300 py-4 items-center">
           <Text className="text-white text-sm font-black">ابدأ الجولة الآن (مباشر 5 أسئلة)</Text>
         </Pressable>

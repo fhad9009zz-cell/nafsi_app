@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { getExclusiveStaffMatch, getOAuthRedirectUri, signInWithAppleNative, signOutNativeProviders, startGoogleOAuthFlow } from '@/lib/auth';
 import { DEFAULT_BAN_INFO, fetchAuthSecurityBundle, requestPasswordResetHelper, resendConfirmationHelper, translateAuthErrorAr, updatePasswordHelper, verifyEmailOtpHelper, withAuthTimeout } from '@/lib/authHelpers';
-import { flushCloudSyncIfNeededAsync } from '@/lib/cloudSync';
+import { flushCloudSyncIfNeededAsync, registerCloudSyncUserProvider } from '@/lib/cloudSync';
 import { getOrCreateDeviceId } from '@/lib/device';
 import { supabase } from '@/lib/supabase';
 import type { AuthStoreState } from '@/types/nafsi';
@@ -157,3 +157,5 @@ export const useAuthStore = create<AuthStoreState>()((set, get) => ({
     set(b);
   },
 }));
+
+registerCloudSyncUserProvider(() => useAuthStore.getState().user?.id ?? null);

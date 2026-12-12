@@ -24,7 +24,7 @@ export function FloatingQuranMiniPlayer() {
   const stopAudio = useQuranAudioStore((s) => s.stopAudio);
 
   const firstSeg = segments[0];
-  if (!isActive || !activeAyah || firstSeg === 'quran') {
+  if (!isActive || !activeAyah || firstSeg === 'quran' || firstSeg === 'welcome' || firstSeg === 'auth' || firstSeg === 'auth-callback') {
     return null;
   }
 
@@ -58,16 +58,20 @@ export function FloatingQuranMiniPlayer() {
         <View className="flex-row items-center gap-1.5">
           <Pressable
             onPress={stopAudio}
+            accessibilityRole="button"
+            accessibilityLabel="إيقاف التلاوة"
             style={{ backgroundColor: theme.coralSoftBg }}
-            className="w-8 h-8 rounded-xl items-center justify-center"
+            className="w-10 h-10 rounded-xl items-center justify-center"
           >
-            <Square size={13} color={theme.coral} />
+            <Square size={14} color={theme.coral} />
           </Pressable>
 
           <Pressable
             onPress={togglePlayPause}
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? 'إيقاف مؤقت للتلاوة' : 'استئناف التلاوة'}
             style={{ backgroundColor: theme.sage }}
-            className="w-9 h-9 rounded-xl items-center justify-center"
+            className="w-10 h-10 rounded-xl items-center justify-center"
           >
             {isLoading ? (
               <ActivityIndicator size="small" color="#FFFFFF" />

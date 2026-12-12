@@ -37,7 +37,7 @@ export function ProfileIdentityCard() {
           <View style={{ backgroundColor: theme.sageSoftBg }} className="w-11 h-11 rounded-2xl items-center justify-center"><UserIcon size={22} color={theme.sage} /></View>
           <View className="flex-1">
             <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">{profile?.displayName ?? 'زائر كريم'}</Text>
-            <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right" numberOfLines={1}>{user?.email ?? 'يعمل على جهازك بلا إنترنت 100%'}</Text>
+            <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right" numberOfLines={1}>{user?.email ?? 'يعمل بلا إنترنت 100% • سجّل بجوجل للمزامنة السحابية'}</Text>
           </View>
         </View>
 
@@ -49,7 +49,7 @@ export function ProfileIdentityCard() {
         ) : (
           <Pressable onPress={() => router.push('/auth')} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3.5 py-2 flex-row items-center gap-1.5">
             <LogIn size={14} color={theme.onSage} />
-            <Text style={{ color: theme.onSage }} className="text-xs font-bold">دخول</Text>
+            <Text style={{ color: theme.onSage }} className="text-xs font-bold">دخول / جوجل</Text>
           </Pressable>
         )}
       </View>

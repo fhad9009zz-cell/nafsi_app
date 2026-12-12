@@ -2,12 +2,14 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { ArrowRight, BookOpen, CheckCircle2, Lock, Sparkles, Volume2 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TajweedMakharijDiagram } from '@/components/quran/TajweedMakharijDiagram';
 import { TajweedSkiaText, useQuranSkiaFont, type SkiaAyahSegment } from '@/components/quran/TajweedSkiaText';
 import { useNafsiTheme } from '@/constants/theme';
+import { TAJWEED_PALETTES_INFO } from '@/data/tajweedGlossary';
 import { TAJWEED_JOURNEY_STAGES } from '@/data/tajweedJourneyData';
+import { QURAN_RECITERS } from '@/lib/quranAudioTimings';
 import { prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
 import { getAyahPageNumber, getAyahRangeSync } from '@/lib/quranDb';
 import { getWirdPlanStateAsync, unlockTajweedStageAsync } from '@/lib/quranPlannerDb';
@@ -20,7 +22,12 @@ export default function TajweedJourneyScreen() {
   const skiaFontMgr = useQuranSkiaFont();
   const reciterId = useQuranStore((s) => s.reciterId);
   const tajweedPalette = useQuranStore((s) => s.tajweedPalette);
+  const tajweedEnabled = useQuranStore((s) => s.tajweedEnabled);
+  const toggleTajweed = useQuranStore((s) => s.toggleTajweed);
   const tajweedUnderlines = useQuranStore((s) => s.tajweedUnderlines);
+  const toggleTajweedUnderlines = useQuranStore((s) => s.toggleTajweedUnderlines);
+  const setTajweedPalette = useQuranStore((s) => s.setTajweedPalette);
+  const setReciterId = useQuranStore((s) => s.setReciterId);
   const playSingleAyah = useQuranAudioStore((s) => s.playSingleAyah);
   const isPlaying = useQuranAudioStore((s) => s.isPlaying);
   const isAudioLoading = useQuranAudioStore((s) => s.isLoading);
@@ -94,6 +101,40 @@ export default function TajweedJourneyScreen() {
           <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">المحطة {stageDef.stage} • {stageDef.subtitleAr}</Text>
           <Text style={{ color: theme.textPrimary }} className="text-base font-bold text-right">{stageDef.titleAr}</Text>
           <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">{stageDef.summaryAr}</Text>
+        </View>
+
+
+        <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-2.5">
+          <Text style={{ color: theme.sage }} className="text-xs font-black text-right">إعدادات الترتيل والتجويد الموحدة</Text>
+          <View className="flex-row-reverse items-center justify-between">
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تفعيل تلوين أحكام التجويد في المصحف</Text>
+            <Switch value={tajweedEnabled} onValueChange={toggleTajweed} trackColor={{ false: theme.border, true: theme.sage }} />
+          </View>
+          <View className="flex-row-reverse items-center justify-between">
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تسطير مواضع التجويد تحت الحروف</Text>
+            <Switch value={tajweedUnderlines} onValueChange={toggleTajweedUnderlines} trackColor={{ false: theme.border, true: theme.gold }} />
+          </View>
+          <View className="flex-row-reverse flex-wrap gap-1.5">
+            {TAJWEED_PALETTES_INFO.map((pal) => {
+              const act = tajweedPalette === pal.id;
+              return (
+                <Pressable key={pal.id} onPress={() => setTajweedPalette(pal.id)} style={{ backgroundColor: act ? theme.sage : theme.surfaceElevated, borderColor: act ? theme.sage : theme.border }} className="rounded-xl border px-2.5 py-1.5">
+                  <Text style={{ color: act ? '#FFF' : theme.textPrimary }} className="text-[10px] font-bold">{pal.labelAr}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold text-right">قارئ الترتيل والتعليم:</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row-reverse', gap: 6 }}>
+            {QURAN_RECITERS.map((r) => {
+              const act = reciterId === r.id;
+              return (
+                <Pressable key={r.id} onPress={() => setReciterId(r.id)} style={{ backgroundColor: act ? theme.gold : theme.surfaceElevated, borderColor: act ? theme.gold : theme.border }} className="rounded-xl border px-2.5 py-1.5">
+                  <Text style={{ color: act ? theme.onGold : theme.textPrimary }} className="text-[10px] font-bold">{r.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
 
         <TajweedMakharijDiagram focus={stageDef.focusMakhraj} maddBeats={stageDef.maddBeats} activePulse={isPlaying && Boolean(listenedMap[stageDef.stage])} />

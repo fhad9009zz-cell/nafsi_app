@@ -13,3 +13,6 @@
 10. **منظومة الأذان وإيقاظ النائم عبر Android/iOS:** نغمات `.caf` قصيرة (<28ث) لـ iOS مع تكامل `AlarmKit` لـ iOS 26+ عبر `modules/nafsi-adhan-alarm`، وعلى أندرويد `AlarmManager.setAlarmClock` + `ForegroundService` بمجرى `STREAM_ALARM` + `setDeleteIntent` + `dispatchKeyEvent` و`ContentObserver` على الصوت + `BOOT_COMPLETED`.
 11. **تغطية الهيئات العالمية والحقوق والامتثال:** دعم 12 هيئة حسابية و`HighLatitudeRule`، حظر `USE_EXACT_ALARM` مع إبقاء `SCHEDULE_EXACT_ALARM` اختيارياً، إضافة شاشة `/licenses` وGDPR في `/privacy`، وإصلاح `activeLockPlayerId` لثبات تلاوة القرآن بالخلفية.
 12. **إصلاح `withNafsiAdhanSounds.js` وبناء APK تجريبي بدون EXPO_TOKEN (`build-preview-apk.yml`):** تضمين 10 أصوات أندرويد `@raw/` و10 iOS `_ios.caf`، وتشغيل Gradle release بأمر المالك للتجربة مع بقاء النشر العام مقفلاً.
+
+13. **قرار المالك (تحديث 2026):** إزالة `SkiaStickman` لصالح واجهة فاتحة حديثة و`lottie-react-native` دون ذوات أرواح، واعتماد إشعار `Chronometer` في `nafsi-adhan-alarm` بدل `SYSTEM_ALERT_WINDOW`، وإبراز دخول جوجل مع إبقاء دخول الزائر الكريم.
+14. **توحيد عدد القراء:** التحقق الفعلي من مصفوفة `QURAN_RECITERS` في `lib/quranAudioTimings.ts` أكد أنها تضم 16 قارئاً نقياً معتمداً.

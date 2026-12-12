@@ -150,7 +150,86 @@ function detectAnswerWindow(
   return null;
 }
 
+export interface HijriDateParts {
+  year: number;
+  monthIndex: number;
+  monthNumber: number;
+  day: number;
+}
+
+export function getUmmAlQuraHijriParts(date: Date = new Date(), hijriDayOffset = 0): HijriDateParts {
+  const safeOffset = Math.max(-2, Math.min(2, Math.round(hijriDayOffset || 0)));
+  const shifted = safeOffset !== 0 ? new Date(date.getTime() + safeOffset * 86_400_000) : date;
+  try {
+    const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    });
+    const parts = fmt.formatToParts(shifted);
+    const day = Number(parts.find((p) => p.type === 'day')?.value);
+    const monthNumber = Number(parts.find((p) => p.type === 'month')?.value);
+    const year = Number((parts.find((p) => p.type === 'year')?.value ?? '').replace(/[^\d]/g, ''));
+    if (
+      Number.isFinite(day) && day >= 1 && day <= 30 &&
+      Number.isFinite(monthNumber) && monthNumber >= 1 && monthNumber <= 12 &&
+      Number.isFinite(year) && year >= 1300
+    ) {
+      return { year, monthIndex: monthNumber - 1, monthNumber, day };
+    }
+  } catch {}
+  const m = moment(shifted);
+  const monthIndex = m.iMonth();
+  return { year: m.iYear(), monthIndex, monthNumber: monthIndex + 1, day: m.iDate() };
+}
+
+export function formatHijriWithOffset(date: Date = new Date(), hijriDayOffset = 0): string {
+  const h = getUmmAlQuraHijriParts(date, hijriDayOffset);
+  const WEEKDAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] as const;
+  const monthName = HIJRI_MONTHS_AR[h.monthIndex] ?? HIJRI_MONTHS_AR[0];
+  return `${WEEKDAYS_AR[date.getDay()] ?? ''} • ${h.day} ${monthName} ${h.year} هـ`;
+}
+
+export function getDaysUntilRamadan(date: Date = new Date(), hijriDayOffset = 0): number {
+  const today = getUmmAlQuraHijriParts(date, hijriDayOffset);
+  if (today.monthNumber === 9) return 0;
+  for (let i = 1; i <= 360; i += 1) {
+    const probe = getUmmAlQuraHijriParts(new Date(date.getTime() + i * 86_400_000), hijriDayOffset);
+    if (probe.monthNumber === 9 && probe.day === 1) return i;
+  }
+  return 0;
+}
+
+export function formatTaskCountdownAr(expiresAtMs?: number, nowMs: number = Date.now()): string | null {
+  if (typeof expiresAtMs !== 'number' || !Number.isFinite(expiresAtMs)) return null;
+  const diffMs = expiresAtMs - nowMs;
+  if (diffMs <= 0) return 'ينتهي الآن';
+  const totalSec = Math.ceil(diffMs / 1000);
+  if (totalSec < 60) return `متبقي ${totalSec} ث`;
+  const totalMin = Math.ceil(diffMs / 60_000);
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (hrs > 0 && mins > 0) return `متبقي ${hrs} س و ${mins} د`;
+  if (hrs > 0) return `متبقي ${hrs} س`;
+  return `متبقي ${mins} د`;
+}
+
+const COMPLETION_PRAISE_BANK = [
+  'تقبّل الله طاعتك وزادك سكينةً وإيماناً — «ربنا تقبل منا إنك أنت السميع العليم»',
+  'أحسنتَ وبُورك في سعيك — «أحب الأعمال إلى الله أدومها وإن قلّ»',
+  'كتب الله لك أجرها ورفع بها درجتك — «اللهم أعني على ذكرك وشكرك وحسن عبادتك»',
+  'هنيئاً لك ثباتك اليوم — «ولئن شكرتم لأزيدنكم»',
+  'نوّر الله قلبك بالإيمان — «اللهم إني أسألك الثبات في الأمر والعزيمة على الرشد»',
+  'خطوة مباركة في تزكية النفس — «قد أفلح من زكاها»',
+] as const;
+
+export function getTaskCompletionPraiseAr(taskTitleAr: string, seed = 0): string {
+  const idx = Math.abs(seed + taskTitleAr.length) % COMPLETION_PRAISE_BANK.length;
+  return `«${taskTitleAr}» • ${COMPLETION_PRAISE_BANK[idx]}`;
+}
+
 export interface PropheticTimeOverrides {
+  hijriDayOffset?: number;
   customCoords?: { latitude: number; longitude: number; labelAr?: string } | null;
   calculationMethod?: 'auto_city' | CalculationPresetKey;
   asrJuristic?: 'shafi' | 'hanafi';
@@ -207,14 +286,12 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   const isInLastThird = nowMs >= activeLastThirdStartMs && nowMs < nightEndMs;
   const isNightSleepTime = nowMs >= ishaMs || isBeforeFajr;
 
-  const hijriMoment = moment(now);
-  const hijriDay = hijriMoment.iDate();
-  const hijriMonthIndex = hijriMoment.iMonth();
-  const hijriYear = hijriMoment.iYear();
-  const hijriMonthName = HIJRI_MONTHS_AR[hijriMonthIndex] ?? HIJRI_MONTHS_AR[0];
-  const WEEKDAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] as const;
+  const hParts = getUmmAlQuraHijriParts(now, overrides?.hijriDayOffset ?? 0);
+  const hijriDay = hParts.day;
+  const hijriMonthIndex = hParts.monthIndex;
+  const hijriYear = hParts.year;
   const weekday = now.getDay();
-  const hijriFormattedAr = `${WEEKDAYS_AR[weekday] ?? ''} • ${hijriDay} ${hijriMonthName} ${hijriYear} هـ`;
+  const hijriFormattedAr = formatHijriWithOffset(now, overrides?.hijriDayOffset ?? 0);
   const isThursdayNight = weekday === 4 && nowMs >= maghribMs;
   const isFridayWindow = isThursdayNight || (weekday === 5 && nowMs < maghribMs);
   const isFridayLastHour = weekday === 5 && nowMs >= asrMs && nowMs < maghribMs;
@@ -394,11 +471,15 @@ export function computePropheticDaySnapshot(cityId: string, now: Date = new Date
   }
   if (isNightSleepTime) {
     activeWindows.push({
-      id: 'sleep_wird', titleAr: 'ورد النوم الليلي: سورة الملك وآخر البقرة',
-      subtitleAr: 'الملك، نفض الفراش 3، المعوذات، 33-33-34، و«ونبيك الذي أرسلت»',
-      timeRangeLabel: 'قبل النوم ليلاً',
-      hadithText: '«إن سورةً من القرآن ثلاثون آية شفعت لرجل حتى غُفر له وهي: تبارك الذي بيده الملك».',
-      sourceCitation: 'الترمذي (2892 - حسن صحيح) ومتفق عليه لآخر البقرة', grade: 'sahih', accentTone: 'violet',
+      id: 'sleep_wird', titleAr: 'روتين النوم النبوي: الملك وآية الكرسي والمعوذات',
+      subtitleAr: 'الوضوء، آية الكرسي، آخر آيتين من البقرة، النفث بالمعوذات 3، سورة الملك، والتسبيح 33-33-34',
+      timeRangeLabel: 'قبل النوم ليلاً • يمتد حتى الفجر',
+      expiresAtMs: nightEndMs,
+      hadithText: '«إذا أويت إلى فراشك فاقرأ آية الكرسي...» و«من قرأ بالآيتين من آخر سورة البقرة في ليلة كفتاه» وسورة الملك المنجية من عذاب القبر.',
+      sourceCitation: 'البخاري (2311 و5009) والترمذي (2892 - حسن صحيح)',
+      grade: 'sahih',
+      disputeNote: 'سورة الملك مرجوة النفع والنجاة مع التحذير من المعاصي؛ ولم يثبت أثر أن من مات عليها فهو شهيد.',
+      accentTone: 'violet',
       actionRoute: '/quran', actionParams: { surah: '67' }, actionLabelAr: 'سورة الملك',
     });
   }

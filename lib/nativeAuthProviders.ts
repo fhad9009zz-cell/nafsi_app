@@ -1,18 +1,24 @@
 import type { Session, User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import { GOOGLE_OAUTH_CONFIG } from '@/constants/config';
 import { getDeviceManufacturerRaw } from '@/lib/deviceCapability';
 import { supabase } from '@/lib/supabase';
 
 type NitroGoogleModule = typeof import('react-native-nitro-google-signin');
 
+const IS_EXPO_GO =
+  Constants.appOwnership === 'expo' ||
+  String(Constants.executionEnvironment) === 'storeClient' ||
+  Boolean(Constants.expoVersion) ||
+  Boolean((Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig);
+
 function loadNitroGoogle(): NitroGoogleModule | null {
-  if (Platform.OS === 'web') return null;
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return null;
+  if (Platform.OS === 'web' || IS_EXPO_GO) return null;
   try {
+    if (!TurboModuleRegistry.get('NitroModules')) return null;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('react-native-nitro-google-signin') as NitroGoogleModule;
   } catch {
@@ -49,9 +55,10 @@ export async function tryNativeGoogleSignIn(): Promise<NativeGoogleResult> {
     if (error) return { status: 'error', error: error.message };
     return { status: 'success', session: data.session };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'تعذر إتمام الدخول الأصلي بجوجل.';
-    if (/nitro/i.test(msg)) return { status: 'unavailable' };
-    return { status: 'error', error: msg };
+    const msg = err instanceof Error ? err.message : '';
+    const isUserCancel = /cancel|dismiss|aborted|user_canceled/i.test(msg);
+    if (isUserCancel) return { status: 'error', error: 'تم إلغاء تسجيل الدخول بحساب جوجل.' };
+    return { status: 'unavailable' };
   }
 }
 

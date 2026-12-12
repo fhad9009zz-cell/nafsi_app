@@ -46,7 +46,17 @@ export interface EngineRuntime {
   lastNonce: number;
   lastSyncedClockSec: number;
   gapTimer: ReturnType<typeof setTimeout> | null;
+  playbackRate: number;
   preloaded: PreloadedAyahSlot | null;
+}
+
+export function applyPlayerPlaybackRate(player: AudioPlayer, rate: number): void {
+  const safeRate = Math.max(0.5, Math.min(2, Number.isFinite(rate) ? rate : 1));
+  try {
+    player.shouldCorrectPitch = true;
+    if (Platform.OS === 'ios') player.setPlaybackRate(safeRate, 'high');
+    else player.setPlaybackRate(safeRate);
+  } catch {}
 }
 
 export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ayah: QuranAyahRecord, reciterId: QuranReciterId) {

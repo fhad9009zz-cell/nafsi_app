@@ -6,6 +6,8 @@ import type { NafsiBackupPayload } from '@/lib/localBackupTypes';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
+import { useFastingStore } from '@/store/useFastingStore';
+import { usePrayerStreakStore, type DailyPrayerLogRecord } from '@/store/usePrayerStreakStore';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { AppPrefsState } from '@/types/settings';
 
@@ -24,6 +26,8 @@ function buildPayload(): NafsiBackupPayload {
   const q = useQuranStore.getState();
   const d = useDhikrStore.getState();
   const n = useNafsiStore.getState();
+  const f = useFastingStore.getState();
+  const ps = usePrayerStreakStore.getState();
   return {
     schemaVersion: 3,
     exportedAtIso: new Date().toISOString(),
@@ -42,6 +46,8 @@ function buildPayload(): NafsiBackupPayload {
       completedWindowsByDate: n.completedWindowsByDate, completedSunanByDate: n.completedSunanByDate,
       shareGoodCount: n.shareGoodCount, muhasabahCount: n.muhasabahCount,
     },
+    fasting: { qadaOwedCount: f.qadaOwedCount, qadaCompletedCount: f.qadaCompletedCount, fastedDates: f.fastedDates, excuseModeActive: f.excuseModeActive, excuseStartDateKey: f.excuseStartDateKey, excuseLoggedDates: f.excuseLoggedDates },
+    prayerStreaks: { logsByDate: ps.logsByDate, excuseDates: ps.excuseDates, longestStreakDays: ps.longestStreakDays },
     prefs: {
       appThemeId: p.appThemeId, muezzin: p.muezzin, adhanEnabled: p.adhanEnabled,
       preReminderMinutes: p.preReminderMinutes, iqamahReminderMinutes: p.iqamahReminderMinutes,
@@ -132,6 +138,11 @@ export async function importLocalBackupAsync(passphrase?: string): Promise<Nafsi
   useQuranStore.setState({ ...parsed.quran });
   useDhikrStore.setState({ ...parsed.dhikr });
   useNafsiStore.setState({ ...parsed.nafsi });
+  if (parsed.fasting) useFastingStore.setState({ ...parsed.fasting });
+  if (parsed.prayerStreaks) {
+    usePrayerStreakStore.setState({ logsByDate: (parsed.prayerStreaks.logsByDate ?? {}) as Record<string, DailyPrayerLogRecord>, excuseDates: parsed.prayerStreaks.excuseDates ?? {}, longestStreakDays: parsed.prayerStreaks.longestStreakDays ?? 0 });
+    usePrayerStreakStore.getState().recomputePrayerStreak();
+  }
   useAppPrefsStore.getState().updatePrefs(parsed.prefs as Partial<AppPrefsState>);
   return parsed as NafsiBackupPayload;
 }

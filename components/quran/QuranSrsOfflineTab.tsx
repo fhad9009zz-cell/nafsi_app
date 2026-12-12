@@ -1,5 +1,5 @@
-import { Download, Plus, Trash2, Wifi } from 'lucide-react-native';
-import React from 'react';
+import { Download, Pause, Plus, Trash2, Wifi } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { QuranHifzQuizCard } from '@/components/quran/QuranHifzQuizCard';
 import { useNafsiTheme } from '@/constants/theme';
@@ -7,6 +7,8 @@ import {
   clearOfflineAudioCacheAsync,
   DAILY_OFFLINE_SURAHS,
   downloadSurahForOfflineAsync,
+  getDeviceFreeSpaceBytesAsync,
+  requestCancelSurahDownload,
 } from '@/lib/quranAudioCache';
 import { getSurahMeta } from '@/lib/quranDb';
 import { addSrsCardAsync, reviewSrsCardAsync, type HifzSrsCard } from '@/lib/quranPlannerDb';
@@ -32,6 +34,12 @@ export function QuranSrsOfflineTab(p: Props) {
   const theme = useNafsiTheme();
   const now = Date.now();
   const dueCards = p.cards.filter((c) => c.nextReviewMs <= now);
+  const [freeMb, setFreeMb] = useState<number | null>(null);
+  const [showAllSurahs, setShowAllSurahs] = useState(false);
+  useEffect(() => { void getDeviceFreeSpaceBytesAsync().then((b) => setFreeMb(typeof b === 'number' ? Math.round(b / 1048576) : null)); }, [p.cachedCount]);
+  const allSurahs: readonly { surah: number; labelAr: string }[] = showAllSurahs
+    ? Array.from({ length: 114 }, (_, i) => ({ surah: i + 1, labelAr: getSurahMeta(i + 1).name }))
+    : DAILY_OFFLINE_SURAHS;
 
   const handleAddCurrentPage = async () => {
     const first = p.pageAyahs[0];
@@ -111,23 +119,32 @@ export function QuranSrsOfflineTab(p: Props) {
         </Pressable>
         <View className="items-end">
           <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">ملفات التلاوة على الجهاز: {p.cachedCount}</Text>
-          <Text style={{ color: theme.textMuted }} className="text-[10px]">{p.wifiOnly ? 'الحماية مفعلة: التنزيل عبر Wi-Fi فقط' : 'التنزيل متاح عبر أي اتصال'}</Text>
+          <Text style={{ color: theme.textMuted }} className="text-[10px]">{p.wifiOnly ? 'الحماية مفعلة: Wi-Fi فقط' : 'التنزيل متاح دائماً'}{freeMb !== null ? ` • المتاح: ${freeMb} MB` : ''}</Text>
         </View>
       </View>
       {p.progressText ? <Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{p.progressText}</Text> : null}
-      {DAILY_OFFLINE_SURAHS.map((item) => {
+      {p.downloadingSurah !== null ? (
+        <Pressable onPress={() => requestCancelSurahDownload()} style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-xl border py-2 flex-row items-center justify-center gap-1.5">
+          <Pause size={13} color={theme.coral} /><Text style={{ color: theme.coral }} className="text-xs font-bold">إيقاف التنزيل مؤقتاً</Text>
+        </Pressable>
+      ) : null}
+      <Pressable onPress={() => setShowAllSurahs((v) => !v)} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-xl border py-2 items-center">
+        <Text style={{ color: theme.sage }} className="text-xs font-bold">{showAllSurahs ? 'إظهار السور اليومية المختارة فقط' : 'عرض جميع سور القرآن الكريم (114 سورة)'}</Text>
+      </Pressable>
+      {allSurahs.map((item) => {
         const busy = p.downloadingSurah === item.surah;
         return (
           <View key={item.surah} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 flex-row items-center justify-between">
             <Pressable disabled={p.downloadingSurah !== null} onPress={() => handleDownloadPress(item.surah, item.labelAr)}
               style={{ backgroundColor: busy ? theme.gold : theme.sage }} className="rounded-xl px-3 py-2 flex-row items-center gap-1.5">
               {p.wifiOnly ? <Wifi size={13} color="#FFF" /> : <Download size={13} color="#FFF" />}
-              <Text className="text-white text-[11px] font-bold">{busy ? 'جارٍ التنزيل' : 'تنزيل'}</Text>
+              <Text className="text-white text-[11px] font-bold">{busy ? 'جارٍ التنزيل' : 'تنزيل / استكمال'}</Text>
             </Pressable>
-            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{item.labelAr}</Text>
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{item.surah}. {item.labelAr}</Text>
           </View>
         );
       })}
+      <Text style={{ color: theme.textMuted }} className="text-[10px] text-center leading-4">التلاوات مخصصة للتخزين المؤقت الشخصي فقط بإسناد القراء ومصدر EveryAyah (راجع شاشة الحقوق والتراخيص).</Text>
     </View>
   );
 }

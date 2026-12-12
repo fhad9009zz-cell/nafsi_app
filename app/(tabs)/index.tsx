@@ -1,9 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Calendar, MapPin, Moon, Share2, Sparkles } from 'lucide-react-native';
-import moment from 'moment-hijri';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, Share, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
@@ -18,9 +17,12 @@ import { getCityPresetById } from '@/data/cities';
 import { getSunnahForToday } from '@/data/propheticSunan';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
+import { consumeNativeCompletedTaskIdsAsync } from '@/modules/nafsi-adhan-alarm';
 import { getOrCreateDeviceId } from '@/lib/device';
+import { shareAppReferralAsync } from '@/lib/externalShare';
 import { useUmmahPulse } from '@/lib/ummahPulse';
-import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
+import { computePropheticDaySnapshot, getDaysUntilRamadan, getTaskCompletionPraiseAr } from '@/lib/propheticTimeEngine';
+import { getHijriOccasionTheme } from '@/lib/seasonAtmosphere';
 import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useFastingStore } from '@/store/useFastingStore';
@@ -46,6 +48,8 @@ export default function NafsiHomeTab() {
   const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
   const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
   const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
+  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
+  const voiceRemindersEnabled = useAppPrefsStore((s) => s.voiceRemindersEnabled);
   const startupPermissionsDone = useAppPrefsStore((s) => s.startupPermissionsDone);
   const { notificationsGranted, exactAlarmGranted } = useAndroidAlarmReadiness();
 
@@ -59,7 +63,6 @@ export default function NafsiHomeTab() {
   const setSelectedCityId = useNafsiStore((s) => s.setSelectedCityId);
   const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
   const toggleSunnahCompletion = useNafsiStore((s) => s.toggleSunnahCompletion);
-  const recordShareGood = useNafsiStore((s) => s.recordShareGood);
   const clearFeedback = useNafsiStore((s) => s.clearFeedback);
 
   const [now, setNow] = useState<Date>(() => new Date());
@@ -82,20 +85,30 @@ export default function NafsiHomeTab() {
   const ummahPulse = useUmmahPulse(deviceId, contributeUmmahPulse);
   const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
 
+  const syncPendingNotificationTasks = useCallback(() => {
+    void consumeNativeCompletedTaskIdsAsync().then((entries) => {
+      for (const entry of entries) {
+        const [dKey, winId] = entry.split('|');
+        if (dKey && winId) toggleWindowCompletion(dKey, winId as never, 'مهمة من الإشعار');
+      }
+    }).catch(() => {});
+  }, [toggleWindowCompletion]);
+
   const refreshWird = useCallback(() => {
     void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {});
   }, []);
 
-  useFocusEffect(useCallback(() => { setNow(new Date()); refreshWird(); }, [refreshWird]));
+  useFocusEffect(useCallback(() => { setNow(new Date()); refreshWird(); syncPendingNotificationTasks(); }, [refreshWird, syncPendingNotificationTasks]));
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (!lastActivityFeedback) return; const t = setTimeout(clearFeedback, 4000); return () => clearTimeout(t); }, [clearFeedback, lastActivityFeedback]);
   useEffect(() => { if (!whisperText) return; const t = setTimeout(() => setWhisperText(null), 3800); return () => clearTimeout(t); }, [whisperText]);
 
   const snapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, now, {
-    customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, isTraveler: travelEval.canShortenAndJoin, isExcuseMode: excuseModeActive,
-  }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets, travelEval.canShortenAndJoin, excuseModeActive]);
+    customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset, isTraveler: travelEval.canShortenAndJoin, isExcuseMode: excuseModeActive,
+  }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset, travelEval.canShortenAndJoin, excuseModeActive]);
   const cityPreset = useMemo(() => getCityPresetById(selectedCityId), [selectedCityId]);
-  const daysToRamadan = useMemo(() => { try { const m = moment(now); if (m.iMonth() === 8) return 0; const yr = m.iMonth() > 8 ? m.iYear() + 1 : m.iYear(); return Math.max(0, moment(`${yr}/9/1`, 'iYYYY/iM/iD').startOf('day').diff(moment(now).startOf('day'), 'days')); } catch { return 0; } }, [now]);
+  const daysToRamadan = useMemo(() => getDaysUntilRamadan(now, hijriDayOffset), [now, hijriDayOffset]);
+  const hijriOccasion = useMemo(() => getHijriOccasionTheme(now, hijriDayOffset), [now, hijriDayOffset]);
   const todaySunnah = useMemo(() => getSunnahForToday(now), [now]);
   const completedWindowIds = completedWindowsByDate[snapshot.gregorianDateKey] ?? [];
   const completedSunnahIds = completedSunanByDate[snapshot.gregorianDateKey] ?? [];
@@ -111,24 +124,23 @@ export default function NafsiHomeTab() {
       const isDhikr = /adhkar|adhan|last_third/.test(win.id);
       const isQuran = /wird|kahf|tajweed/.test(win.id);
       stageRef.current?.playAction(isDhikr ? 'Tasbeeh' : isQuran ? 'FloraBloom' : 'Jump');
-      setWhisperText(`بارك الله فيك! تقبّل الله منك «${win.titleAr}» وزادك نوراً وطمأنينة`);
+      setWhisperText(getTaskCompletionPraiseAr(win.titleAr, completedWindowIds.length));
     }
   };
   const handleToggleSunnah = () => {
     softTap();
     if (toggleSunnahCompletion(snapshot.gregorianDateKey, todaySunnah.id, todaySunnah.titleAr)) {
       stageRef.current?.playAction('Jump');
-      setWhisperText(`بارك الله فيك! أحييتَ سُنّة «${todaySunnah.titleAr}» — كتب الله لك أجرها`);
+      setWhisperText(getTaskCompletionPraiseAr(todaySunnah.titleAr, completedSunnahIds.length + 1));
     }
   };
   const handleShareGood = async () => {
     softTap();
-    try {
-      await Share.share({ message: 'تطبيق أفق التزكية — رفيقك للقرآن والأذكار الصحيحة والسكينة اليومية: الدال على الخير كفاعله.', title: 'الدال على الخير كفاعله — أفق التزكية' });
-    } catch {}
-    recordShareGood();
-    stageRef.current?.playAction('LanternGlow');
-    setWhisperText('بارك الله فيك! الدالّ على الخير كفاعله — أضأتَ نجمة أثر جديدة');
+    const res = await shareAppReferralAsync();
+    if (res.shared) {
+      stageRef.current?.playAction('LanternGlow');
+      setWhisperText('بارك الله فيك! الدالّ على الخير كفاعله — أضأتَ نجمة أثر جديدة');
+    }
   };
   const handleCompleteWird = () => {
     softTap();
@@ -138,7 +150,11 @@ export default function NafsiHomeTab() {
       setWhisperText('بارك الله فيك وتقبّل وردك اليومي! ارتقى نورك في الواحة');
     }).catch(() => {});
   };
-  const glassBg = theme.isDark ? 'rgba(14, 19, 25, 0.88)' : 'rgba(251, 248, 241, 0.92)';
+  const glassBg = theme.isDark ? 'rgba(14, 19, 25, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+  const pillBg = theme.isDark ? 'rgba(11, 15, 20, 0.56)' : 'rgba(255, 255, 255, 0.86)';
+  const pillBorder = theme.isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(184, 146, 74, 0.34)';
+  const pillText = theme.isDark ? '#FFFFFF' : theme.textPrimary;
+  const pillGold = theme.isDark ? '#F8E3A3' : theme.gold;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -146,32 +162,32 @@ export default function NafsiHomeTab() {
       <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']}>
         <View pointerEvents="box-none" className="px-4 pt-2 gap-2">
           <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
-            <View style={{ backgroundColor: 'rgba(11, 15, 20, 0.45)', borderColor: 'rgba(255,255,255,0.18)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5">
-              <Sparkles size={13} color="#F8E3A3" />
-              <Text className="text-[11px] font-bold text-white" numberOfLines={1}>{snapshot.specialDayBadges[0] ?? `نور اليوم • مستوى ${evolution.level + 1}`}</Text>
+            <View style={{ backgroundColor: pillBg, borderColor: pillBorder }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5">
+              <Sparkles size={13} color={pillGold} />
+              <Text style={{ color: pillText }} className="text-[11px] font-bold" numberOfLines={1}>{hijriOccasion?.labelAr ?? snapshot.specialDayBadges[0] ?? `نور اليوم • مستوى ${evolution.level + 1}`}</Text>
             </View>
-            <Pressable onPress={() => setCityModalOpen(true)} style={{ backgroundColor: 'rgba(11, 15, 20, 0.45)', borderColor: 'rgba(255,255,255,0.18)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5">
-              <Text className="text-[11px] font-bold text-white">{cityPreset.nameAr} • {snapshot.hijriFormattedAr}</Text>
-              <MapPin size={13} color="#F8E3A3" />
+            <Pressable onPress={() => setCityModalOpen(true)} style={{ backgroundColor: pillBg, borderColor: pillBorder }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5">
+              <Text style={{ color: pillText }} className="text-[11px] font-bold">{cityPreset.nameAr} • {snapshot.hijriFormattedAr}</Text>
+              <MapPin size={13} color={pillGold} />
             </Pressable>
           </View>
           <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
-            <Pressable onPress={() => { void handleShareGood(); }} style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(248, 227, 163, 0.42)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
-              <Share2 size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">الدال على الخير كفاعله</Text>
+            <Pressable onPress={() => { void handleShareGood(); }} style={{ backgroundColor: pillBg, borderColor: pillBorder }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <Share2 size={12} color={pillGold} /><Text style={{ color: pillText }} className="text-[11px] font-bold">الدال على الخير كفاعله</Text>
             </Pressable>
             {contributeUmmahPulse ? (
-              <View style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(156, 224, 183, 0.42)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <View style={{ backgroundColor: pillBg, borderColor: 'rgba(156, 224, 183, 0.42)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
                 <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: ummahPulse.isLiveConnected ? '#34D399' : '#94A3B8' }} />
-                <Text className="text-[11px] font-bold text-white">{ummahPulse.isLiveConnected ? `نبض الأمة: ${ummahPulse.activeCount} يذكرون الله` : 'نبض الأمة متصل'}</Text>
+                <Text style={{ color: pillText }} className="text-[11px] font-bold">{ummahPulse.isLiveConnected ? `نبض الأمة: ${ummahPulse.activeCount} يذكرون الله` : 'نبض الأمة متصل'}</Text>
               </View>
             ) : null}
           </View>
           <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
-            <Pressable onPress={() => router.push({ pathname: '/dreams', params: { tab: 'emergency' } })} style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(194, 109, 91, 0.5)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
-              <Moon size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">أفزعتني رؤيا</Text>
+            <Pressable onPress={() => router.push({ pathname: '/dreams', params: { tab: 'emergency' } })} style={{ backgroundColor: pillBg, borderColor: 'rgba(194, 109, 91, 0.5)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <Moon size={12} color={pillGold} /><Text style={{ color: pillText }} className="text-[11px] font-bold">أفزعتني رؤيا</Text>
             </Pressable>
-            <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: 'rgba(11, 15, 20, 0.56)', borderColor: 'rgba(248, 227, 163, 0.38)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
-              <Calendar size={12} color="#F8E3A3" /><Text className="text-[11px] font-bold text-white">{daysToRamadan === 0 ? 'رمضان مبارك' : `لرمضان ${daysToRamadan} ي`}{qadaOwed > 0 ? ` • قضاء ${qadaOwed}` : ''}</Text>
+            <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: pillBg, borderColor: pillBorder }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1">
+              <Calendar size={12} color={pillGold} /><Text style={{ color: pillText }} className="text-[11px] font-bold">{daysToRamadan === 0 ? 'رمضان مبارك' : `لرمضان ${daysToRamadan} ي`}{qadaOwed > 0 ? ` • قضاء ${qadaOwed}` : ''}</Text>
             </Pressable>
           </View>
           <TravelStatusBanner />

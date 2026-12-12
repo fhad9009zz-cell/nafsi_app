@@ -5,10 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": [
-      "nafsi",
-      "app.nafsi.serenity"
-    ],
+    "scheme": "nafsi",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0B0F14",
     "ios": {

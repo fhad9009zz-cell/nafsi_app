@@ -9,8 +9,16 @@ export const DAILY_OFFLINE_SURAHS = [
   { surah: 18, labelAr: 'سورة الكهف' },
   { surah: 32, labelAr: 'سورة السجدة' },
   { surah: 36, labelAr: 'سورة يس' },
+  { surah: 55, labelAr: 'سورة الرحمن' },
+  { surah: 56, labelAr: 'سورة الواقعة' },
   { surah: 67, labelAr: 'سورة الملك' },
-  { surah: 112, labelAr: 'الإخلاص والمعوذتان' },
+  { surah: 78, labelAr: 'سورة النبأ' },
+  { surah: 87, labelAr: 'سورة الأعلى' },
+  { surah: 93, labelAr: 'سورة الضحى' },
+  { surah: 94, labelAr: 'سورة الشرح' },
+  { surah: 112, labelAr: 'سورة الإخلاص' },
+  { surah: 113, labelAr: 'سورة الفلق' },
+  { surah: 114, labelAr: 'سورة الناس' },
 ] as const;
 
 const CACHE_BASE = `${FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? ''}nafsi_audio_cache/`;
@@ -36,6 +44,14 @@ export async function getCachedAyahAudioUriAsync(
   }
 }
 
+let cancelBatchDownload = false;
+export function requestCancelSurahDownload(): void { cancelBatchDownload = true; }
+
+export async function getDeviceFreeSpaceBytesAsync(): Promise<number | null> {
+  if (Platform.OS === 'web') return null;
+  try { return await FileSystem.getFreeDiskStorageAsync(); } catch { return null; }
+}
+
 export async function downloadSurahForOfflineAsync(
   reciterId: QuranReciterId,
   surah: number,
@@ -45,12 +61,14 @@ export async function downloadSurahForOfflineAsync(
     return { ok: false, downloaded: 0, messageAr: 'التنزيل متاح على تطبيق الهاتف فقط.' };
   }
   const effectiveReciter: QuranReciterId = getEveryAyahUrl(reciterId, surah, 1) ? reciterId : 'MaherAlMuaiqly128kbps';
+  cancelBatchDownload = false;
   const dir = `${CACHE_BASE}${effectiveReciter}/`;
   try {
     await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
     const ayahs = await getSurahAyahs(surah);
     let done = 0;
     for (const a of ayahs) {
+      if (cancelBatchDownload) return { ok: false, downloaded: done, messageAr: `أُوقف التنزيل مؤقتاً عند الآية ${done} من ${ayahs.length} (يمكنك الاستكمال لاحقاً).` };
       const dest = ayahFilePath(effectiveReciter, surah, a.ayah);
       const info = await FileSystem.getInfoAsync(dest);
       if (!info.exists) {

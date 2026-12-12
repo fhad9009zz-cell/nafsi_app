@@ -5,11 +5,10 @@ import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, useWindowDimensions, View, type AppStateStatus, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { Easing, cancelAnimation, useDerivedValue, useSharedValue, withClamp, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { SkiaOasisDecor } from '@/components/stage/SkiaOasisDecor.native';
-import { SkiaStickman } from '@/components/stage/SkiaStickman.native';
 import { buildArchAndLandscape } from '@/components/stage/skiaIslamicGeometry';
 import { GOD_RAYS_EFFECT, SKY_ATMOSPHERE_EFFECT, hexToRgba } from '@/components/stage/skiaShaders';
 import { getSkyPalette } from '@/components/stage/skyPalette';
-import type { CameraPresetMode, SceneInteractionTarget, StageActionType } from '@/components/stage/threeSceneHtml';
+import type { CameraPresetMode, SceneInteractionTarget, StageActionType } from '@/components/stage/stageTypes';
 import { shouldPreferLightSkia } from '@/lib/deviceCapability';
 import { computeSeasonAtmosphere } from '@/lib/seasonAtmosphere';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
@@ -111,8 +110,7 @@ export const SkiaHeroStage = memo(function SkiaHeroStage({
         {geo.stream && <Path path={geo.stream}><LinearGradient start={vec(w * 0.22, groundY)} end={vec(w * 0.14, h)} colors={[isNight ? '#4B97B8' : '#87CEDD', isNight ? '#113347' : '#26657D']} /></Path>}
         <Path path={waterGlintPath} style="stroke" strokeWidth={2} strokeCap="round" color={palette.glow} opacity={0.45} />
         <Group transform={foliageTx}><SkiaOasisDecor w={w} h={h} groundY={groundY} isNight={isNight} evolutionLevel={evolutionLevel} auraBoost={auraBoost} glowHex={palette.glow} /></Group>
-        <SkiaStickman w={w} groundY={groundY} posture={posture} phase={phase} evolutionLevel={evolutionLevel} isQuranPlaying={isQuranPlaying} isDuaWindow={isDuaWindow} sunnahDone={sunnahDone} isNight={isNight} shouldAnimate={shouldAnimate} actionTrigger={activeTrigger} shaderTime={shaderTime} glowHex={palette.glow} />
-        {geo.spandrelFrame && <Path path={geo.spandrelFrame} fillType="evenOdd" color={isNight ? 'rgba(9,14,22,0.72)' : 'rgba(28,36,44,0.42)'} />}
+        {geo.spandrelFrame && <Path path={geo.spandrelFrame} fillType="evenOdd" color={isNight ? 'rgba(9,14,22,0.72)' : 'rgba(244,238,224,0.44)'} />}
         {geo.mashrabiya && <Path path={geo.mashrabiya} style="stroke" strokeWidth={1.35} color={isNight ? 'rgba(200,164,93,0.28)' : 'rgba(248,227,163,0.34)'} />}
         {geo.archHighlight && <Path path={geo.archHighlight} style="stroke" strokeWidth={2.2} color={palette.glow} opacity={0.65} />}
         <Group origin={vec(w * 0.24, 0)} transform={lanternTransform}>

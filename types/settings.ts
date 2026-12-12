@@ -18,9 +18,11 @@ export interface NafilahRemindersMap {
 }
 
 export interface AppPrefsState {
-  preferredSoundEnabled: boolean; adhanEnabled: boolean; preReminderEnabled: boolean; muezzin: MuezzinChoice;
+  preferredSoundEnabled: boolean; voiceRemindersEnabled: boolean; adhanEnabled: boolean; adhanVolume: number;
+  preReminderEnabled: boolean; muezzin: MuezzinChoice;
   locationMode: LocationMode; customCoords: CustomCoordinates | null; calculationMethod: 'auto_city' | CalculationPresetKey;
   asrJuristic: AsrJuristicMode; highLatitudeRule: HighLatitudeRulePreset; manualMinuteOffsets: ManualPrayerOffsets;
+  hijriDayOffset: number;
   preReminderMinutes: PreReminderMinutes; iqamahReminderMinutes: IqamahReminderMinutes;
   nafilahReminders: NafilahRemindersMap; quietDuringPrayer: boolean;
   quranLineHeightMultiplier: number; dailyWirdTargetPages: number;
@@ -28,7 +30,8 @@ export interface AppPrefsState {
   showPhalangesGuide: boolean; biometricLockEnabled: boolean; discreetHideCounters: boolean; contributeUmmahPulse: boolean;
   appThemeId: AppThemeId; cardShapePreset: CardShapePreset; syncMushafWithAppTheme: boolean; graphicsQuality: GraphicsQuality;
   reduceMotion: boolean; startupScreen: StartupScreen; startupPermissionsDone: boolean;
-  togglePreferredSound: () => void; setAdhanEnabled: (val: boolean) => void;
+  togglePreferredSound: () => void; setVoiceRemindersEnabled: (val: boolean) => void;
+  setAdhanEnabled: (val: boolean) => void; setAdhanVolume: (val: number) => void;
   setPreReminderEnabled: (val: boolean) => void; setMuezzin: (val: MuezzinChoice) => void;
   updatePrefs: (partial: Partial<AppPrefsState>) => void;
   setManualPrayerOffset: (prayer: keyof ManualPrayerOffsets, minutes: number) => void;

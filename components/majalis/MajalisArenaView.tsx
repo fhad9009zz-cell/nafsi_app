@@ -1,13 +1,15 @@
 import { AlertTriangle, BookOpen, CheckCircle2, MessageSquare, Users } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { MAJALIS_SAFE_PHRASES, type MajalisQuestionItem } from '@/data/majalisQuestionBank';
+import { computeMatchProgressBar, scheduleNextQuestionTick } from '@/lib/majalisEngine';
 
 interface Props {
   roomCode: string;
   tierLabel: string;
   myName: string;
   opponentName: string;
+  opponentScore?: number;
   questions: readonly MajalisQuestionItem[];
   lastFeedMsg: string | null;
   onAnswerSubmitted: (questionId: string, isCorrect: boolean) => void;
@@ -28,17 +30,37 @@ export function MajalisArenaView(p: Props) {
   const [reported, setReported] = useState<string | null>(null);
 
   const curQ = p.questions[qIdx];
+  const onAnswerRef = useRef(p.onAnswerSubmitted);
+  onAnswerRef.current = p.onAnswerSubmitted;
+  const onCompleteRef = useRef(p.onRoundComplete);
+  onCompleteRef.current = p.onRoundComplete;
 
   useEffect(() => {
     if (finished || picked !== null) return;
     if (timeLeft <= 0) {
       setPicked(-1);
-      p.onAnswerSubmitted(curQ.id, false);
+      onAnswerRef.current(curQ.id, false);
       return;
     }
     const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000);
     return () => clearTimeout(t);
-  }, [curQ.id, finished, p, picked, timeLeft]);
+  }, [curQ.id, finished, picked, timeLeft]);
+
+  useEffect(() => {
+    if (picked === null || finished) return;
+    return scheduleNextQuestionTick(() => {
+      if (qIdx + 1 >= p.questions.length) {
+        setFinished(true);
+        onCompleteRef.current(p.questions.length, correctCount);
+      } else {
+        setQIdx((v) => v + 1);
+        setPicked(null);
+        setTimeLeft(10);
+      }
+    }, 2200);
+  }, [picked, finished, qIdx, p.questions.length, correctCount]);
+
+  const progress = computeMatchProgressBar(correctCount, p.opponentScore ?? 0, p.questions.length);
 
   const pickOption = (idx: number) => {
     if (picked !== null || finished) return;
@@ -92,9 +114,27 @@ export function MajalisArenaView(p: Props) {
         <View className="items-center gap-1"><View className="w-11 h-11 rounded-full bg-emerald-700 border-2 border-amber-300 items-center justify-center"><BookOpen size={18} color="#FDE68A" /></View><Text className="text-[11px] font-black text-white" numberOfLines={1}>{p.myName}</Text></View>
       </View>
 
+      <View className="rounded-2xl bg-white/10 border border-white/15 p-2.5 gap-1.5">
+        <View className="flex-row items-center justify-between">
+          <Text className="text-[10px] font-black text-sky-200">{p.opponentName}: {progress.opponentScore}</Text>
+          <Text className="text-[10px] font-black text-amber-200">{p.myName}: {progress.myScore}</Text>
+        </View>
+        <View className="flex-row gap-2">
+          <View className="flex-1 h-2 rounded-full bg-white/15 overflow-hidden"><View style={{ width: `${progress.opponentPct}%` }} className="h-full bg-sky-400 rounded-full" /></View>
+          <View className="flex-1 h-2 rounded-full bg-white/15 overflow-hidden"><View style={{ width: `${progress.myPct}%` }} className="h-full bg-emerald-400 rounded-full" /></View>
+        </View>
+      </View>
+
       <View className="rounded-3xl bg-white p-5 items-center gap-3 shadow-sm">
         <Text className="text-xs font-black text-amber-600">السؤال {qIdx + 1} / {p.questions.length}</Text>
         <Text className="text-lg font-black text-slate-900 text-center leading-7">{curQ.promptAr}</Text>
+        {curQ.visualRiddle ? (
+          <View className="flex-row-reverse flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-amber-50 border border-amber-300 px-3 py-2">
+            {curQ.visualRiddle.equationStepsAr.map((step, sIdx) => (
+              <Text key={`${curQ.id}-${sIdx}`} className="text-xs font-black text-amber-950">{step}</Text>
+            ))}
+          </View>
+        ) : null}
         {curQ.symbolsAr ? (
           <View className="flex-row-reverse flex-wrap justify-center gap-1.5">
             {curQ.symbolsAr.map((sym) => <View key={sym} className="rounded-xl bg-emerald-50 border border-emerald-300 px-2.5 py-1"><Text className="text-[11px] font-bold text-emerald-900">{sym}</Text></View>)}
@@ -122,7 +162,7 @@ export function MajalisArenaView(p: Props) {
       {picked !== null ? (
         <View className="rounded-2xl bg-emerald-950/85 border border-emerald-400 p-3.5 gap-2">
           <Text className="text-xs text-emerald-100 text-right leading-5">{curQ.referenceAr}</Text>
-          <Pressable onPress={goNext} className="rounded-xl bg-amber-500 py-2.5 items-center"><Text className="text-white text-xs font-black">{qIdx + 1 >= p.questions.length ? 'عرض النتيجة' : 'السؤال التالي'}</Text></Pressable>
+          <Pressable onPress={goNext} className="rounded-xl bg-amber-500 py-2.5 items-center"><Text className="text-white text-xs font-black">{qIdx + 1 >= p.questions.length ? 'النتيجة النهائية...' : 'ينتقل تلقائياً... (أو اضغط الآن)'}</Text></Pressable>
         </View>
       ) : null}
 

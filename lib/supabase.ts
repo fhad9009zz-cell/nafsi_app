@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import { createClient, processLock } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { SUPABASE_CONFIG } from '@/constants/config';
 import { LargeSecureStore } from '@/lib/largeSecureStore';
@@ -43,7 +43,6 @@ export const supabase = createClient(
       persistSession: true,
       detectSessionInUrl: Platform.OS === 'web',
       flowType: 'pkce',
-      ...(Platform.OS !== 'web' ? { lock: processLock } : {}),
     },
     global: { fetch: fetchWithTimeout },
     realtime: { params: { eventsPerSecond: 10 } },

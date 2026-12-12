@@ -4,11 +4,11 @@ import { withAuthTimeout } from '@/lib/authHelpers';
 import { applySnapshotToLocalStores, captureLocalSyncSnapshot, mergeCloudSnapshots, type CloudSyncSnapshot } from '@/lib/cloudSyncMerge';
 import { supabase } from '@/lib/supabase';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
-import { useAuthStore } from '@/store/useAuthStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useFastingStore } from '@/store/useFastingStore';
 import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
+import { usePrayerStreakStore } from '@/store/usePrayerStreakStore';
 import { useQuranStore } from '@/store/useQuranStore';
 
 const SYNC_META_KEY = 'nafsi_cloud_sync_meta_v1';
@@ -22,6 +22,11 @@ let dirtySinceChange = false;
 let lastLocalMutationMs = 0;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlightSync: Promise<CloudSyncResult> | null = null;
+let authUserIdProvider: () => string | null = () => null;
+
+export function registerCloudSyncUserProvider(provider: () => string | null): void {
+  authUserIdProvider = provider;
+}
 
 function hashSnapshot(s: CloudSyncSnapshot): string {
   const str = JSON.stringify({ ...s, clientUpdatedAtMs: 0 });
@@ -91,14 +96,14 @@ export function scheduleCloudSyncDebounced(): void {
   if (debounceTimer !== null) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
-    const uid = useAuthStore.getState().user?.id;
+    const uid = authUserIdProvider();
     if (uid && dirtySinceChange) void syncUserProgressWithCloudAsync(uid);
   }, AUTO_SYNC_DEBOUNCE_MS);
 }
 
 export async function flushCloudSyncIfNeededAsync(): Promise<void> {
   if (debounceTimer !== null) { clearTimeout(debounceTimer); debounceTimer = null; }
-  const uid = useAuthStore.getState().user?.id;
+  const uid = authUserIdProvider();
   if (uid && dirtySinceChange) await syncUserProgressWithCloudAsync(uid);
 }
 
@@ -107,12 +112,12 @@ export function startCloudSyncWatchers(): () => void {
     if (isApplyingRemote) return;
     dirtySinceChange = true;
     lastLocalMutationMs = Date.now();
-    if (useAuthStore.getState().user?.id) scheduleCloudSyncDebounced();
+    if (authUserIdProvider()) scheduleCloudSyncDebounced();
   };
   const unsubs = [
     useQuranStore.subscribe(markDirty), useDhikrStore.subscribe(markDirty),
     useNafsiStore.subscribe(markDirty), useFastingStore.subscribe(markDirty),
-    useMajalisStatsStore.subscribe(markDirty), useAppPrefsStore.subscribe(markDirty),
+    useMajalisStatsStore.subscribe(markDirty), useAppPrefsStore.subscribe(markDirty), usePrayerStreakStore.subscribe(markDirty),
   ];
   const appSub = Platform.OS !== 'web' ? AppState.addEventListener('change', (st) => {
     if (st === 'background' || st === 'inactive') void flushCloudSyncIfNeededAsync();

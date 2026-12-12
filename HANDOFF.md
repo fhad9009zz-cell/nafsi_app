@@ -2,7 +2,7 @@
 
 ## 1. الحالة الراهنة (محدّثة)
 - التطبيق: «أفق التزكية» (`app.nafsi.serenity`) | Expo SDK 58 (`~58.1.2`) | React Native `0.88.2` | React `19.3.0` | TypeScript `~6.0.3`.
-- المراحل المنجزة: T-01 إلى T-18 (اكتملت المرحلة 19 بالكامل: جميع إصلاحات P0-1 وP0-2 وP0-3 وP1).
+- المراحل المنجزة: T-01 إلى T-19-DEV (اكتمال المرحلة 19 + كامل خطة التطوير الشامل 2026: الصدقات، تتابع الصلوات، النطق البشري، المشاركة، واجهة 2026 الفاتحة + Lottie، إصلاح الترديد، مجالس 2v2، البحث الذكي، وإشعار Chronometer).
 - آخر تحقق: `tsc --noEmit` + `verify-handoff.mjs` + `audit-app.mjs` (`BROKEN ROUTES === NONE`, `EMPTY HANDLERS === NONE`, `ZUSTAND_SELECTORS_CLEAN`, `0 GPL/AGPL`).
 - **قفل البناء والنشر:** `build_and_publish_locked: true` (للنشر العام فقط؛ مع تفويض المالك لبناء APK تجريبي عبر `build-preview-apk.yml`).
 

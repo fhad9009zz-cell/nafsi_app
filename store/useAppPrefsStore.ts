@@ -17,15 +17,17 @@ const DEFAULT_NAFILAH: NafilahRemindersMap = {
 };
 
 const DEFAULT_VALUES = {
-  preferredSoundEnabled: true, adhanEnabled: true, preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
+  preferredSoundEnabled: true, voiceRemindersEnabled: true, adhanEnabled: true, adhanVolume: 1.0,
+  preReminderEnabled: true, muezzin: 'makkah' as MuezzinChoice,
   locationMode: 'auto_once' as const, customCoords: null, calculationMethod: 'auto_city' as const,
   asrJuristic: 'shafi' as const, highLatitudeRule: 'auto' as HighLatitudeRulePreset, manualMinuteOffsets: DEFAULT_OFFSETS,
+  hijriDayOffset: 0,
   preReminderMinutes: 5 as const, iqamahReminderMinutes: 0 as const,
   nafilahReminders: DEFAULT_NAFILAH, quietDuringPrayer: false,
   quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4,
   hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
   showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
-  appThemeId: 'auto_system' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: true,
+  appThemeId: 'ivory_sage' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: true,
   graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const, startupPermissionsDone: false,
 };
 
@@ -34,7 +36,9 @@ export const useAppPrefsStore = create<AppPrefsState>()(
     (set, get) => ({
       ...DEFAULT_VALUES,
       togglePreferredSound: () => set((s) => ({ preferredSoundEnabled: !s.preferredSoundEnabled })),
+      setVoiceRemindersEnabled: (val) => set({ voiceRemindersEnabled: val }),
       setAdhanEnabled: (val) => set({ adhanEnabled: val }),
+      setAdhanVolume: (val) => set({ adhanVolume: Math.max(0, Math.min(1, Number.isFinite(val) ? val : 1)) }),
       setPreReminderEnabled: (val) => set({ preReminderEnabled: val, preReminderMinutes: val ? (get().preReminderMinutes || 5) : 0 }),
       setMuezzin: (val) => set({ muezzin: val }),
       updatePrefs: (partial) => {

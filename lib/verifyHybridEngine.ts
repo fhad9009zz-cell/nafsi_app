@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { SAUDI_VERIFY_KB_ITEMS, SAUDI_VERIFY_KB_VERSION, type SaudiVerifyEntry, type VerifyCategory } from '@/data/saudiVerifyKb';
 import { buildFtsPrefixQuery, normalizeArabicForSearch } from '@/lib/arabicNormalize';
+import { expandIslamicSynonyms, fuzzyMatchArabicQuery } from '@/lib/smartFuzzySearch';
 import type { HadithGrade, QuranVerseRef } from '@/types/adhkar';
 
 const VERIFY_DB_OPTIONS = { useNewConnection: true } as const;
@@ -24,26 +25,26 @@ export interface DorarHybridResponse {
   messageAr?: string;
 }
 
-const VERIFY_SCHEMA_SQL = `
-PRAGMA journal_mode = WAL;
-CREATE TABLE IF NOT EXISTS verify_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS saudi_kb (
-  id TEXT PRIMARY KEY NOT NULL, category TEXT NOT NULL, sub_topic TEXT NOT NULL,
-  title TEXT NOT NULL, summary TEXT NOT NULL, details TEXT NOT NULL,
-  scholar_ref TEXT NOT NULL, official_url TEXT NOT NULL, grade TEXT NOT NULL,
-  quran_ref_json TEXT, plain_text TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS dorar_cache (
-  query_plain TEXT PRIMARY KEY NOT NULL, results_json TEXT NOT NULL, fetched_at_ms INTEGER NOT NULL
-);
-`;
+const VERIFY_SCHEMA_SQL = [
+  'PRAGMA journal_mode = WAL;',
+  'CREATE TABLE IF NOT EXISTS verify_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);',
+  'CREATE TABLE IF NOT EXISTS saudi_kb (',
+  '  id TEXT PRIMARY KEY NOT NULL, category TEXT NOT NULL, sub_topic TEXT NOT NULL,',
+  '  title TEXT NOT NULL, summary TEXT NOT NULL, details TEXT NOT NULL,',
+  '  scholar_ref TEXT NOT NULL, official_url TEXT NOT NULL, grade TEXT NOT NULL,',
+  '  quran_ref_json TEXT, plain_text TEXT NOT NULL',
+  ');',
+  'CREATE TABLE IF NOT EXISTS dorar_cache (',
+  '  query_plain TEXT PRIMARY KEY NOT NULL, results_json TEXT NOT NULL, fetched_at_ms INTEGER NOT NULL',
+  ');',
+].join('\n');
 
-const VERIFY_FTS_SQL = `
-CREATE VIRTUAL TABLE IF NOT EXISTS saudi_kb_fts USING fts5(
-  id UNINDEXED, category UNINDEXED, title_plain, body_plain,
-  tokenize = 'unicode61 remove_diacritics 2'
-);
-`;
+const VERIFY_FTS_SQL = [
+  'CREATE VIRTUAL TABLE IF NOT EXISTS saudi_kb_fts USING fts5(',
+  '  id UNINDEXED, category UNINDEXED, title_plain, body_plain,',
+  "  tokenize = 'unicode61 remove_diacritics 2'",
+  ');',
+].join('\n');
 
 let verifyDbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 let verifyReadyPromise: Promise<void> | null = null;
@@ -69,11 +70,11 @@ export async function ensureSaudiVerifyReady(): Promise<void> {
       await db.execAsync('DELETE FROM saudi_kb;');
       if (verifyFtsReady) await db.execAsync('DELETE FROM saudi_kb_fts;');
       for (const item of SAUDI_VERIFY_KB_ITEMS) {
-        const titlePlain = normalizeArabicForSearch(`${item.questionOrTitleAr} ${item.subTopicAr}`);
-        const bodyPlain = normalizeArabicForSearch(`${item.summaryVerdictAr} ${item.evidenceDetailsAr} ${item.keywordsAr}`);
+        const titlePlain = normalizeArabicForSearch(item.questionOrTitleAr + ' ' + item.subTopicAr);
+        const bodyPlain = normalizeArabicForSearch(item.summaryVerdictAr + ' ' + item.evidenceDetailsAr + ' ' + item.keywordsAr);
         await db.runAsync(
           'INSERT OR REPLACE INTO saudi_kb (id, category, sub_topic, title, summary, details, scholar_ref, official_url, grade, quran_ref_json, plain_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [item.id, item.category, item.subTopicAr, item.questionOrTitleAr, item.summaryVerdictAr, item.evidenceDetailsAr, item.scholarRefAr, item.officialUrl, item.grade, item.quranRef ? JSON.stringify(item.quranRef) : null, `${titlePlain} ${bodyPlain}`]
+          [item.id, item.category, item.subTopicAr, item.questionOrTitleAr, item.summaryVerdictAr, item.evidenceDetailsAr, item.scholarRefAr, item.officialUrl, item.grade, item.quranRef ? JSON.stringify(item.quranRef) : null, titlePlain + ' ' + bodyPlain]
         );
         if (verifyFtsReady) {
           await db.runAsync('INSERT INTO saudi_kb_fts (id, category, title_plain, body_plain) VALUES (?, ?, ?, ?)', [item.id, item.category, titlePlain, bodyPlain]);
@@ -123,31 +124,57 @@ export async function searchSaudiKbOffline(rawQuery: string, category?: VerifyCa
       } catch { verifyFtsReady = false; }
     }
   }
-  const like = `%${q}%`;
+  const like = '%' + q + '%';
   const rows = category
     ? await db.getAllAsync<KbRow>('SELECT * FROM saudi_kb WHERE category = ? AND plain_text LIKE ? LIMIT 30', [category, like])
     : await db.getAllAsync<KbRow>('SELECT * FROM saudi_kb WHERE plain_text LIKE ? LIMIT 30', [like]);
-  return rows.map(mapKbRow);
+  if (rows.length > 0) return rows.map(mapKbRow);
+
+  const allRows = category
+    ? await db.getAllAsync<KbRow>('SELECT * FROM saudi_kb WHERE category = ?', [category])
+    : await db.getAllAsync<KbRow>('SELECT * FROM saudi_kb');
+  const expanded = expandIslamicSynonyms(rawQuery).join(' ');
+  const qCombined = expanded ? rawQuery + ' ' + expanded : rawQuery;
+  return fuzzyMatchArabicQuery(
+    qCombined,
+    allRows.map(mapKbRow),
+    (e) => e.questionOrTitleAr + ' ' + e.subTopicAr + ' ' + e.summaryVerdictAr + ' ' + e.evidenceDetailsAr,
+    38,
+    25
+  );
 }
 
 function decodeHtmlText(raw: string): string {
   return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#0?39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
     .replace(/&amp;/gi, '&')
     .replace(/&laquo;/gi, '«')
     .replace(/&raquo;/gi, '»')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+export function stripHtmlTagsFromDorar(raw: string): string {
+  return decodeHtmlText(raw);
+}
+
 export function classifyDorarRuling(rulingAr: string): HadithGrade {
   const s = normalizeArabicForSearch(rulingAr);
-  if (/(ضعيف|موضوع|باطل|منكر|لا يصح|غير صحيح|لا اصل|كذب|متروك|واه|شاذ)/.test(s)) return 'DAIF_WARNING';
-  if (/(صحيح|ثابت|متفق عليه|اسناده صحيح|علي شرط)/.test(s) && !/حسن لغيره/.test(s)) return 'SAHIH_THABIT';
-  if (/(حسن|صالح|مختلف|في اسناده|مقارب|صدوق|لين|له شواهد)/.test(s)) return 'HASAN_OR_DISPUTED';
+  if (/(اختلف|مختلف|فيه نظر|حسن لغيره)/.test(s) && !/(موضوع|كذب|باطل|متروك)/.test(s)) return 'HASAN_OR_DISPUTED';
+  if (/(ضعيف|موضوع|باطل|منكر|لا يصح|لم يصح|ليس بصحيح|غير صحيح|لا اصل|لا يثبت|كذب|متروك|واه|شاذ|معلول|ساقط)/.test(s)) return 'DAIF_WARNING';
+  if (/(صحيح|ثابت|متفق عليه|اسناده صحيح|علي شرط)/.test(s)) return 'SAHIH_THABIT';
+  if (/(حسن|صالح|مقارب|صدوق|لين|له شواهد)/.test(s)) return 'HASAN_OR_DISPUTED';
   return 'HASAN_OR_DISPUTED';
 }
 
@@ -163,15 +190,37 @@ function extractInfoField(infoText: string, label: string, nextLabels: string[])
   return after.slice(0, endIdx).trim();
 }
 
+function parseDorarPayloadText(rawText: string): { ahadith?: { result?: string } } | null {
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+  try {
+    return JSON.parse(trimmed) as { ahadith?: { result?: string } };
+  } catch {
+    const stripped = trimmed.replace(/^\s*(?:\/\*[\s\S]*?\*\/\s*)?[a-zA-Z0-9_$.]+\s*\(\s*([\s\S]*?)\s*\)\s*;?\s*$/, '$1');
+    try {
+      return JSON.parse(stripped) as { ahadith?: { result?: string } };
+    } catch {
+      const startObj = trimmed.indexOf('{');
+      const endObj = trimmed.lastIndexOf('}');
+      if (startObj >= 0 && endObj > startObj) {
+        try {
+          return JSON.parse(trimmed.slice(startObj, endObj + 1)) as { ahadith?: { result?: string } };
+        } catch { return null; }
+      }
+      return null;
+    }
+  }
+}
+
 function parseDorarHtmlResult(html: string): DorarHadithResult[] {
-  const chunks = html.split(/<div[^>]*class=["']?hadith["']?[^>]*>/i).slice(1);
+  const chunks = html.split(/<div[^>]*\bclass=["']?hadith(?:\s[^"']*)?["']?[^>]*>/i).slice(1);
   const out: DorarHadithResult[] = [];
   const labels = ['الراوي:', 'المحدث:', 'المصدر:', 'الصفحة أو الرقم:', 'خلاصة حكم المحدث:', 'التخريج:'];
   for (let i = 0; i < chunks.length && out.length < 15; i += 1) {
     const chunk = chunks[i];
-    const infoSplit = chunk.split(/<div[^>]*class=["']?hadith-info["']?[^>]*>/i);
-    const matnAr = decodeHtmlText(infoSplit[0] ?? '').replace(/^\d+\s*-\s*/, '');
-    const infoAr = decodeHtmlText(infoSplit[1] ?? '');
+    const infoSplit = chunk.split(/<div[^>]*\bclass=["']?hadith-info(?:\s[^"']*)?["']?[^>]*>/i);
+    const matnAr = stripHtmlTagsFromDorar(infoSplit[0] ?? '').replace(/^\d+\s*-\s*/, '');
+    const infoAr = stripHtmlTagsFromDorar(infoSplit[1] ?? '');
     if (!matnAr) continue;
     const rawiAr = extractInfoField(infoAr, 'الراوي:', labels) || 'غير مذكور';
     const muhaddithAr = extractInfoField(infoAr, 'المحدث:', labels) || 'غير مذكور';
@@ -179,7 +228,7 @@ function parseDorarHtmlResult(html: string): DorarHadithResult[] {
     const pageOrNumberAr = extractInfoField(infoAr, 'الصفحة أو الرقم:', labels) || '—';
     const rulingAr = extractInfoField(infoAr, 'خلاصة حكم المحدث:', labels) || 'يُرجع لبيان المحدّث';
     out.push({
-      id: `dorar_${i}_${matnAr.slice(0, 14)}`,
+      id: 'dorar_' + i + '_' + matnAr.slice(0, 14),
       matnAr,
       rawiAr,
       muhaddithAr,
@@ -213,10 +262,15 @@ export async function verifyHadithWithDorarHybrid(rawQuery: string): Promise<Dor
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 7000);
   try {
-    const url = `https://dorar.net/dorar_api.json?skey=${encodeURIComponent(trimmed)}`;
-    const res = await fetch(url, { signal: controller.signal });
+    const url = 'https://dorar.net/dorar_api.json?skey=' + encodeURIComponent(trimmed);
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json, text/javascript, */*; q=0.01' },
+    });
     if (!res.ok) throw new Error('dorar_http');
-    const json = (await res.json()) as { ahadith?: { result?: string } };
+    const rawText = await res.text();
+    const json = parseDorarPayloadText(rawText);
+    if (!json) throw new Error('dorar_parse');
     const html = json?.ahadith?.result ?? '';
     const items = parseDorarHtmlResult(html);
     if (items.length > 0) {
@@ -231,7 +285,7 @@ export async function verifyHadithWithDorarHybrid(rawQuery: string): Promise<Dor
     return {
       status: 'offline_fallback',
       items: [],
-      messageAr: 'تعذر الاتصال الآن؛ يعمل التطبيق بمحتواه المحفوظ بالكامل',
+      messageAr: 'تعذر الاتصال بالدرر السنية الآن؛ يعمل التطبيق بمحتواه المحفوظ بالكامل',
     };
   } finally {
     clearTimeout(timer);

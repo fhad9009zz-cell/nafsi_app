@@ -51,7 +51,10 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
 
-  const navigateHome = () => {
+  const navigateAfterAuth = () => {
+    router.replace('/(tabs)');
+  };
+  const navigateBackOrHome = () => {
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -63,7 +66,7 @@ export default function AuthScreen() {
     clearAuthError();
     setInfoNotice(null);
     const ok = await signInWithApple();
-    if (ok) navigateHome();
+    if (ok) navigateAfterAuth();
   };
 
   const handleGooglePress = async () => {
@@ -71,7 +74,7 @@ export default function AuthScreen() {
     setInfoNotice(null);
     const ok = await signInWithGoogle();
     if (ok && Platform.OS !== 'web') {
-      navigateHome();
+      navigateAfterAuth();
     }
   };
 
@@ -81,7 +84,7 @@ export default function AuthScreen() {
 
     if (mode === 'login') {
       const ok = await signInWithEmail(email, password);
-      if (ok) { navigateHome(); }
+      if (ok) { navigateAfterAuth(); }
       else if ((useAuthStore.getState().authError ?? '').includes('لم يُؤكَّد')) {
         setInfoNotice('أدخل رمز التأكيد المرسل لبريدك أو أعد إرساله أدناه.');
         setMode('verify');
@@ -92,13 +95,13 @@ export default function AuthScreen() {
     if (res.success && res.needsConfirmation) {
       setInfoNotice('تم إرسال التأكيد إلى بريدك. أدخل الرمز أدناه أو فعّل الرابط.');
       setMode('verify');
-    } else if (res.success) { navigateHome(); }
+    } else if (res.success) { navigateAfterAuth(); }
   };
 
   const handleGuestPress = () => {
     clearAuthError();
     continueAsGuest();
-    navigateHome();
+    navigateAfterAuth();
   };
 
   return (
@@ -121,7 +124,7 @@ export default function AuthScreen() {
         >
           <View className="flex-row items-center justify-between mb-6">
             <Pressable
-              onPress={navigateHome}
+              onPress={navigateBackOrHome}
               style={{
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
@@ -231,8 +234,9 @@ export default function AuthScreen() {
             }}
             disabled={isAuthenticating}
             style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
+              backgroundColor: theme.goldSoftBg,
+              borderColor: theme.gold,
+              borderWidth: 1.5,
             }}
             className="w-full flex-row items-center justify-center gap-3 rounded-2xl border py-4 px-5 mb-5 active:opacity-80"
           >
@@ -255,7 +259,7 @@ export default function AuthScreen() {
                   style={{ color: theme.textPrimary }}
                   className="text-base font-bold"
                 >
-                  المتابعة بحساب جوجل (Google)
+                  التسجيل السريع بحساب جوجل (Google)
                 </Text>
               </>
             )}
@@ -280,7 +284,7 @@ export default function AuthScreen() {
           </View>
 
           {mode === 'forgot' || mode === 'verify' ? (
-            <AuthRecoveryOtpPanel mode={mode} email={email} onChangeEmail={setEmail} onBackToLogin={() => { clearAuthError(); setInfoNotice(null); setMode('login'); }} onAuthenticated={navigateHome} onNotice={setInfoNotice} />
+            <AuthRecoveryOtpPanel mode={mode} email={email} onChangeEmail={setEmail} onBackToLogin={() => { clearAuthError(); setInfoNotice(null); setMode('login'); }} onAuthenticated={navigateAfterAuth} onNotice={setInfoNotice} />
           ) : (
           <View
             style={{

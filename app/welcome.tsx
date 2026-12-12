@@ -80,7 +80,7 @@ export default function WelcomeScreen() {
           ) : step === 1 ? (
             <Animated.View entering={!reduceMotion ? FadeInDown.duration(360) : undefined} className="gap-3 my-6">
               <Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right mb-1">ماذا يقدّم لك التطبيق؟</Text>
-              {[{ icon: <BookOpen size={20} color={theme.gold} />, title: 'المصحف المتقن والقراء الـ 16', desc: 'تلاوة آية بآية بلا انقطاع، التلوين الموضوعي، غريب القرآن، المتشابهات، ووضع ملء الشاشة المريح.' }, { icon: <Compass size={20} color={theme.sage} />, title: 'محاكي اليوم النبوي والفقه الذكي', desc: 'أذكار الـ 7 محطات، وضع المسافر التلقائي (80 كم)، ووضع العذر الشرعي الصامت، ودرع العفة.' }, { icon: <Users size={20} color={theme.sky} />, title: 'مجالس التحدي والصحبة الصامتة', desc: 'تحديات شرعية 1v1 و2v2 وغرف خاصة — نصية منضبطة بدون ميكروفون ولا تفاخر.' }].map((item) => (
+              {[{ icon: <BookOpen size={20} color={theme.gold} />, title: 'المصحف المتقن والقراء الـ 16', desc: 'تلاوة آية بآية بلا انقطاع، التلوين الموضوعي، غريب القرآن، المتشابهات، ووضع ملء الشاشة المريح.' }, { icon: <Compass size={20} color={theme.sage} />, title: 'محاكي اليوم النبوي والفقه الذكي', desc: 'أذكار الـ 7 محطات، وضع المسافر التلقائي (80 كم)، ووضع العذر الشرعي الصامت، ودرع العفة.' }, { icon: <Users size={20} color={theme.sky} />, title: 'مجالس العلم والتحدي', desc: 'تحديات شرعية 1v1 و2v2 ومنافسات معرفية — نصية منضبطة بدون ميكروفون ولا تفاخر.' }].map((item) => (
                 <View key={item.title} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 flex-row-reverse items-center gap-3"><View style={{ backgroundColor: theme.surfaceElevated }} className="w-12 h-12 rounded-2xl items-center justify-center">{item.icon}</View><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">{item.title}</Text><Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">{item.desc}</Text></View></View>
               ))}
             </Animated.View>
@@ -105,7 +105,7 @@ export default function WelcomeScreen() {
             ) : (
               <>
                 <Pressable onPress={() => { void handleEnableAndStart(); }} disabled={busy} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-4 flex-row items-center justify-center gap-2">{busy ? <ActivityIndicator size="small" color="#FFF" /> : null}<Text className="text-white text-sm font-black">ابدأ الآن كزائر كريم</Text></Pressable>
-                <Pressable onPress={() => finishToHome('/auth')} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-2xl border py-3 flex-row-reverse items-center justify-center gap-2"><LogIn size={15} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-black">تسجيل الدخول لمزامنة تقدمك</Text></Pressable>
+                <Pressable onPress={() => finishToHome('/auth')} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border-2 py-3.5 flex-row-reverse items-center justify-center gap-2"><LogIn size={16} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-black">المتابعة بحساب جوجل (Google) والمزامنة</Text></Pressable>
               </>
             )}
           </Animated.View>

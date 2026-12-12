@@ -4,11 +4,13 @@ import {
   Compass,
   HandHeart,
   Search,
+  Share2,
   Sparkles,
   X,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExploreSearchResultsList } from '@/components/discovery/ExploreSearchResultsList';
 import { ExploreEssentialCards } from '@/components/discovery/ExploreEssentialCards';
@@ -19,6 +21,7 @@ import {
   type ExploreScope,
   type ExploreSearchResult,
 } from '@/lib/exploreUniversalSearch';
+import { shareAppReferralAsync } from '@/lib/externalShare';
 import { getSurahMeta } from '@/lib/quranDb';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useQuranStore } from '@/store/useQuranStore';
@@ -103,6 +106,10 @@ export default function ExploreTab() {
         pathname: '/duas',
         params: { tab: item.target.tab, q: item.target.q },
       });
+      return;
+    }
+    if (item.target.kind === 'sadaqah') {
+      router.push('/sadaqah' as never);
       return;
     }
     if (item.target.kind === 'tasbih') {
@@ -231,6 +238,20 @@ export default function ExploreTab() {
           onSelectResult={navigateResult}
         />
 
+        <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 mb-4 items-center overflow-hidden">
+          <Svg width={220} height={106} viewBox="0 0 220 106">
+            <Rect x={10} y={8} width={200} height={90} rx={18} fill={theme.isDark ? '#122229' : '#F4EFE4'} stroke={theme.gold} strokeWidth={1.2} strokeOpacity={0.5} />
+            <Path d="M 55 96 L 55 56 Q 55 24 110 16 Q 165 24 165 56 L 165 96 Z" fill={theme.sageSoftBg} stroke={theme.sage} strokeWidth={1.6} />
+            <G transform="translate(110, 56)">
+              <Rect x={-19} y={-19} width={38} height={38} fill="none" stroke={theme.gold} strokeWidth={1.6} />
+              <Rect x={-19} y={-19} width={38} height={38} fill="none" stroke={theme.gold} strokeWidth={1.6} transform="rotate(45)" />
+              <Circle cx={0} cy={0} r={8} fill={theme.goldSoftBg} stroke={theme.sage} strokeWidth={1.4} />
+            </G>
+          </Svg>
+          <Text style={{ color: theme.textPrimary }} className="text-sm font-black mt-2 text-center">بوابات العلم والتزكية الموثوقة</Text>
+          <Text style={{ color: theme.textMuted }} className="text-[11px] text-center mt-0.5">قرآن، أذكار، فقه، وقاية، وتزكية نفسية بمنهج موثق</Text>
+        </View>
+
         <Text style={{ color: theme.textMuted }} className="text-xs font-black text-right px-1 mb-2.5">
           أولوية يومك: القرآن والعبادات
         </Text>
@@ -256,25 +277,26 @@ export default function ExploreTab() {
           </View>
         </Pressable>
 
-        <View className="gap-3">
-          <Pressable onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
-            <View className="flex-1">
-              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">الأذكار اليومية وسنن النبي ﷺ</Text>
-              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">16 قسماً موثقاً: الصباح، المساء، داخل الصلاة ودبرها، النوم، الاستيقاظ، المسجد، الوضوء، الطعام، المنزل والأسرة، السفر، والرقية</Text>
+        <View className="flex-row-reverse flex-wrap justify-between gap-y-3 mb-3">
+          <Pressable onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })} style={{ backgroundColor: theme.surface, borderColor: theme.sage, width: '48.5%' }} className="rounded-3xl border p-3.5 gap-2 active:opacity-85">
+            <View className="flex-row-reverse items-center justify-between">
+              <View style={{ backgroundColor: theme.sageSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center"><Compass size={20} color={theme.sage} /></View>
+              <Text style={{ color: theme.sage }} className="text-[10px] font-black">16 قسماً</Text>
             </View>
-            <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Compass size={22} color={theme.sage} /></View>
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">الأذكار اليومية والسنن</Text>
+            <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>الصباح والمساء والصلاة والنوم والسفر</Text>
           </Pressable>
 
-          <Pressable onPress={() => router.push('/tasbih')} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
-            <View className="flex-1">
-              <View className="flex-row items-center justify-between gap-2 mb-0.5">
-                <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right flex-1">التسبيح بالأنامل والمشاهد الكونية</Text>
-                <Text style={{ color: theme.sage }} className="text-[10px] font-bold shrink-0">{totalTasbeehCount} تسبيحة</Text>
-              </View>
-              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">عقد الأنامل الـ 12 (بلا سبحة خرز) + تدوير صيغ دبر الصلاة الأربع + 12 مشهداً بصرياً شرعياً</Text>
+          <Pressable onPress={() => router.push('/tasbih')} style={{ backgroundColor: theme.surface, borderColor: theme.border, width: '48.5%' }} className="rounded-3xl border p-3.5 gap-2 active:opacity-85">
+            <View className="flex-row-reverse items-center justify-between">
+              <View style={{ backgroundColor: theme.sageSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center"><Sparkles size={20} color={theme.sage} /></View>
+              <Text style={{ color: theme.sage }} className="text-[10px] font-bold">{totalTasbeehCount} تسبيحة</Text>
             </View>
-            <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Sparkles size={22} color={theme.sage} /></View>
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">التسبيح بالأنامل</Text>
+            <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>عقد الأنامل الـ 12 والمشاهد الكونية</Text>
           </Pressable>
+        </View>
+        <View className="gap-3">
 
           <Pressable onPress={() => router.push('/duas')} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2.5 active:opacity-85">
             <View className="flex-row items-center justify-between gap-3">
@@ -310,6 +332,22 @@ export default function ExploreTab() {
               <Pressable onPress={(e) => { e.stopPropagation(); router.push('/fasting' as never); }} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">موسوعة رمضان والقضاء</Text></Pressable>
               <Pressable onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/verify', params: { cat: 'fiqh_worship' } } as never); }} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.sage }} className="text-[11px] font-bold">اسأل وتحقق الفقهي</Text></Pressable>
             </View>
+          </Pressable>
+
+          <Pressable onPress={() => router.push('/sadaqah' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
+            <View className="flex-1">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">أبواب الصدقات والعطاء اليومي</Text>
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">الصدقة الجارية، الصدقات اليومية بلا مال، وبيان درجات الروايات المتداولة بتوثيق علمي</Text>
+            </View>
+            <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><HandHeart size={22} color={theme.sage} /></View>
+          </Pressable>
+
+          <Pressable onPress={() => { void shareAppReferralAsync(); }} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
+            <View className="flex-1">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">الدال على الخير كفاعله — شارك التطبيق</Text>
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">أرسل رابط تحميل «أفق التزكية» لمن تحب واجعله صدقة جاريةً لك في الخير</Text>
+            </View>
+            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Share2 size={20} color={theme.gold} /></View>
           </Pressable>
           <ExploreEssentialCards />
           <ExploreShieldCards leftForAllahCount={leftForAllahCount} />

@@ -1,9 +1,9 @@
 {
   "project": "أفق التزكية (app.nafsi.serenity)",
   "bundleId": "app.nafsi.serenity",
-  "sdk": "Expo 58 (~58.1.2) / React Native 0.88.2 / React 19.3.0 / TS ~6.0.3",
+  "sdk": "Expo 58 (~58.1.3) / React Native 0.88.2 / React 19.3.0 / TS ~6.0.3",
   "last_verified_commit": "d26db607",
-  "last_updated": "2026-12-11",
+  "last_updated": "2026-12-12",
   "current_phase": 19,
   "build_and_publish_locked": true,
   "phases": [
@@ -77,6 +77,18 @@
         "إضافة google-services.json وGoogleService-Info.plist ومفاتيح APNs/Apple/HMS",
         "استضافة روابط /privacy و/delete-account العامة وتوثيق مصدر ملفات الأذان ومراسلة مجمع الملك فهد"
       ]
+    },
+    {
+      "id": 19.5,
+      "name": "خطة التطوير الشامل 2026 (تتابع الصلوات، الصدقات، النطق، واجهة Lottie الفاتحة، الصوت، المجالس، والبحث الذكي)",
+      "status": "completed",
+      "notes": "إضافة usePrayerStreakStore + PrayerStreakBadge + sadaqahData + /sadaqah + voiceReminder (expo-speech) + externalShare + شريط صوت الأذان + إصلاح فجوة الترديد + توسيع DAILY_OFFLINE_SURAHS (14) + LottieSerenityScene وإزالة SkiaStickman واعتماد واجهة 2026 الفاتحة + الكشف الهجري moment-hijri + إكمال لاحقاً للورد + إخفاء الأذكار المكتملة + THEMATIC_SCHEME_GUIDE + تجميع التجويد في tajweed.tsx + مجالس 2v2 والمعادلات الرمزية + smartFuzzySearch مع الدرر + Chronometer في nafsi-adhan-alarm + إبراز دخول جوجل مع بقاء الزائر."
+    },
+    {
+      "id": 19.6,
+      "name": "إقفال الدفعة 5 وتدقيق الحزم والبحث الذكي والصدقات والمصحف والمجالس",
+      "status": "completed",
+      "notes": "تطوير التصنيف الحديثي الثلاثي في sadaqahData وsadaqah.tsx، إصلاح التكرار اللانهائي وJSONP في verifyHybridEngine.ts وسباق الإدخال في verify.tsx، ترقية smartFuzzySearch وexploreUniversalSearch، تلاشي الأذكار المكتملة مع سجل منجزات مطوي وفصل العرضية في AdhkarCategoryGrid.tsx، بطاقة مقارنة التلوين الموضوعي في QuranOptionsModal.tsx، إصلاح سباق صفحات quran.tsx، تحديث welcome.tsx، إزالة three/@react-three/react-native-webview مع مزامنة package-lock.json، وتوحيد scheme: nafsi في app.json."
     }
   ],
   "preview_apk_authorized_by_owner": true

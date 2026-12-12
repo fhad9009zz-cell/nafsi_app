@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
-import { AlertTriangle, ArrowRight, BookOpen, Clock, ShieldAlert, Sparkles } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import { AlertTriangle, ArrowRight, BookOpen, CheckCircle2, ChevronDown, ChevronUp, Clock, ShieldAlert, Sparkles } from 'lucide-react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { ADHKAR_GROUPS, AdhkarCategoryGrid } from '@/components/duas/AdhkarCategoryGrid';
 import { AdhkarSceneModal } from '@/components/duas/AdhkarSceneModal';
 import { GradeAndQuranFooter } from '@/components/duas/GradeAndQuranFooter';
@@ -222,108 +224,251 @@ export function DuasEncyclopediaSection({
   );
 }
 
+export function partitionCompletedAdhkar(items: readonly DhikrEntry[], countsMap: Record<string, number>): { active: DhikrEntry[]; completed: DhikrEntry[] } {
+  const active: DhikrEntry[] = [];
+  const completed: DhikrEntry[] = [];
+  for (const item of items) {
+    if ((countsMap[item.id] ?? 0) >= item.repeatCount) completed.push(item);
+    else active.push(item);
+  }
+  return { active, completed };
+}
+
+function AnimatedAdhkarCard({
+  item,
+  cur,
+  isFading,
+  reduceMotion,
+  onIncrement,
+  onOpenScene,
+  onOpenEvidence,
+}: {
+  item: DhikrEntry;
+  cur: number;
+  isFading: boolean;
+  reduceMotion: boolean;
+  onIncrement: () => void;
+  onOpenScene: () => void;
+  onOpenEvidence: () => void;
+}) {
+  const theme = useNafsiTheme();
+  const opacity = useSharedValue(1);
+  const scale = useSharedValue(1);
+  const done = cur >= item.repeatCount;
+
+  useEffect(() => {
+    if (isFading && !reduceMotion) {
+      opacity.value = withTiming(0, { duration: 250 });
+      scale.value = withTiming(0.96, { duration: 250 });
+    } else {
+      opacity.value = 1;
+      scale.value = 1;
+    }
+  }, [isFading, reduceMotion, opacity, scale]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View style={[animStyle, { backgroundColor: theme.surface, borderColor: done ? theme.sage : theme.border }]} className="rounded-3xl border p-4 mb-3">
+      <View className="flex-row items-center justify-between mb-1.5">
+        <Pressable
+          onPress={onIncrement}
+          style={{
+            backgroundColor: done ? theme.sage : theme.sageSoftBg,
+            borderColor: theme.sage,
+          }}
+          className="rounded-2xl border px-3 py-1"
+        >
+          <Text style={{ color: done ? '#FFFFFF' : theme.sage }} className="text-xs font-bold">
+            {done ? 'أُتمّ (' + item.repeatCount + ')' : 'الأنامل: ' + cur + ' / ' + item.repeatCount}
+          </Text>
+        </Pressable>
+        <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1 ml-2">
+          {item.title}
+        </Text>
+      </View>
+
+      <Text style={{ color: theme.textPrimary }} className="text-sm leading-7 text-right font-semibold mb-1.5">
+        {item.textDiacritized}
+      </Text>
+
+      {item.virtueNote ? (
+        <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
+          {item.virtueNote}
+        </Text>
+      ) : null}
+
+      <Pressable
+        onPress={onOpenScene}
+        style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+        className="self-end rounded-xl border px-2.5 py-1 flex-row-reverse items-center gap-1 mt-1.5"
+      >
+        <Sparkles size={12} color={theme.gold} />
+        <Text maxFontSizeMultiplier={1.3} style={{ color: theme.gold }} className="text-[10px] font-bold">
+          تأمل المشهد التفاعلي
+        </Text>
+      </Pressable>
+
+      <GradeAndQuranFooter
+        titleAr={item.title}
+        shareBodyAr={item.textDiacritized + '\n\nالتكرار: ' + item.repeatCount}
+        grade={item.grade}
+        sourceRef={item.sourceRef}
+        quranRef={item.quranRef}
+        onPressEvidence={onOpenEvidence}
+      />
+    </Animated.View>
+  );
+}
+
 export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payload: EvidencePayload) => void }) {
   const theme = useNafsiTheme();
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const selectedGroupId = useEncyclopediaStore((s) => s.selectedAdhkarGroupId);
   const setSelectedGroupId = useEncyclopediaStore((s) => s.setSelectedAdhkarGroupId);
   const counts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
   const incrementDhikr = useEncyclopediaStore((s) => s.incrementDhikrProgress);
   const [sceneItem, setSceneItem] = useState<DhikrEntry | null>(null);
+  const [completedDrawerOpen, setCompletedDrawerOpen] = useState(false);
+  const [fadingIds, setFadingIds] = useState<Record<string, boolean>>({});
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const t of timersRef.current) clearTimeout(t);
+      timersRef.current = [];
+    };
+  }, []);
+
   const activeGroup = useMemo(() => ADHKAR_GROUPS.find((g) => g.id === selectedGroupId) ?? null, [selectedGroupId]);
   const list = useMemo(() => (activeGroup ? ADHKAR_DAILY_ENTRIES.filter(activeGroup.match) : []), [activeGroup]);
+
+  const { active: baseActive, completed: baseCompleted } = useMemo(() => partitionCompletedAdhkar(list, counts), [list, counts]);
+  const displayedActive = useMemo(
+    () => list.filter((item) => (counts[item.id] ?? 0) < item.repeatCount || Boolean(fadingIds[item.id])),
+    [list, counts, fadingIds]
+  );
+  const archivedCompleted = useMemo(
+    () => baseCompleted.filter((item) => !fadingIds[item.id]),
+    [baseCompleted, fadingIds]
+  );
+
+  const handleTapIncrement = (item: DhikrEntry) => {
+    const cur = counts[item.id] ?? 0;
+    if (!reduceMotion && cur < item.repeatCount && cur + 1 >= item.repeatCount) {
+      setFadingIds((prev) => ({ ...prev, [item.id]: true }));
+      incrementDhikr(item.id, item.repeatCount);
+      const timer = setTimeout(() => {
+        setFadingIds((prev) => {
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+      }, 270);
+      timersRef.current.push(timer);
+      return;
+    }
+    incrementDhikr(item.id, item.repeatCount);
+  };
+
   if (!activeGroup) return <AdhkarCategoryGrid onSelectGroup={setSelectedGroupId} />;
+
   const header = (
-    <View className="flex-row-reverse items-center justify-between mb-3 gap-2">
-      <Pressable onPress={() => setSelectedGroupId(null)} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5">
-        <ArrowRight size={14} color={theme.textPrimary} />
-        <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">كل أقسام الأذكار</Text>
-      </Pressable>
-      <Text style={{ color: theme.gold }} className="text-sm font-black">{activeGroup.label} ({list.length})</Text>
+    <View className="gap-2 mb-3">
+      <View className="flex-row-reverse items-center justify-between gap-2">
+        <Pressable onPress={() => { setCompletedDrawerOpen(false); setSelectedGroupId(null); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5">
+          <ArrowRight size={14} color={theme.textPrimary} />
+          <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">كل أقسام الأذكار</Text>
+        </Pressable>
+        <Text style={{ color: theme.gold }} className="text-sm font-black">{activeGroup.label} ({baseActive.length}/{list.length})</Text>
+      </View>
+      <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-3 py-2">
+        <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">«أحب الأعمال إلى الله أدومها وإن قلّ» — تُرحّل الأذكار المنجزة تلقائياً إلى السجل السفلي</Text>
+      </View>
     </View>
   );
+
+  const emptyCompleted = (
+    <View style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-3xl border p-5 items-center gap-2 mb-3">
+      <Text style={{ color: theme.sage }} className="text-sm font-black text-center">ما شاء الله! أتممت أذكار هذا القسم اليوم ✓</Text>
+      <Text style={{ color: theme.textMuted }} className="text-xs text-center">«أحب الأعمال إلى الله أدومها وإن قلّ» (متفق عليه)</Text>
+    </View>
+  );
+
+  const completedFooter = archivedCompleted.length > 0 ? (
+    <View className="mt-2 mb-4 gap-2">
+      <Pressable
+        onPress={() => setCompletedDrawerOpen((v) => !v)}
+        style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.sage }}
+        className="rounded-2xl border px-3.5 py-3 flex-row-reverse items-center justify-between"
+      >
+        <View className="flex-row-reverse items-center gap-2">
+          <CheckCircle2 size={16} color={theme.sage} />
+          <Text style={{ color: theme.textPrimary }} className="text-xs font-black">سجل الأذكار المنجزة اليوم ({archivedCompleted.length})</Text>
+        </View>
+        {completedDrawerOpen ? <ChevronUp size={16} color={theme.sage} /> : <ChevronDown size={16} color={theme.sage} />}
+      </Pressable>
+      {completedDrawerOpen ? (
+        <View className="gap-2">
+          {archivedCompleted.map((item) => (
+            <View key={'done-' + item.id} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-2xl border p-3.5 gap-1.5">
+              <View className="flex-row-reverse items-center justify-between gap-2">
+                <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1">{item.title}</Text>
+                <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2.5 py-0.5">
+                  <Text style={{ color: theme.sage }} className="text-[10px] font-black">أُنجز ({item.repeatCount}×)</Text>
+                </View>
+              </View>
+              <Text style={{ color: theme.textSecondary }} className="text-xs leading-6 text-right">{item.textDiacritized}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  ) : undefined;
+
   return (
     <>
-    <FlatList
-      data={list}
-      keyExtractor={(item) => item.id}
-      ListHeaderComponent={header}
-      renderItem={({ item }: { item: DhikrEntry }) => {
-        const cur = counts[item.id] ?? 0;
-        const done = cur >= item.repeatCount;
-        return (
-          <View style={{ backgroundColor: theme.surface, borderColor: done ? theme.sage : theme.border }} className="rounded-3xl border p-4 mb-3">
-            <View className="flex-row items-center justify-between mb-1.5">
-              <Pressable
-                onPress={() => incrementDhikr(item.id, item.repeatCount)}
-                style={{
-                  backgroundColor: done ? theme.sage : theme.sageSoftBg,
-                  borderColor: theme.sage,
-                }}
-                className="rounded-2xl border px-3 py-1"
-              >
-                <Text style={{ color: done ? '#FFFFFF' : theme.sage }} className="text-xs font-bold">
-                  {done ? `أُتمّ (${item.repeatCount})` : `الأنامل: ${cur} / ${item.repeatCount}`}
-                </Text>
-              </Pressable>
-              <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1 ml-2">
-                {item.title}
-              </Text>
-            </View>
-
-            <Text style={{ color: theme.textPrimary }} className="text-sm leading-7 text-right font-semibold mb-1.5">
-              {item.textDiacritized}
-            </Text>
-
-            {item.virtueNote ? (
-              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
-                {item.virtueNote}
-              </Text>
-            ) : null}
-
-            <Pressable
-              onPress={() => setSceneItem(item)}
-              style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-              className="self-end rounded-xl border px-2.5 py-1 flex-row-reverse items-center gap-1 mt-1.5"
-            >
-              <Sparkles size={12} color={theme.gold} />
-              <Text maxFontSizeMultiplier={1.3} style={{ color: theme.gold }} className="text-[10px] font-bold">
-                تأمل المشهد التفاعلي
-              </Text>
-            </Pressable>
-
-            <GradeAndQuranFooter
-              titleAr={item.title}
-              shareBodyAr={`${item.textDiacritized}\n\nالتكرار: ${item.repeatCount}`}
-              grade={item.grade}
-              sourceRef={item.sourceRef}
-              quranRef={item.quranRef}
-              onPressEvidence={() =>
-                onOpenEvidence({
-                  titleAr: item.title,
-                  authenticText: item.proofTextAr ?? item.textDiacritized,
-                  virtueAr: item.virtueNote,
-                  whyEvidenceAr: item.gradeDetails,
-                  sourceCitation: item.sourceRef,
-                  grade: toLegacyHadithGrade(item.grade),
-                })
-              }
-            />
-          </View>
-        );
-      }}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 }}
-    />
-    <AdhkarSceneModal
-      item={sceneItem}
-      currentCount={sceneItem ? (counts[sceneItem.id] ?? 0) : 0}
-      onIncrement={() => { if (sceneItem) incrementDhikr(sceneItem.id, sceneItem.repeatCount); }}
-      onClose={() => setSceneItem(null)}
-    />
+      <FlatList
+        data={displayedActive}
+        ListEmptyComponent={emptyCompleted}
+        ListFooterComponent={completedFooter}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={header}
+        renderItem={({ item }: { item: DhikrEntry }) => (
+          <AnimatedAdhkarCard
+            item={item}
+            cur={counts[item.id] ?? 0}
+            isFading={Boolean(fadingIds[item.id])}
+            reduceMotion={reduceMotion}
+            onIncrement={() => handleTapIncrement(item)}
+            onOpenScene={() => setSceneItem(item)}
+            onOpenEvidence={() =>
+              onOpenEvidence({
+                titleAr: item.title,
+                authenticText: item.proofTextAr ?? item.textDiacritized,
+                virtueAr: item.virtueNote,
+                whyEvidenceAr: item.gradeDetails,
+                sourceCitation: item.sourceRef,
+                grade: toLegacyHadithGrade(item.grade),
+              })
+            }
+          />
+        )}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 }}
+      />
+      <AdhkarSceneModal
+        item={sceneItem}
+        currentCount={sceneItem ? (counts[sceneItem.id] ?? 0) : 0}
+        onIncrement={() => { if (sceneItem) handleTapIncrement(sceneItem); }}
+        onClose={() => setSceneItem(null)}
+      />
     </>
   );
 }
-
 export function WarningRadarSection() {
   const theme = useNafsiTheme();
   const router = useRouter();

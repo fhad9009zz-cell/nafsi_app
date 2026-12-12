@@ -1,53 +1,37 @@
 import type { DayAtmospherePhase } from '@/types/phase2';
 
 export interface SkiaAtmosphereProps {
-  width: number;
-  height: number;
-  phase: DayAtmospherePhase;
-  evolutionLevel: 0 | 1 | 2 | 3 | 4;
-  auraBoost: number;
+  width: number; height: number; phase: DayAtmospherePhase;
+  evolutionLevel: 0 | 1 | 2 | 3 | 4; auraBoost: number;
 }
 
-export function getSkyPalette(
-  phase: DayAtmospherePhase,
-  evolutionLevel: number
-): { top: string; mid: string; bottom: string; glow: string } {
+export function getSkyPalette(phase: DayAtmospherePhase, evolutionLevel: number): { top: string; mid: string; bottom: string; glow: string } {
   if (phase === 'last_third_night' || phase === 'night') {
     return {
-      top: '#070B14',
-      mid: evolutionLevel >= 2 ? '#132033' : '#0E1522',
-      bottom: evolutionLevel >= 3 ? '#1B313B' : '#161D28',
-      glow: evolutionLevel >= 2 ? '#C8A45D' : '#6BA3BE',
+      top: '#0D1524',
+      mid: evolutionLevel >= 2 ? '#1A2D42' : '#142033',
+      bottom: evolutionLevel >= 3 ? '#223C46' : '#1D2936',
+      glow: evolutionLevel >= 2 ? '#D4AF37' : '#7CB4CE',
     };
   }
   if (phase === 'fajr_dawn') {
-    return {
-      top: '#182438',
-      mid: '#3F4E68',
-      bottom: '#D7A479',
-      glow: '#F2C185',
-    };
+    return { top: '#43587A', mid: '#8EA6BF', bottom: '#F6E4CC', glow: '#F2C185' };
   }
   if (phase === 'morning_duha') {
     return {
-      top: evolutionLevel === 0 ? '#4A5560' : '#3E728A',
-      mid: evolutionLevel === 0 ? '#798187' : '#78ACC0',
-      bottom: evolutionLevel === 0 ? '#B7B2A3' : '#F2E5C6',
-      glow: '#F7D488',
+      top: evolutionLevel === 0 ? '#A5C1CE' : '#85BACF',
+      mid: evolutionLevel === 0 ? '#DCE7E4' : '#CBE5DD',
+      bottom: '#FBF8F1',
+      glow: '#E6BD6A',
     };
   }
   if (phase === 'midday_asr') {
     return {
-      top: evolutionLevel === 0 ? '#576067' : '#4E8098',
-      mid: evolutionLevel === 0 ? '#8E918F' : '#8EB7C4',
-      bottom: evolutionLevel === 0 ? '#C9BFA8' : '#F4E8CA',
-      glow: '#E6BD74',
+      top: evolutionLevel === 0 ? '#B2C5CD' : '#94BFD0',
+      mid: evolutionLevel === 0 ? '#E2E8E2' : '#D5E9DF',
+      bottom: '#FAF6EC',
+      glow: '#D9AE5F',
     };
   }
-  return {
-    top: '#24223B',
-    mid: '#6E4C5E',
-    bottom: '#D98E5F',
-    glow: '#F1AF74',
-  };
+  return { top: '#5B5074', mid: '#BA857B', bottom: '#F7D8B8', glow: '#F1AF74' };
 }

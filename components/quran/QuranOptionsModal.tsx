@@ -1,12 +1,16 @@
-import { BookOpen, Calendar, Compass, Minus, Palette, Plus, Sparkles, X } from 'lucide-react-native';
+import { BookOpen, Calendar, Compass, Minus, Palette, Plus, X } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { THEMATIC_SCHEME_GUIDE } from '@/lib/quranThemesDb';
+import type { ThematicColorScheme } from '@/types/quran';
 
 interface QuranOptionsModalProps {
   visible: boolean; paperSurface: string; inkColor: string; mutedInk: string; borderCol: string;
   accentSage: string; accentGold: string; fontSize: number; onChangeFontSize: (next: number) => void;
   tajweedEnabled: boolean; onToggleTajweed: () => void;
   thematicEnabled: boolean; onToggleThematic: () => void;
+  thematicScheme?: ThematicColorScheme;
+  onSelectThematicScheme?: (scheme: ThematicColorScheme) => void;
   isHifzMasked: boolean; onCycleHifzMask: () => void;
   isolateSurah: boolean; onToggleIsolateSurah: () => void;
   viewModeLabel: string; onCycleViewMode: () => void;
@@ -40,8 +44,40 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 10 }} showsVerticalScrollIndicator={false}>
-            <OptionSwitchRow label="تلوين أحكام التجويد" hint="إظهار أو إخفاء ألوان الغنة والمدود والقلقلة" value={p.tajweedEnabled} onChange={p.onToggleTajweed} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
-            <OptionSwitchRow label="التلوين الموضوعي للآيات (6 محاور)" hint="تظليل هادئ حسب موضوع الآية (العقيدة، القصص، الدعاء...)" value={p.thematicEnabled} onChange={p.onToggleThematic} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentGold} />
+            <OptionSwitchRow label="التلوين الموضوعي للآيات (3 أنماط)" hint="فعّل المقارنة واختر المنهج الأنسب لتدبرك دون تغيير رسم المصحف" value={p.thematicEnabled} onChange={p.onToggleThematic} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentGold} />
+            <View style={{ borderColor: p.borderCol }} className="rounded-2xl border p-3 gap-2">
+              <Text style={{ color: p.accentGold }} className="text-[11px] font-black text-right">بطاقة مقارنة وتوضيح أنماط التلوين الموضوعي الثلاثة:</Text>
+              {THEMATIC_SCHEME_GUIDE.map((g) => {
+                const isSelected = p.thematicScheme === g.id;
+                return (
+                  <Pressable
+                    key={g.id}
+                    onPress={() => {
+                      p.onSelectThematicScheme?.(g.id as ThematicColorScheme);
+                      if (!p.thematicEnabled) p.onToggleThematic();
+                    }}
+                    style={{
+                      borderColor: isSelected ? p.accentGold : p.borderCol,
+                      backgroundColor: isSelected ? 'rgba(184, 146, 74, 0.12)' : 'transparent',
+                    }}
+                    className="rounded-xl border p-2.5 gap-1"
+                  >
+                    <View className="flex-row-reverse items-center justify-between gap-2">
+                      <Text style={{ color: isSelected ? p.accentGold : p.inkColor }} className="text-[11px] font-black text-right">{g.titleAr}</Text>
+                      {isSelected ? (
+                        <View style={{ backgroundColor: p.accentGold }} className="rounded-full px-2 py-0.5">
+                          <Text style={{ color: '#101413' }} className="text-[9px] font-black">المفعل الآن</Text>
+                        </View>
+                      ) : (
+                        <Text style={{ color: p.mutedInk }} className="text-[9px] font-bold">اضغط للتفعيل</Text>
+                      )}
+                    </View>
+                    <Text style={{ color: p.inkColor }} className="text-[10px] text-right leading-4">النطاق: {g.scopeAr}</Text>
+                    <Text style={{ color: p.mutedInk }} className="text-[10px] text-right leading-4">الفرق المنهجي: {g.differenceAr}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <OptionSwitchRow label="وضع التسميع والحفظ" hint="تغطية الكلمات لاختبار حفظك بالضغط عليها" value={p.isHifzMasked} onChange={p.onCycleHifzMask} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
             <OptionSwitchRow label="عرض السورة كاملة بمفردها" hint="التبديل بين عرض صفحة المصحف وعرض سورة مستقلة" value={p.isolateSurah} onChange={p.onToggleIsolateSurah} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentGold} />
 
@@ -60,13 +96,12 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
             </View>
 
             <View className="flex-row-reverse gap-2">
-              <Pressable onPress={() => { p.onClose(); p.onOpenTajweedGuide(); }} style={{ borderColor: p.accentSage }} className="flex-1 rounded-2xl border py-2.5 px-3 flex-row-reverse items-center justify-center gap-1.5"><Sparkles size={14} color={p.accentSage} /><Text style={{ color: p.accentSage }} className="text-xs font-bold">دليل ألوان التجويد</Text></Pressable>
               <Pressable onPress={() => { p.onClose(); p.onOpenWirdPlanner(); }} style={{ borderColor: p.accentGold }} className="flex-1 rounded-2xl border py-2.5 px-3 flex-row-reverse items-center justify-center gap-1.5"><Calendar size={14} color={p.accentGold} /><Text style={{ color: p.accentGold }} className="text-xs font-bold">خطة الورد والمراجعة</Text></Pressable>
             </View>
 
             <Pressable onPress={() => { p.onClose(); p.onOpenTajweedJourney(); }} style={{ backgroundColor: p.accentSage }} className="rounded-2xl py-3 px-4 flex-row-reverse items-center justify-center gap-2 mt-1">
               <Compass size={15} color="#FFFFFF" />
-              <Text className="text-white text-xs font-black">الانتقال إلى رحلة القارئ المتقن (التجويد)</Text>
+              <Text className="text-white text-xs font-black">رحلة القارئ المتقن (خيارات الترتيل والتجويد)</Text>
             </Pressable>
           </ScrollView>
         </View>

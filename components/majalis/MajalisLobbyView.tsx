@@ -1,4 +1,5 @@
-import { BookOpen, HelpCircle, Lock, Plus, ShieldCheck, Sparkles, Users } from 'lucide-react-native';
+import { BookOpen, HelpCircle, Plus, Share2, ShieldCheck, Sparkles, Users } from 'lucide-react-native';
+import { shareMajlisInviteAsync } from '@/lib/externalShare';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -9,7 +10,6 @@ import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
 interface Props {
   myName: string;
   onStartMatchmaking: (tier: MajalisTier, customCode?: string) => void;
-  onOpenSilentWird: () => void;
 }
 
 const TIER_CARDS: readonly {
@@ -20,7 +20,7 @@ const TIER_CARDS: readonly {
   { id: 'team', title: 'منافسة الفريق', subtitle: 'حلقات التدارس وميدان اسأل وتحقق', modeTag: '2v2', bg: '#5B3A7D', border: '#D8B4FE', badgeBg: '#71499C' },
 ];
 
-export function MajalisLobbyView({ myName, onStartMatchmaking, onOpenSilentWird }: Props) {
+export function MajalisLobbyView({ myName, onStartMatchmaking }: Props) {
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const totalRounds = useMajalisStatsStore((s) => s.totalRounds);
   const totalQuestions = useMajalisStatsStore((s) => s.totalQuestions);
@@ -61,9 +61,9 @@ export function MajalisLobbyView({ myName, onStartMatchmaking, onOpenSilentWird 
             </View>
           </View>
         </View>
-        <Pressable onPress={onOpenSilentWird} className="rounded-2xl bg-emerald-50 border border-emerald-200 py-2 px-3 flex-row-reverse items-center justify-center gap-1.5">
-          <Lock size={13} color="#0F5132" />
-          <Text className="text-xs font-black text-emerald-900">الانتقال إلى مجالس الصحبة الصامتة للورد والختمة</Text>
+        <Pressable onPress={() => { void shareMajlisInviteAsync('NAFSI', 'مجلس التدارس والمسابقات'); }} className="rounded-2xl bg-emerald-50 border border-emerald-200 py-2 px-3 flex-row-reverse items-center justify-center gap-1.5">
+          <Share2 size={13} color="#0F5132" />
+          <Text className="text-xs font-black text-emerald-900">دعوة صديق لمجالس التدارس والمسابقات</Text>
         </Pressable>
       </Animated.View>
 

@@ -95,3 +95,25 @@ export async function disconnectMajalisChannel(): Promise<void> {
   try { await ch.untrack(); } catch {}
   try { await supabase.removeChannel(ch); } catch {}
 }
+
+export function electDeterministicHost(members: readonly MajalisMemberState[]): MajalisMemberState | null {
+  if (members.length === 0) return null;
+  return [...members].sort((a, b) => a.userId.localeCompare(b.userId))[0] ?? null;
+}
+
+export function autoStartWhenTeamReady(tier: 'beginner' | 'intermediate' | 'team', membersCount: number): boolean {
+  return tier === 'team' ? membersCount >= 4 : membersCount >= 2;
+}
+
+export function scheduleNextQuestionTick(onTick: () => void, delayMs = 2200): () => void {
+  const timer = setTimeout(onTick, delayMs);
+  return () => clearTimeout(timer);
+}
+
+export function computeMatchProgressBar(myScore: number, opponentScore: number, totalQuestions: number) {
+  const total = Math.max(1, totalQuestions);
+  const myPct = Math.min(100, Math.round((myScore / total) * 100));
+  const opponentPct = Math.min(100, Math.round((opponentScore / total) * 100));
+  const leader = myScore > opponentScore ? 'me' : opponentScore > myScore ? 'opponent' : 'tie';
+  return { myScore, opponentScore, myPct, opponentPct, leader };
+}

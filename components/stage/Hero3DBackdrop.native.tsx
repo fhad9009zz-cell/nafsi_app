@@ -10,7 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SCENE_ASSETS } from '@/constants/sceneAssets';
 import type { SkiaHeroStageProps } from '@/components/stage/SkiaHeroStage.native';
-import type { SceneInteractionTarget } from '@/components/stage/threeSceneHtml';
+import type { SceneInteractionTarget } from '@/components/stage/stageTypes';
 import type { DayAtmospherePhase } from '@/types/phase2';
 
 const PHASE_TINTS: Record<DayAtmospherePhase, string> = {

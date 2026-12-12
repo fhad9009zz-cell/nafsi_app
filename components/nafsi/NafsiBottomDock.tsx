@@ -1,17 +1,19 @@
 import { useRouter } from 'expo-router';
-import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, ShieldCheck } from 'lucide-react-native';
-import React, { useRef, useState } from 'react';
-import { Animated, LayoutAnimation, Platform, Pressable, ScrollView, Text, UIManager, useWindowDimensions, View } from 'react-native';
+import { BookOpen, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, ShieldCheck, Volume2 } from 'lucide-react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import Reanimated, { LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { getGradeBadgeStyle, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { NafsiWirdCard } from '@/components/nafsi/NafsiWirdCard';
+import { PrayerStreakBadge } from '@/components/nafsi/PrayerStreakBadge';
 import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
 import type { NafsiThemePalette } from '@/constants/theme';
+import { formatTaskCountdownAr } from '@/lib/propheticTimeEngine';
 import type { WirdDailySummary } from '@/lib/quranPlannerDb';
+import { playHumanVoiceReminderAsync } from '@/lib/voiceReminder';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import type { PropheticDaySnapshot, PropheticSunnahItem, PropheticWindowId, SmartActionWindow } from '@/types/phase2';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  try { UIManager.setLayoutAnimationEnabledExperimental(true); } catch {}
-}
 
 interface NafsiBottomDockProps {
   theme: NafsiThemePalette; snapshot: PropheticDaySnapshot; todaySunnah: PropheticSunnahItem;
@@ -22,15 +24,22 @@ interface NafsiBottomDockProps {
 }
 
 function FadingTaskRow({ children, onDone }: { children: (triggerDone: () => void) => React.ReactNode; onDone: () => void }) {
-  const opacity = useRef(new Animated.Value(1)).current;
+  const opacity = useSharedValue(1);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
   const triggerDone = () => {
-    Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (timerRef.current) return;
+    opacity.value = withTiming(0, { duration: 220 });
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
       onDone();
-      opacity.setValue(1);
-    });
+      opacity.value = 1;
+    }, 225);
   };
-  return <Animated.View style={{ opacity }}>{children(triggerDone)}</Animated.View>;
+  return <Reanimated.View layout={LinearTransition.duration(200)} style={animStyle}>{children(triggerDone)}</Reanimated.View>;
 }
 
 export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowIds, isTodaySunnahDone, dockExpanded, wirdSummary, onToggleDock, onToggleWindow, onToggleSunnah, onResumeWird, onCompleteWird, onChangeWird, onShowEvidence }: NafsiBottomDockProps) {
@@ -41,6 +50,8 @@ export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowI
   const pendingWindows = visibleWindows.filter((w) => !completedWindowIds.includes(w.id));
   const completedWindows = visibleWindows.filter((w) => completedWindowIds.includes(w.id));
   const nextPending = pendingWindows[0] ?? null;
+  const voiceRemindersEnabled = useAppPrefsStore((s) => s.voiceRemindersEnabled);
+  const nextCountdown = nextPending ? formatTaskCountdownAr(nextPending.expiresAtMs) : null;
   const doneCount = completedWindows.length + (isTodaySunnahDone ? 1 : 0) + (wirdSummary?.isCompletedToday ? 1 : 0);
   const totalCount = visibleWindows.length + 1 + (wirdSummary ? 1 : 0);
   const glassBg = theme.isDark ? 'rgba(14, 19, 25, 0.90)' : 'rgba(251, 248, 241, 0.94)';
@@ -65,15 +76,16 @@ export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowI
           </View>
           <View className="flex-row items-center gap-1.5"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{snapshot.nextPrayerNameAr} • {snapshot.nextPrayerCountdownAr}</Text><Clock size={14} color={theme.gold} /></View>
         </Pressable>
+        {!dockExpanded ? <PrayerStreakBadge compact dateKey={snapshot.gregorianDateKey} /> : null}
         {!dockExpanded && wirdSummary ? <NafsiWirdCard theme={theme} summary={wirdSummary} onResume={onResumeWird} onComplete={onCompleteWird} onChangeWird={onChangeWird} /> : null}
         {!dockExpanded && nextPending ? (
           <FadingTaskRow key={nextPending.id} onDone={() => onToggleWindow(nextPending)}>{(triggerDone) => (
             <View style={{ borderTopColor: theme.border }} className="px-4 py-2.5 border-t gap-2">
-              <View><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right" numberOfLines={1}>{nextPending.titleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5" numberOfLines={1}>{nextPending.timeRangeLabel} • {nextPending.subtitleAr}</Text></View>
+              <View><View className="flex-row-reverse items-center justify-between gap-2"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right flex-1" numberOfLines={1}>{nextPending.titleAr}</Text>{nextCountdown ? <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-2 py-0.5"><Text style={{ color: theme.gold }} className="text-[10px] font-black">{nextCountdown}</Text></View> : null}</View><Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5" numberOfLines={1}>{nextPending.timeRangeLabel} • {nextPending.subtitleAr}</Text></View>
               <View className="flex-row-reverse items-center justify-between gap-1.5">
                 <Pressable onPress={triggerDone} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3.5 py-1.5 flex-row-reverse items-center gap-1"><Check size={12} color="#FFF" /><Text className="text-[11px] font-bold text-white">أتممت</Text></Pressable>
                 <Pressable onPress={() => openTarget(nextPending)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">{nextPending.actionLabelAr ?? 'افتح القسم'}</Text></Pressable>
-                <Pressable onPress={() => onShowEvidence({ titleAr: nextPending.titleAr, authenticText: nextPending.hadithText, whyEvidenceAr: `${nextPending.subtitleAr}\n${nextPending.timeRangeLabel}`, sourceCitation: nextPending.sourceCitation, grade: nextPending.grade, disputeNote: nextPending.disputeNote })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5 flex-row-reverse items-center gap-1"><ShieldCheck size={11} color={theme.textSecondary} /><Text style={{ color: theme.textSecondary }} className="text-[10px] font-semibold">الدليل</Text></Pressable>
+                {nextPending.id === 'sleep_wird' ? <Pressable onPress={() => { void playHumanVoiceReminderAsync('sleep_wird', `${nextPending.titleAr}. ${nextPending.subtitleAr}`, { enabled: voiceRemindersEnabled || true }); }} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5 flex-row-reverse items-center gap-1"><Volume2 size={11} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[10px] font-semibold">تذكير</Text></Pressable> : null}<Pressable onPress={() => onShowEvidence({ titleAr: nextPending.titleAr, authenticText: nextPending.hadithText, whyEvidenceAr: `${nextPending.subtitleAr}\n${nextPending.timeRangeLabel}`, sourceCitation: nextPending.sourceCitation, grade: nextPending.grade, disputeNote: nextPending.disputeNote })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5 flex-row-reverse items-center gap-1"><ShieldCheck size={11} color={theme.textSecondary} /><Text style={{ color: theme.textSecondary }} className="text-[10px] font-semibold">الدليل</Text></Pressable>
               </View>
             </View>
           )}</FadingTaskRow>
@@ -92,7 +104,7 @@ export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowI
               {pendingWindows.map((win) => (
                 <FadingTaskRow key={win.id} onDone={() => onToggleWindow(win)}>{(triggerDone) => (
                   <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3 flex-row items-center justify-between gap-2">
-                    <View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">{win.titleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5">{win.timeRangeLabel}</Text></View>
+                    <View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">{win.titleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5">{win.timeRangeLabel}{formatTaskCountdownAr(win.expiresAtMs) ? ` • ${formatTaskCountdownAr(win.expiresAtMs)}` : ''}</Text></View>
                     <View className="flex-row items-center gap-1.5"><Pressable onPress={() => openTarget(win)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-xl px-2.5 py-1.5"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">{win.actionLabelAr ?? 'افتح'}</Text></Pressable><Pressable onPress={triggerDone} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.sage }} className="text-[11px] font-bold">أتممت</Text></Pressable></View>
                   </View>
                 )}</FadingTaskRow>
@@ -115,6 +127,7 @@ export function NafsiBottomDock({ theme, snapshot, todaySunnah, completedWindowI
                   <Text style={{ color: theme.textMuted }} className="text-[10px]">تراجع</Text>
                 </Pressable>
               )) : null}
+              <PrayerStreakBadge dateKey={snapshot.gregorianDateKey} />
               <PrayerStripCard snapshot={snapshot} />
             </View>
           </ScrollView>

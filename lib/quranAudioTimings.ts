@@ -95,6 +95,13 @@ export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
 ] as const;
 
 const bundleCache = new Map<string, SurahAudioBundle>();
+function setBoundedBundleCache(key: string, bundle: SurahAudioBundle) {
+  if (bundleCache.size >= 60) {
+    const oldest = bundleCache.keys().next().value;
+    if (oldest) bundleCache.delete(oldest);
+  }
+  bundleCache.set(key, bundle);
+}
 
 export function getReciterMeta(reciterId: QuranReciterId): ReciterCatalogItem {
   return QURAN_RECITERS.find((r) => r.id === reciterId) ?? QURAN_RECITERS[0];
@@ -137,7 +144,8 @@ async function fetchQcomSurahBundle(
         }[];
       };
     };
-    const url = data.audio_file?.audio_url;
+    const rawAudioUrl = data.audio_file?.audio_url;
+    const url = !rawAudioUrl ? undefined : rawAudioUrl.startsWith('//') ? 'https:' + rawAudioUrl : rawAudioUrl.startsWith('http') ? rawAudioUrl : 'https://verses.quran.com/' + rawAudioUrl.replace(/^\/+/, '');
     const rawTs = data.audio_file?.timestamps;
     if (!url || !Array.isArray(rawTs) || rawTs.length === 0) return null;
 
@@ -222,7 +230,7 @@ export async function getSurahAudioBundle(
   if (meta.qcomId) {
     const qcomBundle = await fetchQcomSurahBundle(meta.qcomId, surah);
     if (qcomBundle) {
-      bundleCache.set(key, qcomBundle);
+      setBoundedBundleCache(key, qcomBundle);
       return qcomBundle;
     }
   }
@@ -235,7 +243,7 @@ export async function getSurahAudioBundle(
     );
     if (mp3qBundle) {
       if (mp3qBundle.timings.length > 0) {
-        bundleCache.set(key, mp3qBundle);
+        setBoundedBundleCache(key, mp3qBundle);
       }
       return mp3qBundle;
     }

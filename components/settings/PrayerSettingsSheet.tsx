@@ -141,6 +141,19 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
               </Pressable>
             ))}
           </View>
+          <View className="py-2 gap-1.5">
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">تصحيح التاريخ الهجري (أم القرى ±٢ يوم)</Text>
+            <View className="flex-row-reverse gap-1.5">
+              {([-2, -1, 0, 1, 2] as const).map((d) => {
+                const act = prefs.hijriDayOffset === d;
+                return (
+                  <Pressable key={d} onPress={() => prefs.updatePrefs({ hijriDayOffset: d })} style={{ backgroundColor: act ? theme.sage : theme.surface, borderColor: act ? theme.sage : theme.border }} className="flex-1 rounded-xl border py-1.5 items-center">
+                    <Text style={{ color: act ? theme.onSage : theme.textPrimary }} className="text-xs font-bold">{d > 0 ? `+${d}` : d === 0 ? 'تلقائي' : String(d)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
           <PrayerOffsetsSection onChanged={syncAll} />
         </View>
       ) : null}
