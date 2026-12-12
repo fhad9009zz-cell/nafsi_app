@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, BellRing, BookOpen, Clock, Compass, LogIn, MapPin, ShieldCheck, Users } from 'lucide-react-native';
+import { ArrowLeft, BellRing, BookOpen, Clock, Compass, HelpCircle, LogIn, MapPin, ShieldCheck } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -74,13 +74,13 @@ export default function WelcomeScreen() {
             <Animated.View entering={!reduceMotion ? FadeInDown.duration(400) : undefined} className="items-center gap-4 my-6">
               <WelcomeEmblem color={theme.gold} bg={theme.sageSoftBg} reduceMotion={reduceMotion} />
               <Text style={{ color: theme.textPrimary }} className="text-3xl font-black text-center">مرحباً بك في أفق التزكية</Text>
-              <Text style={{ color: theme.textSecondary }} className="text-sm text-center leading-7 px-2">رفيقك اليومي للقرآن الكريم بالتجويد والتفسير، ومحاكي اليوم النبوي، والمجالس النصية — بمصحف المدينة وفتاوى العلماء الموثقة.</Text>
+              <Text style={{ color: theme.textSecondary }} className="text-sm text-center leading-7 px-2">رفيقك اليومي للقرآن الكريم بالتجويد والتفسير، ومحاكي اليوم النبوي، وقسم سؤال وجواب — بمصحف المدينة وفتاوى العلماء الموثقة.</Text>
               <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="w-full rounded-3xl border p-4 gap-1.5"><View className="flex-row-reverse items-center gap-2"><ShieldCheck size={16} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-xs font-black">أوفلاين 100% وبلا إعلانات ولا تتبع</Text></View><Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">تعمل جميع العبادات والمصحف مباشرة كزائر كريم دون إجبار على التسجيل، مع حظر الميكروفون تماماً.</Text></View>
             </Animated.View>
           ) : step === 1 ? (
             <Animated.View entering={!reduceMotion ? FadeInDown.duration(360) : undefined} className="gap-3 my-6">
               <Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right mb-1">ماذا يقدّم لك التطبيق؟</Text>
-              {[{ icon: <BookOpen size={20} color={theme.gold} />, title: 'المصحف المتقن والقراء الـ 16', desc: 'تلاوة آية بآية بلا انقطاع، التلوين الموضوعي، غريب القرآن، المتشابهات، ووضع ملء الشاشة المريح.' }, { icon: <Compass size={20} color={theme.sage} />, title: 'محاكي اليوم النبوي والفقه الذكي', desc: 'أذكار الـ 7 محطات، وضع المسافر التلقائي (80 كم)، ووضع العذر الشرعي الصامت، ودرع العفة.' }, { icon: <Users size={20} color={theme.sky} />, title: 'مجالس العلم والتحدي', desc: 'تحديات شرعية 1v1 و2v2 ومنافسات معرفية — نصية منضبطة بدون ميكروفون ولا تفاخر.' }].map((item) => (
+              {[{ icon: <BookOpen size={20} color={theme.gold} />, title: 'المصحف المتقن والقراء الـ 16', desc: 'تلاوة آية بآية بلا انقطاع، التلوين الموضوعي، غريب القرآن، المتشابهات، ووضع ملء الشاشة المريح.' }, { icon: <Compass size={20} color={theme.sage} />, title: 'محاكي اليوم النبوي والفقه الذكي', desc: 'أذكار الـ 7 محطات، وضع المسافر التلقائي (80 كم)، ووضع العذر الشرعي الصامت، ودرع العفة.' }, { icon: <HelpCircle size={20} color={theme.sky} />, title: 'قسم سؤال وجواب', desc: 'اختبارات معرفية وتحديات شرعية في القرآن والفقه والعقيدة — أوفلاين بالكامل دون أي ميكروفون.' }].map((item) => (
                 <View key={item.title} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 flex-row-reverse items-center gap-3"><View style={{ backgroundColor: theme.surfaceElevated }} className="w-12 h-12 rounded-2xl items-center justify-center">{item.icon}</View><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">{item.title}</Text><Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">{item.desc}</Text></View></View>
               ))}
             </Animated.View>

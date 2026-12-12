@@ -39,6 +39,8 @@ export default function TajweedJourneyScreen() {
 
   const [unlockedStage, setUnlockedStage] = useState(1);
   const [selectedStage, setSelectedStage] = useState(1);
+  const [levelFilter, setLevelFilter] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
+  const [quizIdx, setQuizIdx] = useState(0);
   const [listenedMap, setListenedMap] = useState<Record<number, boolean>>({});
   const [pickedOption, setPickedOption] = useState<number | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -66,12 +68,14 @@ export default function TajweedJourneyScreen() {
     playSingleAyah(rec, reciterId, rate, true);
   };
 
+  const activeQuiz = stageDef.quizzes[quizIdx] ?? { questionAr: stageDef.quizQuestionAr, optionsAr: stageDef.quizOptionsAr, correctIndex: stageDef.correctIndex, feedbackCorrectAr: stageDef.feedbackCorrectAr };
   const handleAnswer = async (idx: number) => {
     setPickedOption(idx);
-    if (idx !== stageDef.correctIndex) { setStatusMsg('إجابة غير دقيقة؛ استمع للمثال مجدداً واختر الإجابة الصحيحة.'); return; }
+    if (idx !== activeQuiz.correctIndex) { setStatusMsg('إجابة غير دقيقة؛ راجع القاعدة والمثال الصوتي ثم حاول مجدداً.'); return; }
     if (!listenedMap[stageDef.stage]) { setStatusMsg('استمع لمثال صوتي واحد في هذه المحطة أولاً ثم أتمّ الاختبار.'); return; }
+    if (quizIdx + 1 < stageDef.quizzes.length) { setQuizIdx((v) => v + 1); setPickedOption(null); setStatusMsg('أحسنت ✓ أجب عن السؤال التالي لإتمام المحطة.'); return; }
     setUnlockedStage(await unlockTajweedStageAsync(stageDef.stage));
-    setStatusMsg(stageDef.feedbackCorrectAr);
+    setStatusMsg(activeQuiz.feedbackCorrectAr);
   };
 
   return (
@@ -82,17 +86,18 @@ export default function TajweedJourneyScreen() {
         </Pressable>
         <View className="items-end">
           <Text style={{ color: theme.textPrimary }} className="text-base font-black">رحلة القارئ المتقن (التجويد)</Text>
-          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">المحطة المفتوحة: {unlockedStage} / 6</Text>
+          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">المحطة المفتوحة: {unlockedStage} / {TAJWEED_JOURNEY_STAGES.length}</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 34, gap: 12 }} showsVerticalScrollIndicator={false}>
+        <View className="flex-row-reverse gap-1.5">{([{ id: 'all', t: 'الكل (12)' }, { id: 'beginner', t: 'مبتدئ' }, { id: 'intermediate', t: 'متوسط' }, { id: 'advanced', t: 'متقدم' }] as const).map((lv) => (<Pressable key={lv.id} onPress={() => setLevelFilter(lv.id)} style={{ backgroundColor: levelFilter === lv.id ? theme.gold : theme.surface, borderColor: levelFilter === lv.id ? theme.gold : theme.border }} className="flex-1 rounded-xl border py-1.5 items-center"><Text style={{ color: levelFilter === lv.id ? theme.onGold : theme.textPrimary }} className="text-[11px] font-bold">{lv.t}</Text></Pressable>))}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row-reverse', gap: 8 }}>
-          {TAJWEED_JOURNEY_STAGES.map((st) => {
+          {TAJWEED_JOURNEY_STAGES.filter((s) => levelFilter === 'all' || s.level === levelFilter).map((st) => {
             const locked = st.stage > unlockedStage;
             const active = st.stage === selectedStage;
             return (
-              <Pressable key={st.stage} onPress={() => { if (!locked) { setSelectedStage(st.stage); setPickedOption(null); setStatusMsg(null); } }} style={{ backgroundColor: active ? theme.sage : theme.surface, borderColor: active ? theme.sage : theme.border, opacity: locked ? 0.55 : 1 }} className="rounded-2xl border px-3.5 py-2 flex-row items-center gap-1.5">
+              <Pressable key={st.stage} onPress={() => { if (!locked) { setSelectedStage(st.stage); setQuizIdx(0); setPickedOption(null); setStatusMsg(null); } }} style={{ backgroundColor: active ? theme.sage : theme.surface, borderColor: active ? theme.sage : theme.border, opacity: locked ? 0.55 : 1 }} className="rounded-2xl border px-3.5 py-2 flex-row items-center gap-1.5">
                 {locked ? <Lock size={12} color={theme.textMuted} /> : st.stage < unlockedStage ? <CheckCircle2 size={12} color={active ? '#FFF' : theme.sage} /> : <Sparkles size={12} color={active ? '#FFF' : theme.gold} />}
                 <Text style={{ color: active ? '#FFF' : theme.textPrimary }} className="text-xs font-bold">محطة {st.stage}</Text>
               </Pressable>
@@ -104,6 +109,8 @@ export default function TajweedJourneyScreen() {
           <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">المحطة {stageDef.stage} • {stageDef.subtitleAr}</Text>
           <Text style={{ color: theme.textPrimary }} className="text-base font-bold text-right">{stageDef.titleAr}</Text>
           <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">{stageDef.summaryAr}</Text>
+          <View style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl p-2.5 mt-1 gap-1">{stageDef.keyRulesAr.map((kr, idx) => <Text key={idx} style={{ color: theme.textPrimary }} className="text-[11px] text-right leading-4">• {kr}</Text>)}</View>
+          <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl p-2.5 gap-1"><Text style={{ color: theme.sage }} className="text-[10px] font-black text-right">محاكاة وتدريب عملي (دون مايكروفون):</Text>{stageDef.simulationStepsAr.map((sp, idx) => <Text key={idx} style={{ color: theme.textPrimary }} className="text-[11px] text-right leading-4">{idx + 1}. {sp}</Text>)}</View>
         </View>
 
 
@@ -182,10 +189,10 @@ export default function TajweedJourneyScreen() {
 
         <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-4 gap-2">
           <Text style={{ color: theme.sage }} className="text-xs font-bold text-right">اختبار اجتياز المحطة:</Text>
-          <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right">{stageDef.quizQuestionAr}</Text>
-          {stageDef.quizOptionsAr.map((opt, idx) => {
+          <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right">({quizIdx + 1}/{stageDef.quizzes.length}) {activeQuiz.questionAr}</Text>
+          {activeQuiz.optionsAr.map((opt, idx) => {
             const chosen = pickedOption === idx;
-            const right = chosen && idx === stageDef.correctIndex;
+            const right = chosen && idx === activeQuiz.correctIndex;
             return <Pressable key={opt} onPress={() => void handleAnswer(idx)} style={{ backgroundColor: right ? theme.sage : theme.surface, borderColor: chosen ? (right ? theme.sage : theme.gold) : theme.border }} className="rounded-xl border px-3 py-2.5"><Text style={{ color: right ? '#FFF' : theme.textPrimary }} className="text-xs font-bold text-right">{opt}</Text></Pressable>;
           })}
           {statusMsg ? <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold text-right mt-1">{statusMsg}</Text> : null}

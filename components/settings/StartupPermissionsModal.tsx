@@ -7,6 +7,7 @@ import { useNafsiTheme } from '@/constants/theme';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
+import { detectOemBatteryGuide } from '@/lib/oemBatteryGuide';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
@@ -16,7 +17,8 @@ export function StartupPermissionsModal({ visible, onDone }: Props) {
   const theme = useNafsiTheme();
   const router = useRouter();
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
-  const { requestAllReadiness, openBatteryOptimizationSettings, exactAlarmGranted } = useAndroidAlarmReadiness();
+  const { requestAllReadiness, openBatteryOptimizationSettings, exactAlarmGranted, batteryOptimizationIgnored } = useAndroidAlarmReadiness();
+  const oemGuide = React.useMemo(() => detectOemBatteryGuide(), []);
   const [step, setStep] = useState<'welcome' | 'permissions'>('welcome');
   const [busy, setBusy] = useState(false);
 
@@ -63,10 +65,10 @@ export function StartupPermissionsModal({ visible, onDone }: Props) {
               <View className="gap-2">
                 <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 flex-row-reverse items-center gap-2.5"><MapPin size={16} color={theme.sage} /><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">الموقع التقريبي لمرة واحدة</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">لحساب المواقيت ورخص السفر تلقائياً</Text></View></View>
                 <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 flex-row-reverse items-center gap-2.5"><BellRing size={16} color={theme.gold} /><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">إشعارات الأذان واليوم النبوي</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">تنبيهات الصلاة والأذكار في أوقاتها</Text></View></View>
-                {Platform.OS === 'android' ? <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 flex-row-reverse items-center gap-2.5"><Clock size={16} color={theme.sage} /><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">المنبهات الدقيقة</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{exactAlarmGranted ? 'مفعّلة ✓' : 'لعدم تأخر الأذان على سامسونج'}</Text></View></View> : null}
+                {Platform.OS === 'android' ? <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 flex-row-reverse items-center gap-2.5"><Clock size={16} color={theme.sage} /><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">المنبهات الدقيقة والبطارية</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{exactAlarmGranted && batteryOptimizationIgnored ? 'مفعّلة والبطارية مستثناة ✓' : 'لعدم تأخر الأذان (' + oemGuide.brandTitleAr + ')'}</Text></View></View> : null}
               </View>
               <Pressable onPress={() => { void handleEnableAll(); }} disabled={busy} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3 flex-row-reverse items-center justify-center gap-2">{busy ? <ActivityIndicator size="small" color="#FFF" /> : null}<Text className="text-white text-xs font-black">تفعيل والبدء بالسكينة</Text></Pressable>
-              {Platform.OS === 'android' ? <Pressable onPress={() => { void openBatteryOptimizationSettings(); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border py-2 flex-row-reverse items-center justify-center gap-1.5"><BatteryCharging size={14} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[11px] font-bold">استثناء بطارية سامسونج (اختياري)</Text></Pressable> : null}
+              {Platform.OS === 'android' ? <Pressable onPress={() => { void openBatteryOptimizationSettings(); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border py-2 flex-row-reverse items-center justify-center gap-1.5"><BatteryCharging size={14} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[11px] font-bold">{batteryOptimizationIgnored ? 'البطارية مستثناة ✓' : 'استثناء البطارية (' + oemGuide.brandTitleAr + ')'}</Text></Pressable> : null}
               <Pressable onPress={handleSkip} className="py-1 items-center"><Text style={{ color: theme.textMuted }} className="text-[11px] font-bold">تخطي والضبط لاحقاً</Text></Pressable>
             </>
           )}

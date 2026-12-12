@@ -3,6 +3,8 @@ import {
   BookOpen,
   Compass,
   HandHeart,
+  HelpCircle,
+  Moon,
   Search,
   Share2,
   Sparkles,
@@ -10,11 +12,13 @@ import {
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExploreSearchResultsList } from '@/components/discovery/ExploreSearchResultsList';
 import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
 import { ExploreEssentialCards } from '@/components/discovery/ExploreEssentialCards';
+import { PrayerStreakBadge } from '@/components/nafsi/PrayerStreakBadge';
+import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
+import { TravelStatusBanner } from '@/components/nafsi/TravelStatusBanner';
 import { ExploreShieldCards } from '@/components/discovery/ExploreShieldCards';
 import { useNafsiTheme } from '@/constants/theme';
 import {
@@ -24,7 +28,13 @@ import {
 } from '@/lib/exploreUniversalSearch';
 import { shareAppReferralAsync } from '@/lib/externalShare';
 import { getSurahMeta } from '@/lib/quranDb';
+import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
+import { evaluateTravelStatus } from '@/lib/travelFiqh';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useFastingStore } from '@/store/useFastingStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
+import { useTravelStore } from '@/store/useTravelStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useQuranStore } from '@/store/useQuranStore';
 
@@ -52,13 +62,26 @@ export default function ExploreTab() {
   const [results, setResults] = useState<ExploreSearchResult[]>([]);
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const selectedCityId = useNafsiStore((s) => s.selectedCityId);
+  const locationMode = useAppPrefsStore((s) => s.locationMode);
+  const customCoords = useAppPrefsStore((s) => s.customCoords);
+  const calculationMethod = useAppPrefsStore((s) => s.calculationMethod);
+  const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
+  const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
+  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
+  const excuseModeActive = useFastingStore((s) => s.excuseModeActive);
+  const travelDist = useTravelStore((s) => s.lastDistanceKm);
+  const travelIntent = useTravelStore((s) => s.stayIntent);
+  const travelEval = useMemo(() => evaluateTravelStatus(travelDist, travelIntent), [travelDist, travelIntent]);
+  const homeSnapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, new Date(nowTick), { customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset, isTraveler: travelEval.canShortenAndJoin, isExcuseMode: excuseModeActive }), [selectedCityId, nowTick, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset, travelEval.canShortenAndJoin, excuseModeActive]);
 
   const refreshWird = useCallback(() => {
     void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {});
   }, []);
 
   useFocusEffect(useCallback(() => {
-    refreshWird();
+    setNowTick(Date.now()); refreshWird();
   }, [refreshWird]));
 
   useEffect(() => {
@@ -250,18 +273,14 @@ export default function ExploreTab() {
           onSelectResult={navigateResult}
         />
 
-        <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 mb-4 items-center overflow-hidden">
-          <Svg width={220} height={106} viewBox="0 0 220 106">
-            <Rect x={10} y={8} width={200} height={90} rx={18} fill={theme.isDark ? '#122229' : '#F4EFE4'} stroke={theme.gold} strokeWidth={1.2} strokeOpacity={0.5} />
-            <Path d="M 55 96 L 55 56 Q 55 24 110 16 Q 165 24 165 56 L 165 96 Z" fill={theme.sageSoftBg} stroke={theme.sage} strokeWidth={1.6} />
-            <G transform="translate(110, 56)">
-              <Rect x={-19} y={-19} width={38} height={38} fill="none" stroke={theme.gold} strokeWidth={1.6} />
-              <Rect x={-19} y={-19} width={38} height={38} fill="none" stroke={theme.gold} strokeWidth={1.6} transform="rotate(45)" />
-              <Circle cx={0} cy={0} r={8} fill={theme.goldSoftBg} stroke={theme.sage} strokeWidth={1.4} />
-            </G>
-          </Svg>
-          <Text style={{ color: theme.textPrimary }} className="text-sm font-black mt-2 text-center">بوابات العلم والتزكية الموثوقة</Text>
-          <Text style={{ color: theme.textMuted }} className="text-[11px] text-center mt-0.5">قرآن، أذكار، فقه، وقاية، وتزكية نفسية بمنهج موثق</Text>
+        <View className="gap-3 mb-3">
+          <TravelStatusBanner />
+          <PrayerStripCard snapshot={homeSnapshot} />
+          <PrayerStreakBadge dateKey={homeSnapshot.gregorianDateKey} />
+          <View className="flex-row-reverse gap-2.5">
+            <Pressable onPress={() => router.push('/(tabs)/majalis')} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="flex-1 rounded-2xl border p-3 flex-row-reverse items-center gap-2"><HelpCircle size={17} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xs font-black">سؤال وجواب</Text></Pressable>
+            <Pressable onPress={() => router.push({ pathname: '/dreams', params: { tab: 'emergency', emergency: '1' } } as never)} style={{ backgroundColor: theme.surface, borderColor: theme.coral }} className="flex-1 rounded-2xl border p-3 flex-row-reverse items-center gap-2"><Moon size={17} color={theme.coral} /><Text style={{ color: theme.textPrimary }} className="text-xs font-black">أفزعتني رؤيا</Text></Pressable>
+          </View>
         </View>
 
         <Text style={{ color: theme.textMuted }} className="text-xs font-black text-right px-1 mb-2.5">

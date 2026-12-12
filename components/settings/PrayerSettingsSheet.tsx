@@ -1,6 +1,6 @@
 import { BatteryCharging, CheckCircle2, ChevronDown, ChevronUp, MapPin, ShieldAlert } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
 import { PrayerOffsetsSection } from '@/components/settings/PrayerOffsetsSection';
 import { SettingsBottomSheet, SettingToggleRow } from '@/components/settings/SettingsPrimitives';
@@ -10,6 +10,7 @@ import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { MUEZZIN_CHANNEL_MAP, rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
 import type { MuezzinChoice } from '@/types/settings';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
+import { detectOemBatteryGuide } from '@/lib/oemBatteryGuide';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 import type { CalculationPresetKey, HighLatitudeRulePreset } from '@/types/phase2';
@@ -46,6 +47,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
   const [showBatteryHint, setShowBatteryHint] = useState(false);
   const [locStatus, setLocStatus] = useState<string | null>(null);
   const currentCity = getCityPresetById(selectedCityId);
+  const oemGuide = useMemo(() => detectOemBatteryGuide(), []);
 
   const syncAll = () => void rescheduleAdhanNotifications({
     cityId: useNafsiStore.getState().selectedCityId, muezzin: useAppPrefsStore.getState().muezzin,
@@ -60,7 +62,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
   };
 
   const isAuto = prefs.locationMode === 'auto_once';
-  const allPermsReady = readiness.notificationsGranted && readiness.exactAlarmGranted;
+  const allPermsReady = readiness.notificationsGranted && readiness.exactAlarmGranted && (Platform.OS !== 'android' || readiness.batteryOptimizationIgnored);
 
   return (
     <SettingsBottomSheet visible={visible} title="المواقيت والأذان والتنبيهات" onClose={onClose}>
@@ -98,7 +100,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
       {allPermsReady ? (
         <Pressable onPress={() => setShowBatteryHint((v) => !v)} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 mt-3 flex-row items-center justify-between">
           <View className="flex-row items-center gap-2"><CheckCircle2 size={15} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-xs font-bold">أذونات الأذان جاهزة ✓</Text></View>
-          <Text style={{ color: theme.textMuted }} className="text-[11px]">بطارية سامسونج ▾</Text>
+          <Text style={{ color: theme.textMuted }} className="text-[11px]">{'إرشادات ' + oemGuide.brandTitleAr + ' ▾'}</Text>
         </Pressable>
       ) : (
         <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.gold }} className="rounded-2xl border p-3.5 mt-3 gap-2">
@@ -109,7 +111,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
           </View>
         </View>
       )}
-      {showBatteryHint ? <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-2 leading-5">في One UI: الإعدادات ← العناية بالجهاز ← البطارية ← حدود الخلفية ← تطبيقات لا تدخل السكون أبداً ← أضف «أفق التزكية».</Text> : null}
+      {showBatteryHint ? <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-2 leading-5">{oemGuide.stepsAr.map((st, idx) => (idx + 1) + '. ' + st).join('\n')}</Text> : null}
 
       <Pressable onPress={() => setShowAdv((v) => !v)} className="flex-row items-center justify-between py-3 mt-1">
         <Text style={{ color: theme.textMuted }} className="text-xs font-bold">تنبيهات النوافل والمعايرة المتقدمة (±15د والمذهب)</Text>

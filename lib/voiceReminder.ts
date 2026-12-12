@@ -119,7 +119,7 @@ export async function playHumanVoiceReminderAsync(
       });
       player.play();
       return true;
-    } catch {}
+    } catch { cleanupAudioPlayer(); }
   }
 
   return speakTaskReminderAsync(fallbackTextAr, options);

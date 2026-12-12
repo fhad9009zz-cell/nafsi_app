@@ -171,7 +171,7 @@ export default function AuthScreen() {
               style={{ color: theme.textSecondary }}
               className="text-sm text-center mt-1.5 leading-6 max-w-sm"
             >
-              سجّل دخولك لمزامنة أورادك والانضمام إلى مجالس القرآن والمسابقات
+              سجّل دخولك لمزامنة أورادك والحفاظ على تقدمك في الختمة وأسئلة المعرفة
               وفريق الدعم المباشر.
             </Text>
           </View>

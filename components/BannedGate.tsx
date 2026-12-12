@@ -42,7 +42,7 @@ export function BannedGate() {
             className="text-sm text-center leading-6 mb-5"
           >
             {banInfo.reason ??
-              'تم رصد مخالفة لضوابط الآداب العامة في المجالس التفاعلية.'}
+              'تم رصد مخالفة لضوابط الآداب العامة في استخدام التطبيق.'}
           </Text>
 
           <View

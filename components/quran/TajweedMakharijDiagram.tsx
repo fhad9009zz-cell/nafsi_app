@@ -1,6 +1,6 @@
 import { Canvas, Circle, Line } from '@shopify/react-native-skia';
 import React, { Component, useEffect, useState, type ReactNode } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
 import type { MakhrajFocusId } from '@/data/tajweedJourneyData';
 
@@ -21,9 +21,18 @@ class DiagramBoundary extends Component<{ fallback: ReactNode; children: ReactNo
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
+const MAKHRAJ_DETAILS: Record<MakhrajFocusId, { lettersAr: string; tipAr: string }> = {
+  jawf: { lettersAr: 'الألف والواو والياء المدية', tipAr: 'يمتد الصوت في خلاء الحلق والفم دون انضغاط.' },
+  halq: { lettersAr: 'ء هـ (أقصى) • ع ح (وسط) • غ خ (أدنى)', tipAr: 'مخرج حلقي صافٍ دون غنة من الأنف.' },
+  lisan: { lettersAr: '18 حرفاً من أقصى اللسان ووسطه وحافتيه وطرفه', tipAr: 'انتبه لموضع انطباق طرف اللسان أو استعلاء أقصاه.' },
+  shafatan: { lettersAr: 'ف (بطن الشفة السفلى) • ب م و (الشفتان)', tipAr: 'تجنب الكزّ الشديد في الميم والباء عند الإخفاء والإقلاب.' },
+  khayshum: { lettersAr: 'صوت الغنة المصاحب للنون والميم', tipAr: 'يمر الصوت من أعلى تجويف الأنف بمقدار حركتين.' },
+};
 export function TajweedMakharijDiagram({ focus, maddBeats, activePulse }: { focus?: MakhrajFocusId; maddBeats?: number; activePulse: boolean }) {
   const theme = useNafsiTheme();
   const [beat, setBeat] = useState(0);
+  const [manualFocus, setManualFocus] = useState<MakhrajFocusId | null>(null);
+  const activeFocus = manualFocus ?? focus;
 
   useEffect(() => {
     if (!maddBeats || !activePulse) {
@@ -40,11 +49,11 @@ export function TajweedMakharijDiagram({ focus, maddBeats, activePulse }: { focu
   const chipRow = (
     <View className="flex-row-reverse flex-wrap justify-center gap-1.5 mt-2">
       {POINTS.map((pt) => {
-        const isOn = pt.id === focus;
+        const isOn = pt.id === activeFocus;
         return (
-          <View key={pt.id} style={{ backgroundColor: isOn ? theme.sage : theme.surface, borderColor: isOn ? theme.sage : theme.border }} className="rounded-lg border px-2 py-0.5">
+          <Pressable key={pt.id} onPress={() => setManualFocus(pt.id === manualFocus ? null : pt.id)} style={{ backgroundColor: isOn ? theme.sage : theme.surface, borderColor: isOn ? theme.sage : theme.border }} className="rounded-lg border px-2.5 py-1">
             <Text style={{ color: isOn ? '#FFFFFF' : theme.textSecondary }} className="text-[10px] font-bold">{pt.labelAr}</Text>
-          </View>
+          </Pressable>
         );
       })}
     </View>
@@ -66,7 +75,7 @@ export function TajweedMakharijDiagram({ focus, maddBeats, activePulse }: { focu
                   <Line p1={{ x: 164, y: 58 }} p2={{ x: 212, y: 86 }} color={theme.border} strokeWidth={2.5} />
                   <Line p1={{ x: 88, y: 26 }} p2={{ x: 112, y: 50 }} color={theme.border} strokeWidth={2} />
                   {POINTS.map((pt) => {
-                    const active = pt.id === focus;
+                    const active = pt.id === activeFocus;
                     return (
                       <React.Fragment key={pt.id}>
                         {active ? <Circle cx={pt.cx} cy={pt.cy} r={14} color={theme.goldSoftBg} /> : null}
@@ -79,6 +88,7 @@ export function TajweedMakharijDiagram({ focus, maddBeats, activePulse }: { focu
             ) : null}
           </DiagramBoundary>
           {chipRow}
+          {activeFocus ? <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-xl border p-2.5 mt-2 gap-0.5"><Text style={{ color: theme.gold }} className="text-[11px] font-black text-right">الحروف: {MAKHRAJ_DETAILS[activeFocus].lettersAr}</Text><Text style={{ color: theme.textSecondary }} className="text-[10px] text-right">{MAKHRAJ_DETAILS[activeFocus].tipAr}</Text></View> : null}
         </>
       ) : null}
 

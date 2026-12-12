@@ -1,107 +1,133 @@
+import { BookOpen, CheckCircle2, Clock, HelpCircle, RotateCcw, ShieldCheck, Sparkles, XCircle } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MajalisArenaView } from '@/components/majalis/MajalisArenaView';
-import { MajalisLobbyView } from '@/components/majalis/MajalisLobbyView';
-import { MajalisRadarView } from '@/components/majalis/MajalisRadarView';
-import { MAJALIS_QUESTIONS_BANK, type MajalisTier } from '@/data/majalisQuestionBank';
-import { autoStartWhenTeamReady, connectMajalisChannel, disconnectMajalisChannel, electDeterministicHost, sendMajalisEvent, type MajalisMemberState } from '@/lib/majalisEngine';
-import { getWirdDailySummaryAsync } from '@/lib/quranPlannerDb';
-import { useAuthStore } from '@/store/useAuthStore';
+import { useNafsiTheme } from '@/constants/theme';
+import { MAJALIS_QUESTIONS_BANK, QA_CATEGORIES, type MajalisQuestionItem, type QaCategoryId } from '@/data/majalisQuestionBank';
 import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
-import { useQuranStore } from '@/store/useQuranStore';
 
-export default function MajalisTabScreen() {
-  const profile = useAuthStore((s) => s.profile);
-  const deviceId = useAuthStore((s) => s.deviceId);
-  const lastPage = useQuranStore((s) => s.lastPage);
+export default function QaTabScreen() {
+  const theme = useNafsiTheme();
+  const totalRounds = useMajalisStatsStore((s) => s.totalRounds);
+  const totalQuestions = useMajalisStatsStore((s) => s.totalQuestions);
+  const totalCorrect = useMajalisStatsStore((s) => s.totalCorrect);
   const recordRoundResult = useMajalisStatsStore((s) => s.recordRoundResult);
-  const myName = profile?.displayName ?? 'زائر كريم';
-  const myId = profile?.uid ?? (deviceId || 'guest-local');
 
-  const [screen, setScreen] = useState<'lobby' | 'radar' | 'arena'>('lobby');
-  const [tier, setTier] = useState<MajalisTier>('beginner');
-  const [roomCode, setRoomCode] = useState('NAFSI1');
-  const [isConnected, setIsConnected] = useState(false);
-  const [members, setMembers] = useState<MajalisMemberState[]>([]);
-  const [myDoneToday, setMyDoneToday] = useState(false);
-  const [lastFeedMsg, setLastFeedMsg] = useState<string | null>(null);
+  const [screen, setScreen] = useState<'menu' | 'quiz' | 'result'>('menu');
+  const [category, setCategory] = useState<QaCategoryId>('all');
+  const [timerEnabled, setTimerEnabled] = useState(true);
   const [roundNonce, setRoundNonce] = useState(0);
-  const [opponentScore, setOpponentScore] = useState(0);
+  const [qIdx, setQIdx] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [timeLeft, setTimeLeft] = useState(12);
+  const [correctCount, setCorrectCount] = useState(0);
+
+  const roundQuestions = useMemo<readonly MajalisQuestionItem[]>(() => {
+    const pool = category === 'all' ? MAJALIS_QUESTIONS_BANK : MAJALIS_QUESTIONS_BANK.filter((q) => q.category === category);
+    const count = Math.min(category === 'all' ? 8 : 5, pool.length);
+    const offset = pool.length > 0 ? (roundNonce * 3) % pool.length : 0;
+    return Array.from({ length: count }, (_, i) => pool[(offset + i) % pool.length]);
+  }, [category, roundNonce]);
+
+  const curQ = roundQuestions[qIdx];
+  const pct = totalQuestions > 0 ? ((totalCorrect / totalQuestions) * 100).toFixed(1) : '0.0';
 
   useEffect(() => {
-    void getWirdDailySummaryAsync().then((s) => setMyDoneToday(Boolean(s?.isCompletedToday))).catch(() => {});
-    const sub = AppState.addEventListener('change', (st) => {
-      if (st !== 'active') { void disconnectMajalisChannel(); setIsConnected(false); }
-    });
-    return () => { sub.remove(); void disconnectMajalisChannel(); };
-  }, []);
+    if (screen !== 'quiz' || !timerEnabled || !curQ || picked !== null) return;
+    if (timeLeft <= 0) { setPicked(-1); return; }
+    const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000);
+    return () => clearTimeout(t);
+  }, [screen, timerEnabled, curQ, picked, timeLeft]);
 
-  const roundQuestions = useMemo(() => {
-    const pool = MAJALIS_QUESTIONS_BANK.filter((q) => q.tier === tier);
-    const list = pool.length >= 5 ? pool : [...pool, ...MAJALIS_QUESTIONS_BANK];
-    const count = Math.min(5, list.length);
-    const offset = list.length > 0 ? (roundNonce * 5) % list.length : 0;
-    return Array.from({ length: count }, (_, idx) => list[(offset + idx) % list.length]);
-  }, [tier, roundNonce]);
-
-  const enterChannel = async (code: string, nextScreen: 'radar') => {
-    setRoomCode(code);
-    setScreen(nextScreen);
-    await connectMajalisChannel({
-      roomCode: code,
-      member: { userId: myId, displayName: myName, lastPage, doneToday: myDoneToday },
-      onMembersSync: setMembers,
-      onStatusChange: (st) => setIsConnected(st === 'connected'),
-      onBroadcastEvent: (evt) => {
-        if (evt.kind === 'round_start') { setOpponentScore(0); setRoundNonce((v) => v + 1); setScreen('arena'); }
-        else if (evt.kind === 'answer_submit') { if (evt.userId !== myId && evt.isCorrect) setOpponentScore((s) => s + 1); setLastFeedMsg(`${evt.displayName}: ${evt.isCorrect ? 'إجابة موفقة ✓' : 'حاول في التالية'}`); }
-        else if (evt.kind === 'chat_phrase') setLastFeedMsg(`${evt.displayName}: «${evt.textAr}»`);
-      },
-    });
+  const startRound = (cat: QaCategoryId) => {
+    setCategory(cat); setRoundNonce((v) => v + 1); setQIdx(0); setPicked(null); setTimeLeft(12); setCorrectCount(0); setScreen('quiz');
   };
 
-  const electedHost = useMemo(() => electDeterministicHost(members), [members]);
-  useEffect(() => {
-    if (screen !== 'radar' || !autoStartWhenTeamReady(tier, members.length)) return;
-    if (electedHost && electedHost.userId !== myId) return;
-    const t = setTimeout(() => {
-      setOpponentScore(0);
-      setRoundNonce((v) => v + 1);
-      setScreen('arena');
-      void sendMajalisEvent({ kind: 'round_start', questionId: roundQuestions[0]?.id ?? 'q1', mode: 'quiz', hostName: myName });
-    }, 1100);
-    return () => clearTimeout(t);
-  }, [screen, tier, members.length, electedHost, myId, myName, roundQuestions]);
+  const chooseOption = (idx: number) => {
+    if (picked !== null || !curQ) return;
+    setPicked(idx);
+    if (idx === curQ.correctIndex) setCorrectCount((c) => c + 1);
+  };
 
-  const exitToLobby = () => { void disconnectMajalisChannel(); setIsConnected(false); setMembers([]); setScreen('lobby'); };
-  const opponentName = members.find((m) => m.userId !== myId)?.displayName ?? 'حلقة التدارس';
+  const nextQuestion = () => {
+    if (qIdx + 1 >= roundQuestions.length) {
+      recordRoundResult(roundQuestions.length, correctCount);
+      setScreen('result');
+      return;
+    }
+    setQIdx((v) => v + 1); setPicked(null); setTimeLeft(12);
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#0E3A42' }} edges={['top', 'left', 'right']}>
-      {screen === 'lobby' ? (
-        <MajalisLobbyView
-          myName={myName}
-          onStartMatchmaking={(t, custom) => { setTier(t); void enterChannel(custom || `M-${t.toUpperCase()}`, 'radar'); }}
-        />
-      ) : screen === 'radar' ? (
-        <MajalisRadarView
-          tier={tier} roomCode={roomCode} myName={myName} members={members} isConnected={isConnected}
-          onStartNow={() => { setOpponentScore(0); setRoundNonce((v) => v + 1); setScreen('arena'); void sendMajalisEvent({ kind: 'round_start', questionId: roundQuestions[0]?.id ?? 'q1', mode: 'quiz', hostName: myName }); }}
-          onCancel={exitToLobby}
-        />
-      ) : screen === 'arena' ? (
-        <MajalisArenaView
-          key={roundNonce} roomCode={roomCode} tierLabel={tier === 'team' ? 'منافسة الفريق 2v2' : tier === 'intermediate' ? 'متوسط 1v1' : 'مبتدئ 1v1'}
-          myName={myName} opponentName={opponentName} questions={roundQuestions} opponentScore={opponentScore} lastFeedMsg={lastFeedMsg}
-          onAnswerSubmitted={(questionId, isCorrect) => { void sendMajalisEvent({ kind: 'answer_submit', userId: myId, displayName: myName, questionId, isCorrect }); }}
-          onSendPhrase={(textAr) => { setLastFeedMsg(`${myName}: «${textAr}»`); void sendMajalisEvent({ kind: 'chat_phrase', userId: myId, displayName: myName, textAr, ts: Date.now() }); }}
-          onReportQuestion={(itemId) => { setLastFeedMsg('تم توثيق الملاحظة للمراجعة.'); void sendMajalisEvent({ kind: 'report_item', reporterId: myId, itemId, reason: 'review' }); }}
-          onRoundComplete={(ans, cor) => recordRoundResult(ans, cor)}
-          onPlayAgain={() => { setOpponentScore(0); setRoundNonce((v) => v + 1); }}
-          onExit={exitToLobby}
-        />
-      ) : null}
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'left', 'right']}>
+      {screen === 'menu' ? (
+        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 34, gap: 14 }} showsVerticalScrollIndicator={false}>
+          <View className="flex-row-reverse items-center justify-between">
+            <View className="items-end flex-1"><Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right">سؤال وجواب</Text><Text style={{ color: theme.textMuted }} className="text-xs text-right">اختبر معلوماتك الشرعية والقرآنية • أوفلاين بالكامل</Text></View>
+            <View style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="w-11 h-11 rounded-2xl border items-center justify-center"><HelpCircle size={22} color={theme.gold} /></View>
+          </View>
+          <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-3">
+            <View className="flex-row-reverse justify-around">
+              <View className="items-center"><Text style={{ color: theme.textMuted }} className="text-[11px] font-bold">الجولات المنجزة</Text><Text style={{ color: theme.textPrimary }} className="text-xl font-black">{totalRounds}</Text></View>
+              <View style={{ backgroundColor: theme.border }} className="w-px" />
+              <View className="items-center"><Text style={{ color: theme.textMuted }} className="text-[11px] font-bold">نسبة الإتقان</Text><Text style={{ color: theme.sage }} className="text-xl font-black">%{pct}</Text></View>
+            </View>
+            <View style={{ borderTopColor: theme.border }} className="flex-row-reverse items-center justify-between pt-2.5 border-t">
+              <View className="flex-row-reverse items-center gap-1.5"><Clock size={14} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تحدي المؤقت (12 ثانية للسؤال)</Text></View>
+              <Switch value={timerEnabled} onValueChange={setTimerEnabled} trackColor={{ false: theme.border, true: theme.sage }} />
+            </View>
+          </View>
+          <View className="gap-2.5">
+            {QA_CATEGORIES.map((c) => (
+              <Pressable key={c.id} onPress={() => startRound(c.id)} style={{ backgroundColor: theme.surface, borderColor: c.id === 'all' ? theme.gold : theme.border }} className="rounded-3xl border p-4 flex-row-reverse items-center justify-between gap-3 active:opacity-85">
+                <View className="flex-1 items-end gap-0.5"><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">{c.titleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[11px] text-right">{c.subtitleAr}</Text></View>
+                <View style={{ backgroundColor: c.id === 'all' ? theme.goldSoftBg : theme.sageSoftBg }} className="rounded-2xl px-3 py-2 flex-row items-center gap-1"><Sparkles size={14} color={c.id === 'all' ? theme.gold : theme.sage} /><Text style={{ color: c.id === 'all' ? theme.gold : theme.sage }} className="text-xs font-black">ابدأ</Text></View>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+      ) : screen === 'quiz' && curQ ? (
+        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 34, gap: 12 }} showsVerticalScrollIndicator={false}>
+          <View className="flex-row-reverse items-center justify-between">
+            <Text style={{ color: theme.gold }} className="text-xs font-black">{curQ.levelLabelAr} • {qIdx + 1} / {roundQuestions.length}</Text>
+            <Pressable onPress={() => setScreen('menu')} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-3 py-1.5"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">إنهاء</Text></Pressable>
+          </View>
+          <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-5 items-center gap-3">
+            {timerEnabled ? <View style={{ borderColor: timeLeft <= 3 ? theme.coral : theme.gold }} className="w-12 h-12 rounded-full border-4 items-center justify-center"><Text style={{ color: theme.textPrimary }} className="text-base font-black">{timeLeft}</Text></View> : null}
+            <Text style={{ color: theme.textPrimary }} className="text-lg font-black text-center leading-7">{curQ.promptAr}</Text>
+            {curQ.visualRiddle ? <View style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-row-reverse flex-wrap justify-center gap-1.5 rounded-2xl border px-3 py-2">{curQ.visualRiddle.equationStepsAr.map((st, i) => <Text key={i} style={{ color: theme.textPrimary }} className="text-xs font-black">{st}</Text>)}</View> : null}
+            {curQ.symbolsAr ? <View className="flex-row-reverse flex-wrap justify-center gap-1.5">{curQ.symbolsAr.map((sym) => <View key={sym} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl px-2.5 py-1"><Text style={{ color: theme.sage }} className="text-[11px] font-bold">{sym}</Text></View>)}</View> : null}
+          </View>
+          <View className="gap-2.5">
+            {curQ.options.map((opt, idx) => {
+              const isCorr = idx === curQ.correctIndex; const isPick = idx === picked;
+              const bg = picked === null ? theme.surface : isCorr ? theme.sageSoftBg : isPick ? theme.coralSoftBg : theme.surface;
+              const brd = picked === null ? theme.border : isCorr ? theme.sage : isPick ? theme.coral : theme.border;
+              return <Pressable key={opt} onPress={() => chooseOption(idx)} style={{ backgroundColor: bg, borderColor: brd }} className="rounded-2xl border-2 py-3.5 px-4 flex-row-reverse items-center justify-between gap-2"><Text style={{ color: theme.textPrimary }} className="flex-1 text-sm font-black text-right">{opt}</Text>{picked !== null && isCorr ? <CheckCircle2 size={18} color={theme.sage} /> : picked !== null && isPick ? <XCircle size={18} color={theme.coral} /> : null}</Pressable>;
+            })}
+          </View>
+          {picked !== null ? (
+            <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.sage }} className="rounded-2xl border p-4 gap-2.5">
+              <View className="flex-row-reverse items-center gap-1.5"><ShieldCheck size={15} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-xs font-black">التأصيل والدليل:</Text></View>
+              <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">{curQ.referenceAr}</Text>
+              <Pressable onPress={nextQuestion} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3 items-center"><Text className="text-white text-xs font-black">{qIdx + 1 >= roundQuestions.length ? 'عرض النتيجة النهائية' : 'السؤال التالي'}</Text></Pressable>
+            </View>
+          ) : null}
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: 18, gap: 12, flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
+          <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 items-center gap-3">
+            <BookOpen size={36} color={theme.gold} />
+            <Text style={{ color: theme.textPrimary }} className="text-xl font-black">اكتملت الجولة بحمد الله</Text>
+            <Text style={{ color: theme.sage }} className="text-2xl font-black">{correctCount} / {roundQuestions.length} إجابات صحيحة</Text>
+            <View className="w-full gap-2 mt-1">{roundQuestions.map((q) => <View key={q.id} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl p-3 gap-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">{q.promptAr}</Text><Text style={{ color: theme.sage }} className="text-[11px] text-right">{q.referenceAr}</Text></View>)}</View>
+            <View className="flex-row-reverse gap-2 w-full pt-2">
+              <Pressable onPress={() => startRound(category)} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-2xl py-3 flex-row items-center justify-center gap-1.5"><RotateCcw size={14} color="#FFF" /><Text className="text-white text-xs font-black">جولة جديدة</Text></Pressable>
+              <Pressable onPress={() => setScreen('menu')} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="flex-1 rounded-2xl border py-3 items-center"><Text style={{ color: theme.textPrimary }} className="text-xs font-black">الأقسام</Text></Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

@@ -28,6 +28,8 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
   const [plan, setPlan] = useState<WirdPlanState>({ preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, progressPage: 0, lastCompletedHijri: '', tajweedUnlockedStage: 1, completedWirdsCount: 0 });
   const [preset, setPreset] = useState<WirdPresetId>('khatmah_30');
   const [startPage, setStartPage] = useState(1);
+  const [dailyPages, setDailyPages] = useState(20);
+  const [precompletedWirds, setPrecompletedWirds] = useState(0);
   const [hour, setHour] = useState(6);
   const [wifiOnly, setWifiOnly] = useState(true);
   const [cards, setCards] = useState<HifzSrsCard[]>([]);
@@ -38,7 +40,7 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
 
   const loadAll = useCallback(async () => {
     const [p, list, stats] = await Promise.all([getWirdPlanStateAsync(), getDueAndAllSrsCardsAsync(), getAudioCacheStatsAsync(reciterId)]);
-    setPlan(p); setPreset(p.preset); setStartPage(p.currentPage); setHour(p.reminderHour); setWifiOnly(p.wifiOnlyAudio);
+    setPlan(p); setPreset(p.preset); setStartPage(p.currentPage); setDailyPages(p.dailyPages); setPrecompletedWirds(p.completedWirdsCount); setHour(p.reminderHour); setWifiOnly(p.wifiOnlyAudio);
     setCards(list); setCachedCount(stats.filesCount);
   }, [reciterId]);
 
@@ -50,7 +52,7 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
   const formatHour = (h: number) => `${h === 0 ? 12 : h > 12 ? h - 12 : h}:00 ${h < 12 ? 'صباحاً' : 'مساءً'}`;
 
   const handleSave = async () => {
-    const updated = await saveWirdPlanSelectionAsync(preset, startPage, hour, wifiOnly);
+    const updated = await saveWirdPlanSelectionAsync(preset, startPage, hour, wifiOnly, precompletedWirds, dailyPages);
     setPlan(updated); setSavedBanner(true);
   };
 
@@ -86,7 +88,7 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
                   {WIRD_PRESETS.map((item) => {
                     const active = preset === item.id;
                     return (
-                      <Pressable key={item.id} onPress={() => setPreset(item.id)} style={{ backgroundColor: active ? theme.sageSoftBg : theme.surfaceElevated, borderColor: active ? theme.sage : theme.border }} className="rounded-2xl border p-3 flex-row items-center justify-between">
+                      <Pressable key={item.id} onPress={() => { setPreset(item.id); setDailyPages(item.dailyPages); }} style={{ backgroundColor: active ? theme.sageSoftBg : theme.surfaceElevated, borderColor: active ? theme.sage : theme.border }} className="rounded-2xl border p-3 flex-row items-center justify-between">
                         {active ? <CheckCircle2 size={16} color={theme.sage} /> : <Calendar size={15} color={theme.textMuted} />}
                         <View className="items-end">
                           <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{item.titleAr}</Text>
@@ -105,6 +107,22 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
                       <Pressable onPress={() => setStartPage(currentPage)} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-lg px-2 py-1"><Text style={{ color: theme.gold }} className="text-[10px] font-bold">الحالية</Text></Pressable>
                     </View>
                     <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">صفحة البداية</Text>
+                  </View>
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-2">
+                      <Pressable onPress={() => setDailyPages((v) => Math.max(1, v - 1))} style={{ backgroundColor: theme.surface }} className="w-8 h-8 rounded-lg items-center justify-center"><Minus size={14} color={theme.textPrimary} /></Pressable>
+                      <Text style={{ color: theme.gold }} className="text-xs font-bold w-14 text-center">{dailyPages} ص</Text>
+                      <Pressable onPress={() => setDailyPages((v) => Math.min(60, v + 1))} style={{ backgroundColor: theme.surface }} className="w-8 h-8 rounded-lg items-center justify-center"><Plus size={14} color={theme.textPrimary} /></Pressable>
+                    </View>
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">مقدار الورد اليومي</Text>
+                  </View>
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-2">
+                      <Pressable onPress={() => setPrecompletedWirds((v) => Math.max(0, v - 1))} style={{ backgroundColor: theme.surface }} className="w-8 h-8 rounded-lg items-center justify-center"><Minus size={14} color={theme.textPrimary} /></Pressable>
+                      <Text style={{ color: theme.sage }} className="text-xs font-bold w-14 text-center">{precompletedWirds}</Text>
+                      <Pressable onPress={() => setPrecompletedWirds((v) => Math.min(9999, v + 1))} style={{ backgroundColor: theme.surface }} className="w-8 h-8 rounded-lg items-center justify-center"><Plus size={14} color={theme.textPrimary} /></Pressable>
+                    </View>
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">الأوراد المنجزة مسبقاً</Text>
                   </View>
                   <View className="flex-row items-center justify-between">
                     <View className="flex-row items-center gap-2">

@@ -68,20 +68,21 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
   };
   try {
     if (!rt.lockScreenOn || activeLockPlayerId !== player.id) {
-      rt.lockScreenOn = true;
-      activeLockPlayerId = player.id;
       player.setActiveForLockScreen(true, meta, {
         showSeekForward: true, showSeekBackward: true,
         seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10,
       });
+      rt.lockScreenOn = true;
+      rt.lockScreenFailed = false;
+      activeLockPlayerId = player.id;
     } else {
       player.updateLockScreenMetadata(meta);
     }
-  } catch { rt.lockScreenFailed = true; }
+  } catch { rt.lockScreenOn = false; rt.lockScreenFailed = true; }
 }
 
 export function clearAudioLockScreen(rt: EngineRuntime, player: AudioPlayer) {
-  if (Platform.OS === 'web' || !rt.lockScreenOn) return;
+  if (Platform.OS === 'web') return;
   rt.lockScreenOn = false;
   activeLockPlayerId = null;
   try { player.clearLockScreenControls(); } catch {}

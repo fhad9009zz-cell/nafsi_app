@@ -10,7 +10,7 @@ const HIDDEN_SHARE_AURA_CAP = 12;
 export const useNafsiStore = create<NafsiStoreState>()(
   persist(
     (set, get) => ({
-      selectedCityId: 'makkah',
+      selectedCityId: 'riyadh',
       characterGender: 'male',
       completedWindowsByDate: {},
       completedSunanByDate: {},

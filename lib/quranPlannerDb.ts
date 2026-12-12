@@ -109,14 +109,17 @@ export async function getWirdPlanStateAsync(): Promise<WirdPlanState> {
   };
 }
 
-export async function saveWirdPlanSelectionAsync(preset: WirdPresetId, startPage: number, reminderHour: number, wifiOnlyAudio: boolean): Promise<WirdPlanState> {
+export async function saveWirdPlanSelectionAsync(preset: WirdPresetId, startPage: number, reminderHour: number, wifiOnlyAudio: boolean, precompletedWirdsCount?: number, customDailyPages?: number): Promise<WirdPlanState> {
   await ensurePlannerReady();
   const db = await getDb();
+  const cur = await getWirdPlanStateAsync();
   const meta = WIRD_PRESETS.find((p) => p.id === preset) ?? WIRD_PRESETS[0];
   const safePage = Math.max(1, Math.min(604, startPage));
+  const safeDaily = typeof customDailyPages === 'number' ? Math.max(1, Math.min(60, Math.round(customDailyPages))) : meta.dailyPages;
+  const nextCount = typeof precompletedWirdsCount === 'number' ? Math.max(0, Math.min(9999, Math.round(precompletedWirdsCount))) : cur.completedWirdsCount;
   await db.runAsync(
-    'UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = ?, reminder_hour = ?, wifi_only_audio = ? WHERE id = 1',
-    [preset, safePage, meta.dailyPages, Math.max(0, safePage - 1), '', Math.max(0, Math.min(23, reminderHour)), wifiOnlyAudio ? 1 : 0]
+    'UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = ?, reminder_hour = ?, wifi_only_audio = ?, completed_wirds_count = ? WHERE id = 1',
+    [preset, safePage, safeDaily, Math.max(0, safePage - 1), '', Math.max(0, Math.min(23, reminderHour)), wifiOnlyAudio ? 1 : 0, nextCount]
   );
   if (Platform.OS !== 'web') {
     try {
@@ -157,7 +160,7 @@ export async function unlockTajweedStageAsync(completedStage: number): Promise<n
   await ensurePlannerReady();
   const db = await getDb();
   const cur = await getWirdPlanStateAsync();
-  const next = Math.min(6, Math.max(cur.tajweedUnlockedStage, completedStage + 1));
+  const next = Math.min(12, Math.max(cur.tajweedUnlockedStage, completedStage + 1));
   await db.runAsync('UPDATE wird_plan SET tajweed_stage = ? WHERE id = 1', [next]);
   return next;
 }
@@ -243,14 +246,15 @@ export async function syncDailyWirdTargetPagesAsync(dailyPages: number): Promise
   await db.runAsync('UPDATE wird_plan SET daily_pages = ? WHERE id = 1', [safe]);
 }
 
-export async function changeWirdFromHomeAsync(preset: WirdPresetId, dailyPages: number, startPage?: number): Promise<WirdDailySummary> {
+export async function changeWirdFromHomeAsync(preset: WirdPresetId, dailyPages: number, startPage?: number, precompletedWirdsCount?: number): Promise<WirdDailySummary> {
   await ensurePlannerReady();
   const db = await getDb();
   const cur = await getWirdPlanStateAsync();
   const safePages = Math.max(1, Math.min(60, Math.round(dailyPages)));
-  const nextStart = typeof startPage === 'number' ? Math.max(1, Math.min(604, startPage)) : cur.currentPage;
+  const nextStart = typeof startPage === 'number' ? Math.max(1, Math.min(604, Math.round(startPage))) : cur.currentPage;
   const nextProg = typeof startPage === 'number' ? Math.max(0, nextStart - 1) : cur.progressPage;
-  await db.runAsync("UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = '', paused_hijri = '', paused_surah = 0, paused_ayah = 0 WHERE id = 1", [preset, nextStart, safePages, nextProg]);
+  const nextCount = typeof precompletedWirdsCount === 'number' ? Math.max(0, Math.min(9999, Math.round(precompletedWirdsCount))) : cur.completedWirdsCount;
+  await db.runAsync("UPDATE wird_plan SET preset = ?, current_page = ?, daily_pages = ?, progress_page = ?, last_completed_hijri = '', paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = ? WHERE id = 1", [preset, nextStart, safePages, nextProg, nextCount]);
   return getWirdDailySummaryAsync();
 }
 

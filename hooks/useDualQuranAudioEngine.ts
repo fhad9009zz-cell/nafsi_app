@@ -35,6 +35,7 @@ export function useDualQuranAudioEngine() {
     return () => { s0.remove(); s1.remove(); clearGap(); try { player0.pause(); } catch {} try { player1.pause(); } catch {} };
   }, []);
 
+  const ensureBgAudioMode = () => Platform.OS === 'web' ? Promise.resolve() : setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO, interruptionMode: 'doNotMix' }).catch(() => {});
   const pauseAllPlayers = () => { try { player0.pause(); } catch {} try { player1.pause(); } catch {} };
   const clearGap = () => {
     if (rtRef.current.gapTimer) { clearTimeout(rtRef.current.gapTimer); rtRef.current.gapTimer = null; }
@@ -45,8 +46,10 @@ export function useDualQuranAudioEngine() {
   };
 
   const executePlay = async (targetSurah: number, targetAyah: number, reciterId: QuranReciterId, playbackRate = rtRef.current.playbackRate, fastSingle = false) => {
-    const rt = rtRef.current; rt.playbackRate = playbackRate; clearGap(); pauseAllPlayers(); stopExternalAudioPreview();
+    const rt = rtRef.current; rt.playbackRate = playbackRate; rt.lockScreenFailed = false; clearGap(); pauseAllPlayers(); stopExternalAudioPreview();
     const mySeq = ++rt.sessionSeq; rt.advancing = true; rt.preloaded = null;
+    await ensureBgAudioMode();
+    if (rt.sessionSeq !== mySeq) return;
     const store = useQuranAudioStore.getState(); store.syncHostState({ isLoading: true, errorMsg: null });
     const p = rt.activeSlot === 0 ? player0 : player1; const otherSlot: 0 | 1 = rt.activeSlot === 0 ? 1 : 0;
 
@@ -115,7 +118,18 @@ export function useDualQuranAudioEngine() {
       clearAudioLockScreen(rt, curPlayer); return;
     }
     if (command.action === 'pause') { clearGap(); pauseAllPlayers(); useQuranAudioStore.getState().syncHostState({ isPlaying: false }); return; }
-    if (command.action === 'resume') { clearGap(); stopExternalAudioPreview(); try { (rt.activeSlot === 0 ? player1 : player0).pause(); } catch {} try { curPlayer.play(); } catch {} return; }
+    if (command.action === 'resume') {
+      clearGap(); stopExternalAudioPreview(); rt.lockScreenFailed = false;
+      const resumeSeq = rt.sessionSeq;
+      try { (rt.activeSlot === 0 ? player1 : player0).pause(); } catch {}
+      void ensureBgAudioMode().then(() => {
+        if (rt.sessionSeq !== resumeSeq || !useQuranAudioStore.getState().isActive) return;
+        try { curPlayer.play(); } catch {}
+        const curAyah = useQuranAudioStore.getState().activeAyah;
+        if (curAyah) updateAudioLockScreen(rt, curPlayer, curAyah, useQuranAudioStore.getState().reciterId);
+      });
+      return;
+    }
     if (command.action === 'play' && command.surah && command.ayah) {
       void executePlay(command.surah, command.ayah, command.reciterId ?? useQuranAudioStore.getState().reciterId, command.playbackRate ?? 1, Boolean(command.fastSingle));
     }

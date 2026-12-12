@@ -48,7 +48,10 @@ export interface EncyclopediaStoreState {
   toggleFavoriteAsma: (id: string) => void;
   toggleFavoriteDua: (id: string) => void;
   incrementDhikrProgress: (dhikrId: string, maxCount: number) => void;
+  completeDhikrImmediately: (dhikrId: string, maxCount: number) => void;
+  markManyDhikrCompleted: (entries: readonly { id: string; repeatCount: number }[]) => void;
   resetDhikrProgress: (dhikrId: string) => void;
+  resetManyDhikrProgress: (ids: readonly string[]) => void;
   setActivePortalTab: (tab: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar') => void;
   setSelectedAdhkarGroupId: (id: string | null) => void;
   setActiveAfterPrayerVariant: (variant: PostPrayerVariant) => void;
@@ -159,11 +162,32 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
         set({ dailyDhikrCounts: map, dailyDhikrDateKey: today });
       },
 
+      completeDhikrImmediately: (dhikrId, maxCount) => {
+        const today = formatGregorianDateKey(new Date());
+        const sameDay = get().dailyDhikrDateKey === today;
+        const map = sameDay ? { ...get().dailyDhikrCounts } : {};
+        map[dhikrId] = maxCount;
+        set({ dailyDhikrCounts: map, dailyDhikrDateKey: today });
+      },
+      markManyDhikrCompleted: (entries) => {
+        const today = formatGregorianDateKey(new Date());
+        const sameDay = get().dailyDhikrDateKey === today;
+        const map = sameDay ? { ...get().dailyDhikrCounts } : {};
+        for (const e of entries) map[e.id] = e.repeatCount;
+        set({ dailyDhikrCounts: map, dailyDhikrDateKey: today });
+      },
       resetDhikrProgress: (dhikrId) => {
         const today = formatGregorianDateKey(new Date());
         const sameDay = get().dailyDhikrDateKey === today;
         const map = sameDay ? { ...get().dailyDhikrCounts } : {};
         map[dhikrId] = 0;
+        set({ dailyDhikrCounts: map, dailyDhikrDateKey: today });
+      },
+      resetManyDhikrProgress: (ids) => {
+        const today = formatGregorianDateKey(new Date());
+        const sameDay = get().dailyDhikrDateKey === today;
+        const map = sameDay ? { ...get().dailyDhikrCounts } : {};
+        for (const id of ids) map[id] = 0;
         set({ dailyDhikrCounts: map, dailyDhikrDateKey: today });
       },
 

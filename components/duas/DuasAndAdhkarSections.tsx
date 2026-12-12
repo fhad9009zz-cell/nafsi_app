@@ -240,6 +240,7 @@ function AnimatedAdhkarCard({
   isFading,
   reduceMotion,
   onIncrement,
+  onCompleteNow,
   onOpenScene,
   onOpenEvidence,
 }: {
@@ -248,6 +249,7 @@ function AnimatedAdhkarCard({
   isFading: boolean;
   reduceMotion: boolean;
   onIncrement: () => void;
+  onCompleteNow?: () => void;
   onOpenScene: () => void;
   onOpenEvidence: () => void;
 }) {
@@ -274,6 +276,7 @@ function AnimatedAdhkarCard({
   return (
     <Animated.View style={[animStyle, { backgroundColor: theme.surface, borderColor: done ? theme.sage : theme.border }]} className="rounded-3xl border p-4 mb-3">
       <View className="flex-row items-center justify-between mb-1.5">
+        <View className="flex-row items-center gap-1.5">
         <Pressable
           onPress={onIncrement}
           style={{
@@ -286,6 +289,8 @@ function AnimatedAdhkarCard({
             {done ? 'أُتمّ (' + item.repeatCount + ')' : 'الأنامل: ' + cur + ' / ' + item.repeatCount}
           </Text>
         </Pressable>
+        {!done && item.repeatCount > 1 && onCompleteNow ? <Pressable onPress={onCompleteNow} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-xl border px-2 py-1"><Text style={{ color: theme.gold }} className="text-[10px] font-bold">تم مسبقاً ✓</Text></Pressable> : null}
+        </View>
         <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1 ml-2">
           {item.title}
         </Text>
@@ -331,6 +336,10 @@ export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payloa
   const setSelectedGroupId = useEncyclopediaStore((s) => s.setSelectedAdhkarGroupId);
   const counts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
   const incrementDhikr = useEncyclopediaStore((s) => s.incrementDhikrProgress);
+  const completeDhikrNow = useEncyclopediaStore((s) => s.completeDhikrImmediately);
+  const markManyDhikr = useEncyclopediaStore((s) => s.markManyDhikrCompleted);
+  const resetDhikr = useEncyclopediaStore((s) => s.resetDhikrProgress);
+  const resetManyDhikr = useEncyclopediaStore((s) => s.resetManyDhikrProgress);
   const [sceneItem, setSceneItem] = useState<DhikrEntry | null>(null);
   const [completedDrawerOpen, setCompletedDrawerOpen] = useState(false);
   const [fadingIds, setFadingIds] = useState<Record<string, boolean>>({});
@@ -385,8 +394,12 @@ export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payloa
         </Pressable>
         <Text style={{ color: theme.gold }} className="text-sm font-black">{activeGroup.label} ({baseActive.length}/{list.length})</Text>
       </View>
-      <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-3 py-2">
-        <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">«أحب الأعمال إلى الله أدومها وإن قلّ» — تُرحّل الأذكار المنجزة تلقائياً إلى السجل السفلي</Text>
+      <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-3 py-2 gap-2">
+        <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">«أحب الأعمال إلى الله أدومها وإن قلّ» — يمكنك تحديد الأذكار المنجزة مسبقاً أو تكرارها</Text>
+        <View className="flex-row-reverse gap-2">
+          {baseActive.length > 0 ? <Pressable onPress={() => markManyDhikr(baseActive)} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="flex-1 rounded-xl border py-1.5 items-center"><Text style={{ color: theme.sage }} className="text-[10px] font-black">تحديد الكل منجزاً مسبقاً ✓</Text></Pressable> : null}
+          {archivedCompleted.length > 0 ? <Pressable onPress={() => resetManyDhikr(archivedCompleted.map((z) => z.id))} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="flex-1 rounded-xl border py-1.5 items-center"><Text style={{ color: theme.gold }} className="text-[10px] font-black">إعادة الكل للتكرار ↻</Text></Pressable> : null}
+        </View>
       </View>
     </View>
   );
@@ -417,8 +430,9 @@ export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payloa
             <View key={'done-' + item.id} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-2xl border p-3.5 gap-1.5">
               <View className="flex-row-reverse items-center justify-between gap-2">
                 <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1">{item.title}</Text>
-                <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2.5 py-0.5">
-                  <Text style={{ color: theme.sage }} className="text-[10px] font-black">أُنجز ({item.repeatCount}×)</Text>
+                <View className="flex-row items-center gap-1.5">
+                  <Pressable onPress={() => resetDhikr(item.id)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-full border px-2.5 py-0.5"><Text style={{ color: theme.gold }} className="text-[10px] font-black">تكرار / إعادة ↻</Text></Pressable>
+                  <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2.5 py-0.5"><Text style={{ color: theme.sage }} className="text-[10px] font-black">أُنجز ({item.repeatCount}×)</Text></View>
                 </View>
               </View>
               <Text style={{ color: theme.textSecondary }} className="text-xs leading-6 text-right">{item.textDiacritized}</Text>
@@ -444,6 +458,7 @@ export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payloa
             isFading={Boolean(fadingIds[item.id])}
             reduceMotion={reduceMotion}
             onIncrement={() => handleTapIncrement(item)}
+            onCompleteNow={() => completeDhikrNow(item.id, item.repeatCount)}
             onOpenScene={() => setSceneItem(item)}
             onOpenEvidence={() =>
               onOpenEvidence({
