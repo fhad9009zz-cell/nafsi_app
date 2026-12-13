@@ -34,7 +34,7 @@ class NafsiAdhanAlarmModule : Module() {
         "notificationsEnabled" to NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
         "exactAlarmGranted" to (Build.VERSION.SDK_INT < 31 || (alm?.canScheduleExactAlarms() ?: false)),
         "batteryOptimizationIgnored" to (pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true),
-        "fullScreenIntentGranted" to (Build.VERSION.SDK_INT < 34 || (nm?.canUseFullScreenIntent() ?: true)),
+        "fullScreenIntentGranted" to true,
         "alarmVolume" to (am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 1),
         "alarmMaxVolume" to (am?.getStreamMaxVolume(AudioManager.STREAM_ALARM) ?: 1),
         "dndFilter" to (nm?.currentInterruptionFilter ?: 1)

@@ -1,0 +1,115 @@
+import { useRouter } from 'expo-router';
+import { ArrowLeft, BookOpen, Check, CheckCircle2, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
+import type { NafsiThemePalette } from '@/constants/theme';
+import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
+import type { WirdDailySummary } from '@/lib/quranPlannerDb';
+import { useDhikrStore } from '@/store/useDhikrStore';
+import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
+import type { DhikrPeriod } from '@/types/adhkar';
+
+const mapGrade = (g: string) => (g === 'SAHIH_THABIT' || g === 'sahih' ? 'sahih' : g === 'HASAN_OR_DISPUTED' || g === 'hasan_disputed' ? 'hasan_disputed' : 'weak_rejected') as EvidencePayload['grade'];
+
+export function getPeriodLabelAr(period: DhikrPeriod): string {
+  switch (period) {
+    case 'WAKEUP': return 'أذكار الاستيقاظ';
+    case 'MORNING': return 'أذكار الصباح';
+    case 'EVENING': return 'أذكار المساء';
+    case 'SLEEP': return 'أذكار النوم والملك';
+    case 'POST_PRAYER': return 'أذكار دبر الصلاة';
+    default: return 'الأذكار اليومية';
+  }
+}
+
+export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowEvidence }: {
+  visible: boolean; period: DhikrPeriod; theme: NafsiThemePalette;
+  onClose: () => void; onShowEvidence: (p: EvidencePayload) => void;
+}) {
+  const router = useRouter();
+  const dailyDhikrCounts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
+  const incrementDhikrProgress = useEncyclopediaStore((s) => s.incrementDhikrProgress);
+  const completeDhikrImmediately = useEncyclopediaStore((s) => s.completeDhikrImmediately);
+  const incrementTotalTasbeeh = useDhikrStore((s) => s.incrementTotalTasbeeh);
+
+  const items = useMemo(() => {
+    const all = buildEncyclopediaSeedBundle().adhkarList;
+    const list = all.filter((d) => d.period === period);
+    return list.length > 0 ? list : all.filter((d) => d.period === 'MORNING');
+  }, [period]);
+
+  const doneCount = items.filter((d) => (dailyDhikrCounts[d.id] ?? 0) >= d.repeatCount).length;
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View className="flex-1 bg-black/70 justify-end pt-10">
+        <View style={{ backgroundColor: theme.background, borderTopColor: theme.gold }} className="max-h-[90%] rounded-t-3xl border-t overflow-hidden">
+          <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3.5 border-b">
+            <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center"><X size={18} color={theme.textPrimary} /></Pressable>
+            <View className="items-center"><Text style={{ color: theme.textPrimary }} className="text-base font-black">{getPeriodLabelAr(period)}</Text><Text style={{ color: theme.gold }} className="text-[11px] font-bold">المنجز {doneCount} من {items.length}</Text></View>
+            <Pressable onPress={() => { onClose(); router.push({ pathname: '/duas', params: { tab: 'adhkar' } }); }} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-xl px-2.5 py-1.5 flex-row-reverse items-center gap-1">
+              <Text style={{ color: theme.sage }} className="text-[10px] font-black">قسم الأذكار</Text><ArrowLeft size={11} color={theme.sage} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 38, gap: 12 }} showsVerticalScrollIndicator={false}>
+            {items.map((d, idx) => {
+              const cur = dailyDhikrCounts[d.id] ?? 0; const done = cur >= d.repeatCount;
+              return (
+                <View key={d.id} style={{ backgroundColor: done ? theme.sageSoftBg : theme.surface, borderColor: done ? theme.sage : theme.border }} className="rounded-3xl border p-4 gap-2.5">
+                  <View className="flex-row-reverse items-center justify-between gap-2">
+                    <View className="flex-row-reverse items-center gap-2 flex-1">
+                      <View style={{ backgroundColor: done ? theme.sage : theme.goldSoftBg }} className="w-7 h-7 rounded-full items-center justify-center"><Text style={{ color: done ? '#FFF' : theme.gold }} className="text-xs font-black">{idx + 1}</Text></View>
+                      <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">{d.title}</Text>
+                    </View>
+                    <Pressable onPress={() => onShowEvidence({ titleAr: d.title, authenticText: d.proofTextAr ?? d.textDiacritized, virtueAr: d.virtueNote, whyEvidenceAr: d.gradeDetails, sourceCitation: d.sourceRef, grade: mapGrade(d.grade) })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1 flex-row-reverse items-center gap-1"><ShieldCheck size={12} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[10px] font-bold">الدليل</Text></Pressable>
+                  </View>
+                  <Text style={{ color: theme.textPrimary }} className="text-base leading-8 text-right font-semibold">{d.textDiacritized}</Text>
+                  <View className="flex-row-reverse items-center gap-2 pt-1">
+                    <Pressable onPress={() => { incrementDhikrProgress(d.id, d.repeatCount); incrementTotalTasbeeh(1); }} style={{ backgroundColor: done ? theme.sage : theme.gold }} className="flex-1 rounded-2xl py-2.5 items-center"><Text style={{ color: done ? '#FFF' : theme.onGold }} className="text-xs font-black">{done ? `✓ اكتمل (${d.repeatCount}/${d.repeatCount})` : `قرأتُه (${cur} / ${d.repeatCount})`}</Text></Pressable>
+                    {!done && d.repeatCount > 1 ? <Pressable onPress={() => { completeDhikrImmediately(d.id, d.repeatCount); incrementTotalTasbeeh(Math.max(1, d.repeatCount - cur)); }} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl px-3.5 py-2.5"><Text style={{ color: theme.sage }} className="text-xs font-bold">إتمام الكل</Text></Pressable> : null}
+                  </View>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function ProactiveWirdModal({ visible, theme, summary, nextSuggestedAr, onClose, onOpenPicker, onCompleteWird }: {
+  visible: boolean; theme: NafsiThemePalette; summary: WirdDailySummary | null; nextSuggestedAr: string;
+  onClose: () => void; onOpenPicker: () => void; onCompleteWird: () => void;
+}) {
+  const router = useRouter();
+  const [proactiveDoneNote, setProactiveDoneNote] = useState<string | null>(null);
+  if (!summary) return null;
+  const pct = summary.isCompletedToday ? 100 : (summary.progressPct ?? Math.round((summary.readPagesToday / Math.max(1, summary.dailyPages)) * 100));
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View className="flex-1 bg-black/70 justify-center px-4">
+        <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 gap-3.5">
+          <View className="flex-row items-center justify-between"><Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center"><X size={17} color={theme.textPrimary} /></Pressable><Text style={{ color: theme.textPrimary }} className="text-base font-black">وردك القرآني المتجدد</Text></View>
+          <View style={{ backgroundColor: theme.surfaceElevated, borderColor: summary.isCompletedToday ? theme.sage : theme.gold }} className="rounded-2xl border p-4 gap-2">
+            <View className="flex-row-reverse items-center justify-between"><Text style={{ color: theme.gold }} className="text-xs font-black">{summary.presetTitleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[11px] font-bold">المنجز كلياً: {summary.completedWirdsCount}</Text></View>
+            <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right">{summary.isCompletedToday ? `✓ أتممت ورد اليوم بنجاح (سيتجدد غداً تلقائياً من ص ${summary.startPage})` : `المطلوب اليوم: من ص ${summary.startPage} إلى ص ${summary.targetEndPage} (متبقي ${summary.remainingPages} ص)`}</Text>
+            <View style={{ backgroundColor: theme.surface }} className="h-2 w-full rounded-full overflow-hidden"><View style={{ width: `${pct}%`, backgroundColor: summary.isCompletedToday ? theme.sage : theme.gold }} className="h-full rounded-full" /></View>
+          </View>
+          {proactiveDoneNote || summary.isCompletedToday ? (
+            <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 gap-1"><View className="flex-row-reverse items-center gap-1.5"><Sparkles size={14} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-xs font-black">الخطوة الاستباقية التالية:</Text></View><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-5">{proactiveDoneNote ?? `ورد الغد محضّر تلقائياً من ص ${summary.startPage} • ونقترح عليك الآن: ${nextSuggestedAr}.`}</Text></View>
+          ) : null}
+          <View className="gap-2">
+            <Pressable onPress={() => { onClose(); router.push({ pathname: '/quran', params: { page: String(summary.resumePage), wirdMin: String(summary.startPage), wirdMax: String(summary.targetEndPage) } }); }} style={{ backgroundColor: theme.gold }} className="rounded-2xl py-3 flex-row-reverse items-center justify-center gap-2"><BookOpen size={15} color={theme.onGold} /><Text style={{ color: theme.onGold }} className="text-xs font-black">{summary.isCompletedToday ? 'تلاوة إضافية في المصحف' : `اقرأ وردك الآن (ص ${summary.resumePage})`}</Text></Pressable>
+            <View className="flex-row-reverse gap-2">
+              {!summary.isCompletedToday ? <Pressable onPress={() => { onCompleteWird(); setProactiveDoneNote(`بارك الله فيك! جُهّز ورد الغد تلقائياً، والآن حان وقت: ${nextSuggestedAr}.`); }} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-2xl py-2.5 flex-row-reverse items-center justify-center gap-1.5"><Check size={14} color="#FFF" /><Text className="text-white text-xs font-black">أتممت ورد اليوم</Text></Pressable> : null}
+              <Pressable onPress={() => { onClose(); onOpenPicker(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="flex-1 rounded-2xl border py-2.5 flex-row-reverse items-center justify-center gap-1.5"><SlidersHorizontal size={13} color={theme.textPrimary} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تخصيص الورد</Text></Pressable>
+            </View>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}

@@ -37,6 +37,7 @@ export interface EncyclopediaStoreState {
   lastSeedVersion: string | null;
   favoriteAsmaIds: string[];
   favoriteDuaIds: string[];
+  favoriteHadithIds: string[];
   dailyDhikrCounts: Record<string, number>;
   dailyDhikrDateKey: string;
   activePortalTab: 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
@@ -47,6 +48,7 @@ export interface EncyclopediaStoreState {
   hydrateEncyclopediaDb: () => Promise<void>;
   toggleFavoriteAsma: (id: string) => void;
   toggleFavoriteDua: (id: string) => void;
+  toggleFavoriteHadith: (id: string) => void;
   incrementDhikrProgress: (dhikrId: string, maxCount: number) => void;
   completeDhikrImmediately: (dhikrId: string, maxCount: number) => void;
   markManyDhikrCompleted: (entries: readonly { id: string; repeatCount: number }[]) => void;
@@ -111,6 +113,7 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
       lastSeedVersion: null,
       favoriteAsmaIds: [],
       favoriteDuaIds: [],
+      favoriteHadithIds: [],
       dailyDhikrCounts: {},
       dailyDhikrDateKey: formatGregorianDateKey(new Date()),
       activePortalTab: 'asma',
@@ -148,9 +151,11 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
       toggleFavoriteDua: (id) => {
         const cur = get().favoriteDuaIds;
         const exists = cur.includes(id);
-        set({
-          favoriteDuaIds: exists ? cur.filter((x) => x !== id) : [...cur, id],
-        });
+        set({ favoriteDuaIds: exists ? cur.filter((x) => x !== id) : [...cur, id] });
+      },
+      toggleFavoriteHadith: (id) => {
+        const cur = get().favoriteHadithIds;
+        set({ favoriteHadithIds: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
       },
 
       incrementDhikrProgress: (dhikrId, maxCount) => {
@@ -283,6 +288,7 @@ export const useEncyclopediaStore = create<EncyclopediaStoreState>()(
       partialize: (state) => ({
         favoriteAsmaIds: state.favoriteAsmaIds,
         favoriteDuaIds: state.favoriteDuaIds,
+        favoriteHadithIds: state.favoriteHadithIds,
         dailyDhikrCounts: state.dailyDhikrCounts,
         dailyDhikrDateKey: state.dailyDhikrDateKey,
         activeAfterPrayerVariant: state.activeAfterPrayerVariant,

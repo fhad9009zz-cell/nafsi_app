@@ -73,7 +73,7 @@ export function GradeAndQuranFooter({
           >
             <Info size={12} color={theme.gold} />
             <Text style={{ color: theme.textPrimary }} className="text-[10px] font-bold">
-              لماذا؟ (الدليل)
+              التأصيل الشرعي والدليل الموثق
             </Text>
           </Pressable>
           <Pressable

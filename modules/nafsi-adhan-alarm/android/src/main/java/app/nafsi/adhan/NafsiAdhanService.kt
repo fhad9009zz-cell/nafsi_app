@@ -63,7 +63,6 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(false).setAutoCancel(true)
       .setDeleteIntent(stopPi).setContentIntent(uiPi)
       .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi)
-    if (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()) nb.setFullScreenIntent(uiPi, true)
 
     val notif = nb.build()
     if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)

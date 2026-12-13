@@ -8,30 +8,14 @@ export interface SkiaAtmosphereProps {
 export function getSkyPalette(phase: DayAtmospherePhase, evolutionLevel: number): { top: string; mid: string; bottom: string; glow: string } {
   if (phase === 'last_third_night' || phase === 'night') {
     return {
-      top: '#0D1524',
-      mid: evolutionLevel >= 2 ? '#1A2D42' : '#142033',
-      bottom: evolutionLevel >= 3 ? '#223C46' : '#1D2936',
-      glow: evolutionLevel >= 2 ? '#D4AF37' : '#7CB4CE',
+      top: '#04080F',
+      mid: evolutionLevel >= 2 ? '#0A1924' : '#08131D',
+      bottom: evolutionLevel >= 3 ? '#112B2D' : '#0D1E25',
+      glow: evolutionLevel >= 2 ? '#DEC074' : '#7EB4CE',
     };
   }
-  if (phase === 'fajr_dawn') {
-    return { top: '#43587A', mid: '#8EA6BF', bottom: '#F6E4CC', glow: '#F2C185' };
-  }
-  if (phase === 'morning_duha') {
-    return {
-      top: evolutionLevel === 0 ? '#A5C1CE' : '#85BACF',
-      mid: evolutionLevel === 0 ? '#DCE7E4' : '#CBE5DD',
-      bottom: '#FBF8F1',
-      glow: '#E6BD6A',
-    };
-  }
-  if (phase === 'midday_asr') {
-    return {
-      top: evolutionLevel === 0 ? '#B2C5CD' : '#94BFD0',
-      mid: evolutionLevel === 0 ? '#E2E8E2' : '#D5E9DF',
-      bottom: '#FAF6EC',
-      glow: '#D9AE5F',
-    };
-  }
-  return { top: '#5B5074', mid: '#BA857B', bottom: '#F7D8B8', glow: '#F1AF74' };
+  if (phase === 'fajr_dawn') return { top: '#17233C', mid: '#4E4F73', bottom: '#DFB695', glow: '#F2C58A' };
+  if (phase === 'morning_duha') return { top: '#437996', mid: '#97C3C6', bottom: '#F7F1E3', glow: '#E6BD6A' };
+  if (phase === 'midday_asr') return { top: '#447999', mid: '#A3C5CF', bottom: '#F2EBE0', glow: '#DFB362' };
+  return { top: '#2A1F3D', mid: '#8F535C', bottom: '#E5B289', glow: '#F0AE6C' };
 }

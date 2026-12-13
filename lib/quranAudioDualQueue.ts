@@ -108,15 +108,11 @@ export async function prepareStandbyAyah(params: {
       void prefetchAyahAudioAsync(reciterId, surah + 1, target - surahAyahCount).catch(() => {});
     }
   }
-  await prefetchAyahAudioAsync(reciterId, surah, nextAyah);
+  const cached = await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah);
+  if (!cached) void prefetchAyahAudioAsync(reciterId, surah, nextAyah).catch(() => {});
   if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
-
-  const uri = (await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah)) ?? getEveryAyahUrl(reciterId, surah, nextAyah);
+  const uri = cached ?? getEveryAyahUrl(reciterId, surah, nextAyah);
   if (!uri || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
-
-  try {
-    standbyPlayer.replace({ uri });
-    try { standbyPlayer.pause(); } catch {}
-    rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri };
-  } catch {}
+  try { standbyPlayer.pause(); standbyPlayer.replace({ uri }); } catch {}
+  rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri };
 }

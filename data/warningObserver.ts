@@ -2,6 +2,42 @@ import type { AnswerTimeEntry, WarningItem } from '@/types/adhkar';
 
 export const WARNING_OBSERVER_ITEMS: readonly WarningItem[] = [
   {
+    id: 'warn_hashr_last_three',
+    misconceptionTitle: 'حديث ثلاث آيات من آخر سورة الحشر عند الصباح',
+    circulatedText: 'أعوذ بالله السميع العليم من الشيطان الرجيم 3 مرات ثم آخر الحشر.',
+    grade: 'DAIF_WARNING',
+    defectReason: 'في سنده خالد بن طهمان؛ ضعفه الترمذي وابن باز والألباني والدرر السنية (283).',
+    scholarsVerdict: 'حكم الشيخ ابن باز رحمه الله بأنه حديث ضعيف لا يصح.',
+    authenticAlternativeText: 'آية الكرسي وأذكار الصباح الثابتة في الصحيحين.',
+  },
+  {
+    id: 'warn_hawqalah_ten',
+    misconceptionTitle: 'حديث: «قل لأمتك يقولوا لا حول ولا قوة إلا بالله عشراً»',
+    circulatedText: 'تقييد الحوقلة بعشر مرات صباحاً ومساءً بهذه الصيغة المرفوعة.',
+    grade: 'DAIF_WARNING',
+    defectReason: 'قال الشيخ ابن باز في مجموع الفتاوى: لا أعرف لهذا الحديث أصلاً.',
+    scholarsVerdict: 'يُترك التقييد دون دليل مع استحباب الإكثار من الحوقلة مطلقاً.',
+    authenticAlternativeText: '«ألا أدلك على كنز من كنوز الجنة؟ لا حول ولا قوة إلا بالله» (متفق عليه).',
+  },
+  {
+    id: 'warn_saturday_fast_ban',
+    misconceptionTitle: 'حديث النهي عن صيام يوم السبت: «لا تصوموا يوم السبت إلا فيما افترض عليكم»',
+    circulatedText: 'النهي المطلق عن صيام يوم السبت تطوعاً أو قضاءً.',
+    grade: 'HASAN_OR_DISPUTED',
+    defectReason: 'حكم ابن باز والحفاظ بأنه ضعيف شاذ مضطرب مخالف للصحيحين في جواز صيامه.',
+    scholarsVerdict: 'الراجح عند الشيخ ابن باز جواز صيام السبت تطوعاً وقضاءً.',
+    authenticAlternativeText: 'الأحاديث الصحيحة في جواز صيام الجمعة لمن صام قبله أو بعده (السبت).',
+  },
+  {
+    id: 'warn_shaban_half_and_saturday_earth',
+    misconceptionTitle: 'تخصيص النصف من شعبان وحديث «خلق الله التربة يوم السبت»',
+    circulatedText: 'صيام النصف من شعبان، أو نسبة بدء الخلق للسبت في سبعة أيام.',
+    grade: 'DAIF_WARNING',
+    defectReason: 'تخصيص النصف من شعبان لا أصل له؛ وحديث التربة معلول عن كعب خالف القرآن.',
+    scholarsVerdict: 'بدء الخلق الأحد ونهايته الجمعة في 6 أيام؛ وتُترك بدع شعبان.',
+    authenticAlternativeText: 'صيام الإثنين والخميس والأيام البيض (13 و14 و15 هجرياً).',
+  },
+  {
     id: 'warn_market_dua',
     misconceptionTitle: 'دعاء دخول السوق (ألف ألف حسنة): «لا إله إلا الله وحده... يحيي ويميت...»',
     circulatedText:

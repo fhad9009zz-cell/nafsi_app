@@ -8,85 +8,96 @@ export interface UmmahPulseState {
   isLiveConnected: boolean;
 }
 
+const PULSE_CHANNEL_NAME = 'nafsi-ummah-global-pulse';
+let activePulseChannel: RealtimeChannel | null = null;
+let pulseOpQueue: Promise<void> = Promise.resolve();
+
+function enqueuePulseOp(task: () => Promise<void>): void {
+  pulseOpQueue = pulseOpQueue.then(task, task).catch(() => {});
+}
+
+async function teardownPulseChannelAsync(): Promise<void> {
+  const target = activePulseChannel;
+  activePulseChannel = null;
+  if (target) {
+    try { await target.untrack(); } catch {}
+    try { await supabase.removeChannel(target); } catch {}
+  }
+  if (typeof supabase.getChannels === 'function') {
+    const stale = supabase.getChannels().filter(
+      (c) => c.topic === PULSE_CHANNEL_NAME || c.topic === `realtime:${PULSE_CHANNEL_NAME}`
+    );
+    for (const c of stale) {
+      try { await c.untrack(); } catch {}
+      try { await supabase.removeChannel(c); } catch {}
+    }
+  }
+}
+
 export function useUmmahPulse(deviceId: string, enabled = true): UmmahPulseState {
-  const [state, setState] = useState<UmmahPulseState>({
-    activeCount: 1,
-    isLiveConnected: false,
-  });
+  const [state, setState] = useState<UmmahPulseState>({ activeCount: 1, isLiveConnected: false });
 
   useEffect(() => {
-    if (!enabled) { setState({ activeCount: 1, isLiveConnected: false }); return undefined; }
-    let isMounted = true;
-    let channel: RealtimeChannel | null = null;
-    const pulseKey = deviceId
-      ? `pulse-${deviceId.slice(0, 12)}`
-      : `pulse-${Math.floor(Math.random() * 1_000_000)}`;
+    if (!enabled || !deviceId) {
+      enqueuePulseOp(teardownPulseChannelAsync);
+      setState({ activeCount: 1, isLiveConnected: false });
+      return undefined;
+    }
 
-    const cleanupChannel = () => {
-      const target = channel;
-      channel = null;
-      if (!target) return;
-      void target.untrack().catch(() => {});
-      void supabase.removeChannel(target).catch(() => {});
-    };
+    let isMounted = true;
+    const pulseKey = `pulse-${deviceId.slice(0, 12)}`;
 
     const connectPulse = () => {
-      cleanupChannel();
+      enqueuePulseOp(async () => {
+        await teardownPulseChannelAsync();
+        if (!isMounted) return;
+        try {
+          const nextChannel = supabase.channel(PULSE_CHANNEL_NAME, {
+            config: { presence: { key: pulseKey } },
+          });
+          const rawState = (nextChannel as unknown as { state?: string; joinedOnce?: boolean });
+          if (rawState.joinedOnce || (rawState.state && rawState.state !== 'closed')) {
+            try { await supabase.removeChannel(nextChannel); } catch {}
+            return;
+          }
+          activePulseChannel = nextChannel;
 
-      const nextChannel = supabase.channel('nafsi-ummah-global-pulse', {
-        config: {
-          presence: {
-            key: pulseKey,
-          },
-        },
-      });
+          nextChannel.on('presence', { event: 'sync' }, () => {
+            if (!isMounted || activePulseChannel !== nextChannel) return;
+            const presenceMap = nextChannel.presenceState();
+            const total = Math.max(1, Object.keys(presenceMap).length);
+            setState({ activeCount: total, isLiveConnected: true });
+          });
 
-      channel = nextChannel;
-
-      nextChannel.on('presence', { event: 'sync' }, () => {
-        if (!isMounted || channel !== nextChannel) return;
-        const presenceMap = nextChannel.presenceState();
-        const total = Math.max(1, Object.keys(presenceMap).length);
-        setState({
-          activeCount: total,
-          isLiveConnected: true,
-        });
-      });
-
-      nextChannel.subscribe((status) => {
-        if (!isMounted || channel !== nextChannel) return;
-        if (status === 'SUBSCRIBED') {
-          void nextChannel.track({ active: true });
-          setState((prev) => ({
-            ...prev,
-            isLiveConnected: true,
-          }));
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setState((prev) => ({
-            ...prev,
-            isLiveConnected: false,
-          }));
+          nextChannel.subscribe((status) => {
+            if (!isMounted || activePulseChannel !== nextChannel) return;
+            if (status === 'SUBSCRIBED') {
+              void nextChannel.track({ active: true }).catch(() => {});
+              setState((prev) => ({ ...prev, isLiveConnected: true }));
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              setState((prev) => ({ ...prev, isLiveConnected: false }));
+            }
+          });
+        } catch {
+          if (isMounted) setState((prev) => ({ ...prev, isLiveConnected: false }));
         }
       });
     };
 
     connectPulse();
 
-    const appSub = AppState.addEventListener(
-      'change',
-      (nextStatus: AppStateStatus) => {
-        if (nextStatus === 'background' || nextStatus === 'inactive') {
-          cleanupChannel();
-        } else if (nextStatus === 'active' && isMounted && !channel) {
-          connectPulse();
-        }
+    const appSub = AppState.addEventListener('change', (nextStatus: AppStateStatus) => {
+      if (nextStatus === 'background' || nextStatus === 'inactive') {
+        enqueuePulseOp(teardownPulseChannelAsync);
+      } else if (nextStatus === 'active' && isMounted) {
+        connectPulse();
       }
-    );
+    });
 
     return () => {
       isMounted = false;
       appSub.remove();
-      cleanupChannel();
+      enqueuePulseOp(teardownPulseChannelAsync);
     };
   }, [deviceId, enabled]);
 

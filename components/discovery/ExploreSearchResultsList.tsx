@@ -45,8 +45,7 @@ export function ExploreSearchResultsList({
         className="rounded-2xl border p-4 mb-5"
       >
         <Text style={{ color: theme.textMuted }} className="text-xs text-center">
-          لم يُعثر على مطابقة قريبة في أقسام الاكتشاف؛ جرّب كلمةً أخرى أو رقم
-          السورة والآية (مثل: 2:255).
+          لم يُعثر على نتائج مطابقة، يُرجى كتابة كلمتين من الآية أو السورة (مثل: 2:255).
         </Text>
       </View>
     );

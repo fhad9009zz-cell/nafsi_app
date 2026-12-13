@@ -394,7 +394,7 @@ function QuranNavigatorModalBody({
                   </Text>
                 ) : searchResults.length === 0 ? (
                   <Text style={{ color: theme.textMuted }} className="text-xs text-center mt-8">
-                    لم يُعثر على نتائج قريبة؛ جرّب كتابة كلمتين من الآية.
+                    لم يُعثر على نتائج مطابقة، يُرجى كتابة كلمتين من الآية.
                   </Text>
                 ) : (
                   <View style={{ flex: 1 }}>
@@ -486,7 +486,7 @@ function QuranNavigatorModalBody({
                 </Text>
                 {bookmarks.length === 0 ? (
                   <Text style={{ color: theme.textMuted }} className="text-xs text-center mt-4">
-                    لم تحفظ أي صفحة بعد.
+                    لا توجد إشارات مرجعية محفوظة حتى الآن.
                   </Text>
                 ) : (
                   <View className="gap-2 pb-6">

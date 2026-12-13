@@ -1,4 +1,6 @@
-export type QaCategoryId = 'all' | 'quran_aqeedah' | 'fiqh_seerah' | 'tajweed_waqf' | 'verify_hadith';
+import { MAJALIS_EXTRA_QUESTIONS } from '@/data/majalisQuestionsExtra';
+export type QaSceneType = 'mihrab' | 'scroll' | 'crescent' | 'lantern' | 'balance' | 'shield';
+export type QaCategoryId = 'all' | 'debates_hikmah' | 'prophets_wits' | 'visual_riddles' | 'quran_aqeedah' | 'fiqh_seerah' | 'tajweed_waqf' | 'verify_hadith';
 export type MajalisGameMode = 'quiz' | 'riddles' | 'verify';
 export type MajalisTier = 'beginner' | 'intermediate' | 'team';
 
@@ -13,6 +15,7 @@ export interface MajalisQuestionItem {
   mode: MajalisGameMode;
   tier: MajalisTier;
   levelLabelAr: string;
+  sceneType?: QaSceneType;
   promptAr: string;
   symbolsAr?: readonly string[];
   visualRiddle?: VisualRiddlePayload;
@@ -23,13 +26,16 @@ export interface MajalisQuestionItem {
 
 export const QA_CATEGORIES: readonly { id: QaCategoryId; titleAr: string; subtitleAr: string }[] = [
   { id: 'all', titleAr: 'تحدي شامل متنوع', subtitleAr: 'مزيج متجدد من القرآن والفقه والتجويد والفحص' },
+  { id: 'debates_hikmah', titleAr: 'الردود الذكية والمناظرات', subtitleAr: 'رد الشبهات بالحجة القرآنية والعقلية (مراجع سعودية)' },
+  { id: 'prophets_wits', titleAr: 'فطنة الأنبياء والصحابة', subtitleAr: 'مواقف محنّكة وحلول ذكية موثقة في الدين' },
+  { id: 'visual_riddles', titleAr: 'الألغاز والمعادلات الرمزية', subtitleAr: 'استنتاج الأحكام من المعادلات البصرية الذكية' },
   { id: 'quran_aqeedah', titleAr: 'القرآن والعقيدة (مبتدئ)', subtitleAr: 'السور والآيات وأصول التوحيد وأسماء الله' },
   { id: 'fiqh_seerah', titleAr: 'الفقه والسيرة والألغاز (متوسط)', subtitleAr: 'أحكام العبادات والسفر والصيام والألغاز الرمزية' },
   { id: 'tajweed_waqf', titleAr: 'التجويد والوقف (تطبيقي)', subtitleAr: 'المخارج والغنة والقلقلة والمدود والسكتات' },
   { id: 'verify_hadith', titleAr: 'فحص المرويات والآثار (متقدم)', subtitleAr: 'تمييز الصحيح من الضعيف والموضوع على المنهج الموثق' },
 ];
 
-export const MAJALIS_QUESTIONS_BANK: readonly MajalisQuestionItem[] = [
+const MAJALIS_BASE_QUESTIONS: readonly MajalisQuestionItem[] = [
   { id: 'qa_1', category: 'quran_aqeedah', mode: 'quiz', tier: 'beginner', levelLabelAr: 'مبتدئ', promptAr: 'ما السورة التي تعدل ثلث القرآن الكريم؟', options: ['سورة الفلق', 'سورة الإخلاص', 'سورة الكوثر', 'سورة الفاتحة'], correctIndex: 1, referenceAr: 'صحيح البخاري (٥٠١٣) ومسلم (٨١١) في فضل «قل هو الله أحد».' },
   { id: 'qa_2', category: 'quran_aqeedah', mode: 'quiz', tier: 'beginner', levelLabelAr: 'مبتدئ', promptAr: 'من هي زوجة إبراهيم وأم إسحاق عليهما السلام؟', options: ['سارة', 'هاجر', 'حفصة', 'آسية'], correctIndex: 0, referenceAr: 'القرآن الكريم (هود: ٧١) — بشّرتها الملائكة بإسحاق ومن وراء إسحاق يعقوب.' },
   { id: 'qa_3', category: 'quran_aqeedah', mode: 'quiz', tier: 'beginner', levelLabelAr: 'مبتدئ', promptAr: 'كم عدد سور القرآن الكريم في مصحف المدينة المنورة؟', options: ['١١٠ سور', '١١٤ سورة', '١٢٠ سورة', '١٠٠ سورة'], correctIndex: 1, referenceAr: 'مصحف المدينة المنورة: ١١٤ سورة و٦٢٣٦ آية على العد الكوفي.' },
@@ -50,4 +56,26 @@ export const MAJALIS_QUESTIONS_BANK: readonly MajalisQuestionItem[] = [
   { id: 'qa_18', category: 'verify_hadith', mode: 'verify', tier: 'team', levelLabelAr: 'تحقق حديثي', promptAr: 'ما درجة عبارة «اطلبوا العلم ولو بالصين»؟', options: ['متفق عليه', 'ضعيف جداً / موضوع', 'حديث قدسي صحيح', 'من صحيح مسلم'], correctIndex: 1, referenceAr: 'الدرر السنية والألباني (السلسلة الضعيفة ٤١٦): ضعيف جداً وحكم عليه جمع بالوضع.' },
   { id: 'qa_19', category: 'verify_hadith', mode: 'verify', tier: 'team', levelLabelAr: 'تحقق حديثي', promptAr: 'ما الصيغة الصحيحة الثابتة في الحديث في فضل الدعاء مقابل «الدعاء مخ العبادة»؟', options: ['الدعاء هو العبادة', 'الدعاء نصف الإيمان', 'الدعاء روح الصلاة', 'لم يرد شيء في ذلك'], correctIndex: 0, referenceAr: 'سنن أبي داود والترمذي (صحيح): «الدعاء هو العبادة»؛ وأما «مخ العبادة» فضعيف الإسناد.' },
   { id: 'qa_20', category: 'verify_hadith', mode: 'verify', tier: 'team', levelLabelAr: 'تحقق فقهي', promptAr: 'هل يصح صوم من استعمل قطرة العين أو الكحل في نهار رمضان على القول الراجح؟', options: ['يفطر مطلقاً', 'لا يفطر على الراجح وحديث المنع ضعيف', 'يفسد النفل دون الفرض', 'يجب القضاء احتياطاً دائماً'], correctIndex: 1, referenceAr: 'فتاوى الشيخ ابن باز: حديث المنع من الاكتحال ضعيف ولا يفطر الصائم بالقطرة والكحل.' },
+  { id: 'qa_21', category: 'quran_aqeedah', mode: 'quiz', tier: 'beginner', levelLabelAr: 'الأذان والفجر', sceneType: 'mihrab',
+    promptAr: 'إذا سمعت المؤذن في صلاة الفجر يقول: «الصلاة خير من النوم»، فما السنة في إجابته؟',
+    options: ['صدقت وبررت', 'الصلاة خير من النوم', 'لا حول ولا قوة إلا بالله', 'آمين'], correctIndex: 1,
+    referenceAr: 'يُتابعه السامع بمثل قوله تماماً: «الصلاة خير من النوم»، بخلاف الحيعلتين فيقول «لا حول ولا قوة إلا بالله».' },
+  { id: 'qa_22', category: 'fiqh_seerah', mode: 'quiz', tier: 'intermediate', levelLabelAr: 'فقه دبر الصلاة', sceneType: 'lantern',
+    promptAr: 'ما الموضع الصحيح لقراءة الأذكار المشروعة في الصلوات التي تليها سنة راتبة كالظهر والمغرب؟',
+    options: ['بعد الفراغ من الراتبة', 'بعد الفريضة مباشرةً وقبل الراتبة', 'في الركعة الأخيرة', 'يُخيّر'], correctIndex: 1,
+    referenceAr: 'بعد الفريضة مباشرة وقبل الراتبة؛ لأن النبي ﷺ كان يأتي بالأذكار بمجرد انصرافه من الفريضة.' },
+  { id: 'qa_23', category: 'fiqh_seerah', mode: 'riddles', tier: 'intermediate', levelLabelAr: 'لغز فقهي', sceneType: 'crescent',
+    promptAr: 'يوم يظن بعض الناس أنه منهي عن صيامه مطلقاً، وبيّن علماء السعودية شذوذ النهي وجواز صيامه، فما هو؟',
+    options: ['الجمعة منفرداً', 'السبت', 'الأربعاء', 'الأحد'], correctIndex: 1,
+    referenceAr: 'يوم السبت؛ فحديث النهي ضعيف شاذ مضطرب مخالف للأحاديث الصحيحة عند الشيخ ابن باز.' },
+  { id: 'qa_24', category: 'fiqh_seerah', mode: 'riddles', tier: 'intermediate', levelLabelAr: 'لغز عبادي', sceneType: 'mihrab',
+    promptAr: 'ركعتان خفيفتان واظب الصحابة عليهما بين الأذان والإقامة وليستا من الرواتب الـ 12، فمتى وقتهما؟',
+    options: ['قبل الفجر', 'قبل المغرب', 'بعد العصر', 'بعد الشروق'], correctIndex: 1,
+    referenceAr: 'قبل المغرب؛ لقوله ﷺ «صلوا قبل المغرب» وشهادة أنس وعقبة بن عامر في صحيح مسلم.' },
+  { id: 'qa_25', category: 'quran_aqeedah', mode: 'riddles', tier: 'beginner', levelLabelAr: 'لغز موسمي', sceneType: 'crescent',
+    promptAr: 'ثلاث ليالٍ متتابعة عُرفت بالأيام البيض، فما أرقامها وما الصيام الأسبوعي الأكثر أجراً منها؟',
+    options: ['1 و2 و3 والجمعة', '13 و14 و15 والإثنين والخميس', '27 و28 و29 وعاشوراء', '10 و11 و12 والأحد'], correctIndex: 1,
+    referenceAr: '13 و14 و15 هجرياً؛ وصيام الإثنين والخميس أكثر أجراً لتكررهما أسبوعياً وعرض الأعمال فيهما.' },
 ];
+
+export const MAJALIS_QUESTIONS_BANK: readonly MajalisQuestionItem[] = [...MAJALIS_BASE_QUESTIONS, ...MAJALIS_EXTRA_QUESTIONS];

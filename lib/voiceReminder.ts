@@ -107,7 +107,7 @@ export async function playHumanVoiceReminderAsync(
   const humanUri = await getHumanVoiceClipUriAsync(clipKey);
   if (humanUri && Platform.OS !== 'web') {
     try {
-      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: 'duckOthers' }).catch(() => {});
+      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO_VOICE, interruptionMode: 'duckOthers' }).catch(() => {});
       const player = createAudioPlayer({ uri: humanUri });
       player.volume = vol;
       activeVoicePlayer = player;
@@ -139,6 +139,7 @@ export async function speakTaskReminderAsync(textAr: string, options: VoiceRemin
   try {
     await stopVoiceReminderAsync();
     registerExternalAudioStopper(() => { void stopVoiceReminderAsync(); });
+    if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO_VOICE, interruptionMode: 'duckOthers' }).catch(() => {});
     const voiceId = await initArabicTtsVoiceAsync();
     Speech.speak(safeText, {
       language: 'ar-SA',

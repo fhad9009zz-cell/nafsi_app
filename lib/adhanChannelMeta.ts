@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { MuezzinChoice } from '@/types/settings';
 
-export const CHANNEL_GENERATION = 'v4';
+export const CHANNEL_GENERATION = 'v5';
 export const PRE_REMINDER_CHANNEL_ID = `nafsi_pre_reminder_${CHANNEL_GENERATION}`;
 export const IQAMAH_CHANNEL_ID = `nafsi_iqamah_${CHANNEL_GENERATION}`;
 export const NAFILAH_CHANNEL_ID = `nafsi_nafilah_${CHANNEL_GENERATION}`;
@@ -34,9 +34,10 @@ export async function ensureAdhanPermissionsAndChannel(muezzin: MuezzinChoice, p
           vibrationPattern: [0, 300, 200, 300], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true,
           audioAttributes: { usage: Notifications.AndroidAudioUsage.ALARM, contentType: Notifications.AndroidAudioContentType.SONIFICATION },
         });
-        await Notifications.setNotificationChannelAsync(PRE_REMINDER_CHANNEL_ID, { name: 'تذكير ما قبل الصلاة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
-        await Notifications.setNotificationChannelAsync(IQAMAH_CHANNEL_ID, { name: 'تنبيه الإقامة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
-        await Notifications.setNotificationChannelAsync(NAFILAH_CHANNEL_ID, { name: 'تذكير المهام والنوافل والأذكار', importance: Notifications.AndroidImportance.HIGH, sound: chime, vibrationPattern: [0, 220, 140, 220], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true });
+        const alarmAttrs = { usage: Notifications.AndroidAudioUsage.ALARM, contentType: Notifications.AndroidAudioContentType.SONIFICATION };
+      await Notifications.setNotificationChannelAsync(PRE_REMINDER_CHANNEL_ID, { name: 'تذكير ما قبل الصلاة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
+        await Notifications.setNotificationChannelAsync(IQAMAH_CHANNEL_ID, { name: 'تنبيه الإقامة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
+        await Notifications.setNotificationChannelAsync(NAFILAH_CHANNEL_ID, { name: 'تذكير المهام والنوافل والأذكار', importance: Notifications.AndroidImportance.HIGH, sound: chime, vibrationPattern: [0, 220, 140, 220], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
       } catch {}
     }
     const { status: existing } = await Notifications.getPermissionsAsync();

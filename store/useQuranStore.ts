@@ -32,6 +32,10 @@ export const useQuranStore = create<QuranStoreState>()(
       keepScreenAwake: true,
       reciterId: 'Alafasy_128kbps',
       tafsirSource: 'muyassar',
+      hideQuickTools: false,
+      hidePlayerBar: false,
+      hideBottomNav: false,
+      hideWaqfFooter: false,
 
       setLastPosition: (page, surah, ayah) => {
         set({
@@ -111,6 +115,11 @@ export const useQuranStore = create<QuranStoreState>()(
 
       setTafsirSource: (tafsirSource: SelectedTafsirSource) =>
         set({ tafsirSource }),
+      toggleHideQuickTools: () => set({ hideQuickTools: !get().hideQuickTools }),
+      toggleHidePlayerBar: () => set({ hidePlayerBar: !get().hidePlayerBar }),
+      toggleHideBottomNav: () => set({ hideBottomNav: !get().hideBottomNav }),
+      toggleHideWaqfFooter: () => set({ hideWaqfFooter: !get().hideWaqfFooter }),
+      setAllReaderBarsHidden: (hidden: boolean) => set({ hideQuickTools: hidden, hidePlayerBar: hidden, hideBottomNav: hidden, hideWaqfFooter: hidden }),
     }),
     {
       name: 'nafsi-quran-reader-v1',

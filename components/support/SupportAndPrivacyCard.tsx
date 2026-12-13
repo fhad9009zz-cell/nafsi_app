@@ -64,7 +64,7 @@ export function SupportAndPrivacyCard({ onSelectSuggestionMode }: Props) {
         <Pressable onPress={() => router.push('/privacy' as never)} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-3.5 py-2.5 flex-row items-center justify-between">
           <Text style={{ color: theme.sage }} className="text-[11px] font-bold">عرض النص</Text>
           <View className="flex-row items-center gap-2">
-            <Text style={{ color: theme.sage }} className="text-xs font-bold">سياسة الخصوصية والأذونات وحذف الحساب</Text>
+            <Text style={{ color: theme.sage }} className="text-xs font-bold">سياسة الخصوصية والأذونات</Text>
             <ShieldCheck size={15} color={theme.sage} />
           </View>
         </Pressable>

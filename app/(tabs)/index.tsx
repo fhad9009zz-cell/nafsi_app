@@ -1,98 +1,205 @@
-import * as Haptics from 'expo-haptics';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Calendar, MapPin, Share2 } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { CloudRain, MapPin } from 'lucide-react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
-import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
-import { StartupPermissionsModal } from '@/components/settings/StartupPermissionsModal';
-import { Nafsi3DStage, type Nafsi3DStageHandle } from '@/components/stage/Nafsi3DStage';
+import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
+import { NafsiLiquidStageUI, type LivePopupSpec } from '@/components/nafsi/NafsiLiquidStageUI';
+import { NafsiMasterHubModal } from '@/components/nafsi/NafsiMasterHubModal';
+import { LiveAdhkarReaderModal, ProactiveWirdModal } from '@/components/nafsi/NafsiPopupsAndHub';
+import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
+import { TravelStatusBanner } from '@/components/nafsi/TravelStatusBanner';
+import { CONTEXTUAL_DAILY_ADHKAR } from '@/components/nafsi/propheticDayData';
+import { evaluatePropheticStations, stationIdToPrayerKey } from '@/components/nafsi/propheticDayEval';
+import { useNafsiWeather } from '@/components/nafsi/useNafsiWeather';
+import { NafsiSerenityStage, type SceneInteractionTarget } from '@/components/stage/NafsiSerenityStage';
 import { useNafsiTheme } from '@/constants/theme';
+import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
 import { getCityPresetById } from '@/data/cities';
-import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
-import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
-import { getOrCreateDeviceId } from '@/lib/device';
-import { shareAppReferralAsync } from '@/lib/externalShare';
-import { computePropheticDaySnapshot, getDaysUntilRamadan } from '@/lib/propheticTimeEngine';
-import { useUmmahPulse } from '@/lib/ummahPulse';
+import { evaluateProactiveContext } from '@/lib/proactiveEngine';
+import { getTaskCompletionPraiseAr } from '@/lib/propheticTimeEngine';
+import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
+import { useFastingStore } from '@/store/useFastingStore';
 import { computeEnvironmentEvolution, useNafsiStore } from '@/store/useNafsiStore';
+import { FIVE_PRAYER_KEYS, PRAYER_LABELS_AR, usePrayerStreakStore, type DailyPrayerKey } from '@/store/usePrayerStreakStore';
 import { useQuranAudioStore } from '@/store/useQuranAudioStore';
+import type { DhikrPeriod } from '@/types/adhkar';
+import type { PropheticWindowId } from '@/types/phase2';
+
+const EMPTY_IDS: PropheticWindowId[] = [];
 
 export default function NafsiHomeTab() {
   const theme = useNafsiTheme();
-  const router = useRouter();
-  const stageRef = useRef<Nafsi3DStageHandle>(null);
-
-  const locationMode = useAppPrefsStore((s) => s.locationMode);
-  const customCoords = useAppPrefsStore((s) => s.customCoords);
-  const calculationMethod = useAppPrefsStore((s) => s.calculationMethod);
-  const adhanEnabled = useAppPrefsStore((s) => s.adhanEnabled);
-  const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
-  const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
-  const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
-  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
-  const startupPermissionsDone = useAppPrefsStore((s) => s.startupPermissionsDone);
-  const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored } = useAndroidAlarmReadiness();
-
   const selectedCityId = useNafsiStore((s) => s.selectedCityId);
-  const characterGender = useNafsiStore((s) => s.characterGender);
-  const completedWindowsByDate = useNafsiStore((s) => s.completedWindowsByDate);
-  const completedSunanByDate = useNafsiStore((s) => s.completedSunanByDate);
+  const setSelectedCityId = useNafsiStore((s) => s.setSelectedCityId);
   const shareGoodCount = useNafsiStore((s) => s.shareGoodCount);
   const muhasabahCount = useNafsiStore((s) => s.muhasabahCount);
-  const setSelectedCityId = useNafsiStore((s) => s.setSelectedCityId);
+  const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
+  const locationMode = useAppPrefsStore((s) => s.locationMode);
+  const customLat = useAppPrefsStore((s) => s.customCoords?.latitude ?? null);
+  const customLon = useAppPrefsStore((s) => s.customCoords?.longitude ?? null);
+  const customLabel = useAppPrefsStore((s) => s.customCoords?.labelAr ?? '');
+  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
+  const isExcuseMode = useFastingStore((s) => s.excuseModeActive);
+  const isQuranPlaying = useQuranAudioStore((s) => s.isPlaying);
+  const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
+  const togglePrayerLogged = usePrayerStreakStore((s) => s.togglePrayerLogged);
+  const dailyDhikrCounts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
 
-  const [now, setNow] = useState<Date>(() => new Date());
-  const [cityModalOpen, setCityModalOpen] = useState(false);
-  const [oemAdhanOpen, setOemAdhanOpen] = useState(false);
-  const [whisperText, setWhisperText] = useState<string | null>(null);
-  const [deviceId, setDeviceId] = useState('');
-  const isQActive = useQuranAudioStore((s) => s.isActive);
-  const isQPlaying = useQuranAudioStore((s) => s.isPlaying);
+  const [tickMs, setTickMs] = useState(() => Date.now());
+  const [cityOpen, setCityOpen] = useState(false);
+  const [adhkarOpen, setAdhkarOpen] = useState(false);
+  const [wirdModalOpen, setWirdModalOpen] = useState(false);
+  const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
+  const [hubModal, setHubModal] = useState<{ open: boolean; sec: 'hub' | 'streak' | 'ahwal' | 'emergency' }>({ open: false, sec: 'hub' });
+  const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
+  const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
+  const [whisper, setWhisper] = useState<string | null>(null);
 
-  useEffect(() => { void getOrCreateDeviceId().then(setDeviceId).catch(() => {}); }, []);
-  useFocusEffect(useCallback(() => { setNow(new Date()); }, []));
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (!whisperText) return; const t = setTimeout(() => setWhisperText(null), 3500); return () => clearTimeout(t); }, [whisperText]);
+  const proactive = useMemo(() => evaluateProactiveContext(new Date(tickMs)), [tickMs, selectedCityId, hijriDayOffset, isExcuseMode, locationMode, customLat, customLon]);
+  const snapshot = proactive.daySnapshot;
+  const dateKey = snapshot.gregorianDateKey;
+  const completedWindows = useNafsiStore((s) => s.completedWindowsByDate[dateKey]) ?? EMPTY_IDS;
+  const sunanRaw = useNafsiStore((s) => s.completedSunanByDate[dateKey]);
+  const fajrDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.fajr));
+  const dhuhrDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.dhuhr));
+  const asrDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.asr));
+  const maghribDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.maghrib));
+  const ishaDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.isha));
+  const prayerDoneMap: Record<DailyPrayerKey, boolean> = useMemo(() => ({ fajr: fajrDone, dhuhr: dhuhrDone, asr: asrDone, maghrib: maghribDone, isha: ishaDone }), [fajrDone, dhuhrDone, asrDone, maghribDone, ishaDone]);
 
-  const ummahPulse = useUmmahPulse(deviceId, contributeUmmahPulse);
-  const snapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, now, { customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset }), [selectedCityId, now, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset]);
-  const cityPreset = useMemo(() => getCityPresetById(selectedCityId), [selectedCityId]);
-  const daysToRamadan = useMemo(() => getDaysUntilRamadan(now, hijriDayOffset), [now, hijriDayOffset]);
-  const evolution = useMemo(() => computeEnvironmentEvolution({ completedWindowsCount: (completedWindowsByDate[snapshot.gregorianDateKey] ?? []).length, completedSunanCount: (completedSunanByDate[snapshot.gregorianDateKey] ?? []).length, shareGoodCount, muhasabahCount }), [completedSunanByDate, completedWindowsByDate, muhasabahCount, shareGoodCount, snapshot.gregorianDateKey]);
+  const cityPreset = getCityPresetById(selectedCityId);
+  const lat = locationMode === 'auto_once' && customLat !== null ? customLat : cityPreset.latitude;
+  const lon = locationMode === 'auto_once' && customLon !== null ? customLon : cityPreset.longitude;
+  const cityLabel = locationMode === 'auto_once' && customLabel ? customLabel : cityPreset.nameAr;
+  const weather = useNafsiWeather(lat, lon);
 
-  const glassBg = theme.isDark ? 'rgba(14, 19, 25, 0.88)' : 'rgba(255, 255, 255, 0.92)';
-  const pillBg = theme.isDark ? 'rgba(11, 15, 20, 0.56)' : 'rgba(255, 255, 255, 0.86)';
-  const pillBorder = theme.isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(184, 146, 74, 0.34)';
-  const pillText = theme.isDark ? '#FFFFFF' : theme.textPrimary;
-  const pillGold = theme.isDark ? '#F8E3A3' : theme.gold;
+  const refreshAll = useCallback(() => { setTickMs(Date.now()); void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {}); }, []);
+  useFocusEffect(useCallback(() => { refreshAll(); }, [refreshAll]));
+  useEffect(() => {
+    const id = setInterval(() => setTickMs(Date.now()), 30_000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refreshAll(); });
+    return () => { clearInterval(id); sub.remove(); };
+  }, [refreshAll]);
 
+  const completedIds = useMemo(() => completedWindows.map((w) => w.replace(/^st_/, '') as never), [completedWindows]);
+  const evaluation = useMemo(() => evaluatePropheticStations({
+    snapshot, completedStationIds: completedIds, wirdDoneToday: Boolean(wirdSummary?.isCompletedToday),
+    rawatibCountToday: 0, prayersLogged: prayerDoneMap, isExcuseMode, now: new Date(tickMs),
+  }), [snapshot, completedIds, wirdSummary?.isCompletedToday, prayerDoneMap, isExcuseMode, tickMs]);
+
+  const dayProgressRatio = useMemo(() => {
+    const pt = snapshot.prayerTimes;
+    if (!snapshot.isNightSleepTime) return Math.max(0.05, Math.min(0.95, (tickMs - pt.sunrise.getTime()) / Math.max(1, pt.maghrib.getTime() - pt.sunrise.getTime())));
+    const s = tickMs < pt.fajr.getTime() ? pt.maghrib.getTime() - 86_400_000 : pt.maghrib.getTime();
+    const e = tickMs < pt.fajr.getTime() ? pt.sunrise.getTime() : pt.sunrise.getTime() + 86_400_000;
+    return Math.max(0.06, Math.min(0.94, (tickMs - s) / Math.max(1, e - s)));
+  }, [snapshot, tickMs]);
+
+  const evo = useMemo(() => computeEnvironmentEvolution({
+    completedWindowsCount: evaluation.completedStations.length, completedSunanCount: sunanRaw?.length ?? 0, shareGoodCount, muhasabahCount,
+  }), [evaluation.completedStations.length, sunanRaw?.length, shareGoodCount, muhasabahCount]);
+
+  const duePrayers = useMemo(() => {
+    if (isExcuseMode) return [];
+    const pt = snapshot.prayerTimes;
+    const tMap: Record<DailyPrayerKey, number> = { fajr: pt.fajr.getTime(), dhuhr: pt.dhuhr.getTime(), asr: pt.asr.getTime(), maghrib: pt.maghrib.getTime(), isha: pt.isha.getTime() };
+    return FIVE_PRAYER_KEYS.filter((k) => tickMs >= tMap[k] && !prayerDoneMap[k]);
+  }, [isExcuseMode, snapshot.prayerTimes, tickMs, prayerDoneMap]);
+
+  const currentPeriod: DhikrPeriod = useMemo(() => {
+    const pt = snapshot.prayerTimes;
+    if (tickMs >= pt.isha.getTime() || tickMs < pt.fajr.getTime()) return 'SLEEP';
+    if (tickMs < pt.sunrise.getTime() + 35 * 60_000) return 'WAKEUP';
+    if (tickMs < pt.dhuhr.getTime()) return 'MORNING';
+    if (tickMs >= pt.asr.getTime()) return 'EVENING';
+    return 'POST_PRAYER';
+  }, [snapshot.prayerTimes, tickMs]);
+
+  const periodAdhkar = useMemo(() => {
+    const all = buildEncyclopediaSeedBundle().adhkarList;
+    const list = all.filter((d) => d.period === currentPeriod);
+    return list.length > 0 ? list : all.filter((d) => d.period === 'MORNING');
+  }, [currentPeriod]);
+  const adhkarDone = periodAdhkar.filter((d) => (dailyDhikrCounts[d.id] ?? 0) >= d.repeatCount).length;
+
+  const showToast = (msg: string) => { setWhisper(msg); setTimeout(() => setWhisper((c) => (c === msg ? null : c)), 2800); };
+  const markWindow = (id: string, label: string) => {
+    const k = (`st_${id}`) as PropheticWindowId;
+    if (!completedWindows.includes(k)) toggleWindowCompletion(dateKey, k, label);
+    showToast(getTaskCompletionPraiseAr(label, completedWindows.length));
+  };
+
+  const livePopup: LivePopupSpec | null = useMemo(() => {
+    const pt = snapshot.prayerTimes;
+    if (weather.isRaining && !completedWindows.includes('st_rain' as PropheticWindowId)) {
+      return { id: 'rain', badgeAr: 'رحمة نازلة • وقت إجابة', titleAr: 'ينزل المطر الآن', bodyAr: 'قل: «اللَّهُمَّ صَيِّباً نَافِعاً» — واغتنم الدعاء تحت المطر.', accent: theme.sky, evidence: { titleAr: 'دعاء المطر', authenticText: '«اللَّهُمَّ صَيِّباً نَافِعاً»', whyEvidenceAr: 'وقت إجابة ثابت.', sourceCitation: 'البخاري (1032) وأبو داود', grade: 'sahih' }, onComplete: () => markWindow('rain', 'دعاء المطر') };
+    }
+    if (evaluation.betweenAdhanIqamahAr && !completedWindows.includes('st_iqamah' as PropheticWindowId)) {
+      return { id: 'iqamah', badgeAr: 'نافذة استجابة ذهبية', titleAr: evaluation.betweenAdhanIqamahAr, bodyAr: 'الدعاء بين الأذان والإقامة لا يُرد — بادر بدعائك الآن.', accent: theme.gold, evidence: { titleAr: 'بين الأذان والإقامة', authenticText: '«الدعاء لا يُرد بين الأذان والإقامة»', whyEvidenceAr: 'ساعة إجابة بعد كل أذان.', sourceCitation: 'أبو داود (521) والترمذي', grade: 'sahih' }, onComplete: () => markWindow('iqamah', 'دعاء الإقامة') };
+    }
+    const lunchTime = tickMs >= pt.dhuhr.getTime() + 45 * 60_000 && tickMs <= pt.dhuhr.getTime() + 125 * 60_000;
+    if (lunchTime && !completedWindows.includes('st_lunch' as PropheticWindowId)) {
+      const food = CONTEXTUAL_DAILY_ADHKAR[2];
+      return { id: 'lunch', badgeAr: 'آداب الغداء واليوم', titleAr: food.titleAr, bodyAr: food.textAr, accent: theme.sage, evidence: { titleAr: food.titleAr, authenticText: food.textAr, whyEvidenceAr: 'تحويل العادة اليومية إلى عبادة.', sourceCitation: food.noteAr, grade: 'sahih' }, onComplete: () => markWindow('lunch', food.titleAr) };
+    }
+    const act = evaluation.activeStation;
+    if (!act) return null;
+    return {
+      id: act.spec.id, badgeAr: 'ينبثق لوقتك الآن', titleAr: act.spec.titleAr, bodyAr: act.spec.actionAr,
+      countdownAr: evaluation.activeEndsInAr, accent: theme.gold,
+      evidence: { titleAr: act.spec.titleAr, authenticText: act.spec.evidenceTextAr, whyEvidenceAr: act.spec.whyAr, sourceCitation: act.spec.sourceCitationAr, grade: act.spec.grade, disputeNote: act.spec.disputeNoteAr },
+      onComplete: () => {
+        const pk = stationIdToPrayerKey(act.spec.id); if (pk) togglePrayerLogged(dateKey, pk, true);
+        if (act.spec.id === 'quran_wird') void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {});
+        markWindow(act.spec.id, act.spec.titleAr);
+      },
+    };
+  }, [weather.isRaining, evaluation, completedWindows, tickMs, snapshot.prayerTimes, theme.sky, theme.gold, theme.sage]);
+
+  const skyText = theme.isDark || snapshot.isNightSleepTime || snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset' ? '#F6F2E6' : '#182422';
+  const skySub = theme.isDark || snapshot.isNightSleepTime || snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset' ? 'rgba(246,242,230,0.72)' : 'rgba(24,36,34,0.72)';
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <Nafsi3DStage ref={stageRef} gender={characterGender} phase={snapshot.atmospherePhase} posture={snapshot.characterPosture} evolutionLevel={evolution.level} auraBoost={evolution.auraBoost} transitiveStarsCount={evolution.transitiveStarsCount} latitude={customCoords?.latitude ?? cityPreset.latitude} isQuranPlaying={isQActive && isQPlaying} isDuaWindow={Boolean(snapshot.answerWindow)} sunnahDone={false} glbUrl="" onSceneTap={(_, msg) => { if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setWhisperText(msg ?? 'سبحان الله وبحمده، سبحان الله العظيم'); }} />
-      <SafeAreaView pointerEvents="box-none" style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']}>
-        <View pointerEvents="box-none" className="px-4 pt-2 gap-2">
-          <View pointerEvents="box-none" className="flex-row items-center justify-between gap-2">
-            <Pressable onPress={() => router.push('/fasting' as never)} style={{ backgroundColor: pillBg, borderColor: pillBorder }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"><Calendar size={12} color={pillGold} /><Text style={{ color: pillText }} className="text-[11px] font-bold">{daysToRamadan === 0 ? 'رمضان مبارك' : `لرمضان ${daysToRamadan} ي`}</Text></Pressable>
-            <Pressable onPress={() => setCityModalOpen(true)} style={{ backgroundColor: pillBg, borderColor: pillBorder }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5"><Text style={{ color: pillText }} className="text-[11px] font-bold">{cityPreset.nameAr} • {snapshot.hijriFormattedAr}</Text><MapPin size={13} color={pillGold} /></Pressable>
+    <ErrorBoundary>
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <View style={StyleSheet.absoluteFill}><NafsiSerenityStage phase={snapshot.atmospherePhase} evolutionLevel={evo.level} auraBoost={evo.auraBoost} transitiveStarsCount={evo.transitiveStarsCount} latitude={lat} isQuranPlaying={isQuranPlaying} isDuaWindow={Boolean(snapshot.answerWindow || weather.isRaining)} sunnahDone={evaluation.completedStations.length > 0} dayProgressRatio={dayProgressRatio} isRaining={weather.isRaining} onSceneTap={(_t?: SceneInteractionTarget, msg?: string) => { if (msg) showToast(msg); }} /></View>
+        <SafeAreaView style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']} pointerEvents="box-none">
+          <View className="px-5 pt-2 gap-1.5" pointerEvents="box-none">
+            <View className="flex-row-reverse items-center justify-between">
+              <View className="flex-row-reverse items-center gap-2">
+                <Pressable onPress={() => setHubModal({ open: true, sec: 'streak' })} style={{ backgroundColor: 'rgba(212,175,55,0.18)', borderColor: theme.gold }} className="rounded-full border px-2.5 py-1"><Text style={{ color: theme.gold }} className="text-xs font-black">🔥 {currentStreak}</Text></Pressable>
+                <Pressable onPress={() => setCityOpen(true)} className="flex-row-reverse items-center gap-1"><MapPin size={12} color={theme.gold} /><Text style={{ color: skyText }} className="text-xs font-black">{cityLabel}</Text></Pressable>
+              </View>
+              <Pressable onPress={() => setHubModal({ open: true, sec: 'ahwal' })} className="flex-row items-center gap-1.5">
+                {weather.isRaining ? <CloudRain size={12} color={theme.sky} /> : null}
+                <Text style={{ color: skySub }} className="text-[11px] font-bold">{snapshot.hijriFormattedAr}{weather.temperatureC !== null ? ` • ${weather.temperatureC}°` : ''}</Text>
+              </Pressable>
+            </View>
+            <TravelStatusBanner />
           </View>
-          {contributeUmmahPulse ? <View pointerEvents="box-none" className="items-end"><View style={{ backgroundColor: pillBg, borderColor: 'rgba(156, 224, 183, 0.42)' }} className="flex-row items-center gap-1.5 rounded-full border px-3 py-1"><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: ummahPulse.isLiveConnected ? '#34D399' : '#94A3B8' }} /><Text style={{ color: pillText }} className="text-[11px] font-bold">{ummahPulse.isLiveConnected ? `نبض الأمة: ${ummahPulse.activeCount} يذكرون الله` : 'نبض الأمة متصل'}</Text></View></View> : null}
-          {whisperText ? <View pointerEvents="none" style={{ backgroundColor: glassBg, borderColor: theme.sage }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{whisperText}</Text></View> : null}
-          {Platform.OS === 'android' && startupPermissionsDone && adhanEnabled && (!notificationsGranted || !exactAlarmGranted || !batteryOptimizationIgnored) ? <Pressable onPress={() => setOemAdhanOpen(true)} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">تنبيه الأذان: اضغط لمراجعة الأذونات واستثناء البطارية في هاتفك</Text></Pressable> : null}
-        </View>
-        <View pointerEvents="box-none" className="flex-1" />
-        <View pointerEvents="box-none" className="px-4 pb-4">
-          <Pressable onPress={() => { void shareAppReferralAsync().then((r) => { if (r.shared) { stageRef.current?.playAction('LanternGlow'); setWhisperText('بارك الله فيك! الدالّ على الخير كفاعله'); } }); }} style={{ backgroundColor: glassBg, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row-reverse items-center justify-between gap-3 active:opacity-90">
-            <View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">الدال على الخير كفاعله</Text><Text style={{ color: theme.textSecondary }} className="text-[11px] text-right mt-0.5">شارك «أفق التزكية» مع من تحب ليكون صدقةً جاريةً لك في الخير</Text></View>
-            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-11 h-11 rounded-2xl items-center justify-center"><Share2 size={18} color={theme.gold} /></View>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-      <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { setSelectedCityId(id); void rescheduleIfPermittedSilentAsync().catch(() => {}); }} onClose={() => setCityModalOpen(false)} />
-      <OemAdhanGuideModal visible={oemAdhanOpen} onClose={() => setOemAdhanOpen(false)} />
-      <StartupPermissionsModal visible={!startupPermissionsDone} onDone={() => useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true })} />
-    </View>
+
+          <View className="items-center px-6" pointerEvents="none">
+            <Text style={{ color: skyText }} className="text-4xl font-black text-center">{snapshot.nextPrayerNameAr}</Text>
+            <Text style={{ color: theme.gold }} className="text-sm font-black mt-1">{snapshot.nextPrayerCountdownAr}</Text>
+            {whisper ? <Text style={{ color: skyText }} className="text-xs font-bold mt-2 text-center">{whisper}</Text> : null}
+          </View>
+
+          <View className="px-4 pb-3" pointerEvents="box-none">
+            <NafsiLiquidStageUI theme={theme} skyText={skyText} duePrayers={duePrayers} popup={livePopup} evaluation={evaluation} currentPeriod={currentPeriod} adhkarDone={adhkarDone} adhkarTotal={periodAdhkar.length} wirdSummary={wirdSummary} isNight={snapshot.isNightSleepTime} onCompletePrayer={(k) => { const res = togglePrayerLogged(dateKey, k, true); showToast(`تقبّل الله ${PRAYER_LABELS_AR[k]} • 🔥 ${res.currentStreakDays} يوم`); }} onOpenAdhkar={() => setAdhkarOpen(true)} onOpenWird={() => setWirdModalOpen(true)} onOpenMasterHub={() => setHubModal({ open: true, sec: 'hub' })} onOpenEmergency={() => setHubModal({ open: true, sec: 'emergency' })} onShowEvidence={setEvidencePayload} />
+          </View>
+        </SafeAreaView>
+
+        <CitySelectorModal visible={cityOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { setSelectedCityId(id); useAppPrefsStore.getState().updatePrefs({ locationMode: 'manual_city', customCoords: null }); setCityOpen(false); }} onClose={() => setCityOpen(false)} />
+        <LiveAdhkarReaderModal visible={adhkarOpen} period={currentPeriod} theme={theme} onClose={() => setAdhkarOpen(false)} onShowEvidence={setEvidencePayload} />
+        <ProactiveWirdModal visible={wirdModalOpen} theme={theme} summary={wirdSummary} nextSuggestedAr={evaluation.activeStation?.spec.titleAr ?? 'أذكار اللحظة'} onClose={() => setWirdModalOpen(false)} onOpenPicker={() => setWirdPickerOpen(true)} onCompleteWird={() => { void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {}); }} />
+        <QuickWirdPickerModal visible={wirdPickerOpen} currentPages={wirdSummary?.dailyPages ?? 4} onUpdated={setWirdSummary} onClose={() => setWirdPickerOpen(false)} />
+        <NafsiMasterHubModal visible={hubModal.open} initialSection={hubModal.sec} theme={theme} snapshot={snapshot} onClose={() => setHubModal((m) => ({ ...m, open: false }))} />
+        <EvidenceModal visible={Boolean(evidencePayload)} payload={evidencePayload} onClose={() => setEvidencePayload(null)} />
+      </View>
+    </ErrorBoundary>
   );
 }

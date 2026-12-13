@@ -6,11 +6,12 @@ import {
   cancelAllNativeAdhanAlarmsAsync, getNativeAdhanDiagnosticsAsync,
   isNativeAdhanModuleAvailable, scheduleNativeAdhanAlarmsAsync, triggerNativeTestAdhanAsync,
   setDefaultNativeAdhanVolumeAsync,
-  showNativeCountdownBannerAsync,
+  showNativeCountdownBannerAsync, showTaskCountdownBannerAsync,
   type NativeAdhanAlarmItem,
 } from '@/modules/nafsi-adhan-alarm';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
+import type { PropheticWindowId } from '@/types/phase2';
 import type { MuezzinChoice } from '@/types/settings';
 
 export { MUEZZIN_CHANNEL_MAP, ensureAdhanPermissionsAndChannel };
@@ -47,11 +48,11 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   const maxSlots = Platform.OS === 'ios' ? 60 : 120;
   let notifCount = 0;
 
-  const scheduleNotif = async (id: string, title: string, body: string, date: Date, sound: string, channelId: string) => {
+  const scheduleNotif = async (id: string, title: string, body: string, date: Date, sound: string, channelId: string, data?: Record<string, unknown>) => {
     if (date.getTime() <= nowMs + 10_000 || notifCount >= maxSlots || !hasPerm) return;
     try {
       await Notifications.scheduleNotificationAsync({
-        identifier: id, content: { title, body, sound },
+        identifier: id, content: { title, body, sound, ...(data ? { data } : {}) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, ...(Platform.OS === 'android' ? { channelId } : {}) },
       });
       notifCount += 1;
@@ -74,7 +75,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
         if (useNativeAndroid || useAlarmKit) {
           nativeAlarms.push({ id: `adhan-${d}-${p.k}`, triggerAtMs: p.t.getTime(), title, body, soundName: meta.rawName, iosSoundName: meta.iosSoundFile, volume: prefs.adhanVolume });
         } else if (d <= 5) {
-          await scheduleNotif(`adhan-${d}-${p.k}`, title, body, p.t, Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile, meta.channelId);
+          await scheduleNotif(`adhan-${d}-${p.k}`, title, body, p.t, Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile, meta.channelId, { kind: 'adhan', title, body, muezzinLabel: meta.labelAr });
         }
       }
     }
@@ -103,12 +104,16 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
       }
     }
     const n = prefs.nafilahReminders;
-    if (n.morningAdhkar) await scheduleNotif(`naf-${d}-morn`, 'أذكار الصباح', 'ابدأ صباحك بالتحصين وسيد الاستغفار.', new Date(snap.prayerTimes.fajr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID);
-    if (n.duha) await scheduleNotif(`naf-${d}-duha`, 'صلاة الضحى', 'ركعتان خفيفتان شكراً على 360 مفصلاً.', new Date(snap.prayerTimes.sunrise.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID);
-    if (n.eveningAdhkar) await scheduleNotif(`naf-${d}-eve`, 'أذكار المساء', 'حصّن مساءك بالسكينة والأذكار.', new Date(snap.prayerTimes.asr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID);
-    if (n.sleepAdhkar) await scheduleNotif(`naf-${d}-sleep`, 'أذكار النوم وسورة الملك', 'اختم ليلك بالملك وآخر البقرة والتسبيح.', new Date(snap.prayerTimes.isha.getTime() + 60 * 60_000), chime, NAFILAH_CHANNEL_ID);
-    if (n.lastThirdNight || n.witr) await scheduleNotif(`naf-${d}-night`, 'الثلث الأخير والوتر', 'ساعة مناجاة هادئة والوتر قبل الفجر.', snap.prayerTimes.lastThirdOfNight, chime, NAFILAH_CHANNEL_ID);
-    if (n.fridayLastHour && day.getDay() === 5) await scheduleNotif(`naf-${d}-fri`, 'ساعة الإجابة الجمعة', 'اغتنم آخر ساعة قبل الغروب بالدعاء.', new Date(snap.prayerTimes.maghrib.getTime() - 45 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    const v = (day.getDate() + d) % 3;
+    const pick = (arr: readonly string[]) => arr[v % arr.length];
+    if (n.morningAdhkar) await scheduleNotif(`naf-${d}-morn`, pick(['إشراقة الصباح • أذكارك الحصن', 'أذكار الصباح الآن 🌤️', 'افتتح نهارك بسيد الاستغفار']), pick(['آية الكرسي والمعوذات وبسم الله الذي لا يضر تحفظ يومك كله.', 'تأمّل: من قال سيد الاستغفار موقناً فمات من يومه دخل الجنة.', 'حصّن قلبك ووقتك بأذكار الصباح الموثقة.']), new Date(snap.prayerTimes.fajr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    if (n.duha) await scheduleNotif(`naf-${d}-duha`, pick(['صلاة الأوابين • الضحى ✨', 'صدقة ٣٦٠ مفصلاً بانتظارك', 'ركعتا الضحى الآن']), pick(['ركعتان خفيفتان تجزئان عن صدقة كل مفصل في جسدك.', 'أفضل أوقاتها حين ترمض الفصال وقبيل الزوال بـ 20 دقيقة.']), new Date(snap.prayerTimes.sunrise.getTime() + 25 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    await scheduleNotif(`naf-${d}-lunch`, pick(['آداب الغداء والطعام والشراب 🌿', 'تذكير السنة عند الوجبات', 'بركة الطعام والشكر']), pick(['سمِّ الله، وكل بيمينك ومما يليك، واجلس عند الشرب، واحمد الله بعد الفراغ.', 'قل بعد طعامك: الحمد لله الذي أطعمني هذا ورزقنيه من غير حول مني ولا قوة.']), new Date(snap.prayerTimes.dhuhr.getTime() + 55 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    if (n.eveningAdhkar) await scheduleNotif(`naf-${d}-eve`, pick(['نسائم المساء • أذكار المساء 🌙', 'حصّن ليلتك قبل الغروب', 'أمسينا وأمسى الملك لله']), pick(['ثلاث مرات بسم الله الذي لا يضر، والمعوذات، وأعوذ بكلمات الله التامات.', 'اجعل مسائك مطمئناً بذكر الله وصيغة: وإليك المصير.']), new Date(snap.prayerTimes.asr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    await scheduleNotif(`naf-${d}-wird`, pick(['وردك القرآني اليومي 📖', 'لا تهجر كتاب الله اليوم', 'موعدك الهادئ مع القرآن']), pick(['آيات قليلة بتدبر تفتح للقلب السكينة والنور — افتح وردك الآن.', 'أحب الأعمال إلى الله أدومها وإن قل — أتمّ صفحات اليوم.']), new Date(snap.prayerTimes.maghrib.getTime() + 25 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    if (n.sleepAdhkar) await scheduleNotif(`naf-${d}-sleep`, pick(['سكون المضجع • الملك والنوم ✨', 'نفض الفراش ٣ وسورة الملك', 'اختم ليلتك بأمان الله']), pick(['الوضوء، نفض الفراش ٣، آية الكرسي، آخر البقرة، سورة الملك، والمعوذات بالمسح.', 'لا تنسَ التسبيح 33/33/34 وقول: باسمك ربي وضعت جنبي.']), new Date(snap.prayerTimes.isha.getTime() + 60 * 60_000), chime, NAFILAH_CHANNEL_ID);
+    if (n.lastThirdNight || n.witr) await scheduleNotif(`naf-${d}-night`, pick(['الثلث الأخير • نزولٌ يليق بجلال الله', 'ساعة الأسحار والاستغفار والمناجاة', 'موسم الإجابة والوتر قبل الفجر']), pick(['ينزل ربنا سبحانه نزولاً يليق بجلاله وعظمته بلا تكييفٍ ولا تشبيه: «هل من سائلٍ فأعطيه؟» — اغتنمها بركعتين ووتر.', 'في سكون السحر تصفو المناجاة وتُرفع الدعوات — قم وتوضأ واختم ليلتك بوترٍ واستغفار.']), snap.prayerTimes.lastThirdOfNight, chime, NAFILAH_CHANNEL_ID);
+    if (n.fridayLastHour && day.getDay() === 5) await scheduleNotif(`naf-${d}-fri`, 'ساعة الإجابة المباركة يوم الجمعة', 'آخر ساعة قبل غروب الجمعة ساعةُ إجابةٍ مرجوّة — فأكثر الدعاء والصلاة على النبي ﷺ وقراءة الكهف.', new Date(snap.prayerTimes.maghrib.getTime() - 45 * 60_000), chime, NAFILAH_CHANNEL_ID);
   }
   return nativeCount + notifCount;
 }
@@ -123,6 +128,7 @@ export async function triggerTestAdhanNotification(muezzin: MuezzinChoice): Prom
   if (Platform.OS === 'web') return false;
   const meta = MUEZZIN_CHANNEL_MAP[muezzin];
   await setDefaultNativeAdhanVolumeAsync(useAppPrefsStore.getState().adhanVolume);
+  setTimeout(() => { showAdhanOverlay({ title: `تجربة ${meta.labelAr}`, body: 'حيّ على الصلاة — اسحب يميناً أو يساراً أو اضغط للإخفاء.', muezzinLabel: meta.labelAr }); }, 5000);
   if (isNativeAdhanModuleAvailable()) {
     const ok = await triggerNativeTestAdhanAsync(5, `اختبار ${meta.labelAr}`, 'تحقق من الصوت ثم اسحب الإشعار أو اخفض الصوت للإيقاف.', meta.rawName, meta.iosSoundFile);
     if (ok) return true;
@@ -137,37 +143,75 @@ export async function triggerTestAdhanNotification(muezzin: MuezzinChoice): Prom
 }
 
 export const TASK_ACTION_CATEGORY_ID = 'nafsi_task_actions';
+const DAILY_TASK_PROMPTS = [
+  'أحب الأعمال إلى الله أدومها وإن قلّ — اغتنم وقتك الآن بالذكر والطاعة.',
+  'جدّد نيتك واجعل هذه الدقائق نوراً في يومك ورفعةً لدرجتك.',
+  'ألا بذكر الله تطمئن القلوب — بادر بوردك قبل انقضاء وقته.',
+];
+
+export function initInteractiveNotificationListener(): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const subRx = Notifications.addNotificationReceivedListener((notif) => {
+    const d = (notif.request.content.data ?? {}) as { kind?: string; title?: string; body?: string; muezzinLabel?: string };
+    if (d.kind === 'adhan') showAdhanOverlay({ title: d.title ?? 'حان الآن موعد الصلاة', body: d.body ?? 'حيّ على الصلاة', muezzinLabel: d.muezzinLabel ?? 'أفق التزكية' });
+  });
+  const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
+    const data = (resp.notification.request.content.data ?? {}) as { kind?: string; muezzinLabel?: string; windowId?: string; dateKey?: string; title?: string; body?: string };
+    if (data.kind === 'adhan') showAdhanOverlay({ title: data.title ?? 'حان الآن موعد الصلاة', body: data.body ?? 'حيّ على الصلاة', muezzinLabel: data.muezzinLabel ?? 'أفق التزكية' });
+    const id = resp.notification.request.identifier;
+    if (resp.actionIdentifier === 'task_done') {
+      if (data.windowId && data.dateKey) {
+        const store = useNafsiStore.getState();
+        const done = store.completedWindowsByDate[data.dateKey] ?? [];
+        if (!done.includes(data.windowId as PropheticWindowId)) {
+          store.toggleWindowCompletion(data.dateKey, data.windowId as PropheticWindowId, data.title ?? 'مهمة اليوم النبوي');
+        }
+      }
+      void Notifications.dismissNotificationAsync(id).catch(() => {});
+    } else if (resp.actionIdentifier === 'task_snooze') {
+      void Notifications.dismissNotificationAsync(id).catch(() => {});
+      void Notifications.scheduleNotificationAsync({
+        identifier: 'nafsi-task-snooze-' + Date.now(),
+        content: { title: data.title ?? 'تذكير مهمتك اليومية', body: data.body ?? DAILY_TASK_PROMPTS[0], categoryIdentifier: TASK_ACTION_CATEGORY_ID, data },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 600, ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}) },
+      }).catch(() => {});
+    }
+  });
+  return () => { sub.remove(); subRx.remove(); };
+}
 
 export async function registerTaskInteractiveCategoriesAsync(): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
     await Notifications.setNotificationCategoryAsync(TASK_ACTION_CATEGORY_ID, [
-      { identifier: 'task_done', buttonTitle: 'أتممت المهمة ✓', options: { opensAppToForeground: false } },
-      { identifier: 'task_snooze', buttonTitle: 'تذكير لاحقاً', options: { opensAppToForeground: false } },
+      { identifier: 'task_done', buttonTitle: 'تم الإنجاز ✓', options: { opensAppToForeground: false } },
+      { identifier: 'task_snooze', buttonTitle: 'تأجيل 10 دقائق', options: { opensAppToForeground: false } },
     ]);
   } catch {}
 }
 
-export async function scheduleTaskCountdownBannerAsync(titleAr: string, bodyAr: string, durationSec = 300): Promise<boolean> {
+export async function scheduleTaskCountdownBannerAsync(titleAr: string, bodyAr: string, durationSec = 300, windowId = 'daily_wird', dateKey = ''): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   await registerTaskInteractiveCategoriesAsync();
+  const safeBody = bodyAr.trim() || DAILY_TASK_PROMPTS[new Date().getDate() % DAILY_TASK_PROMPTS.length];
   if (Platform.OS === 'android' && isNativeAdhanModuleAvailable()) {
-    const shown = await showNativeCountdownBannerAsync(titleAr, bodyAr, durationSec);
+    const shown = await showTaskCountdownBannerAsync(titleAr, safeBody, durationSec, windowId, dateKey);
     if (shown) return true;
   }
   if (!(await ensureAdhanPermissionsAndChannel('chime', false))) return false;
   try {
     await Notifications.scheduleNotificationAsync({
       identifier: 'nafsi-task-countdown',
-      content: {
-        title: titleAr,
-        body: bodyAr,
-        categoryIdentifier: TASK_ACTION_CATEGORY_ID,
-        sound: Platform.OS === 'ios' ? MUEZZIN_CHANNEL_MAP.chime.iosSoundFile : MUEZZIN_CHANNEL_MAP.chime.soundFile,
-        priority: Notifications.AndroidNotificationPriority.MAX,
-      },
+      content: { title: titleAr, body: safeBody, categoryIdentifier: TASK_ACTION_CATEGORY_ID, data: { windowId, dateKey, title: titleAr, body: safeBody }, sound: Platform.OS === 'ios' ? MUEZZIN_CHANNEL_MAP.chime.iosSoundFile : MUEZZIN_CHANNEL_MAP.chime.soundFile, priority: Notifications.AndroidNotificationPriority.MAX },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}) },
     });
     return true;
   } catch { return false; }
 }
+
+export interface AdhanOverlayPayload { title: string; body: string; muezzinLabel: string; }
+type OverlayFn = (p: AdhanOverlayPayload | null) => void;
+const overlaySubs = new Set<OverlayFn>();
+export function subscribeAdhanOverlay(fn: OverlayFn): () => void { overlaySubs.add(fn); return () => { overlaySubs.delete(fn); }; }
+export function showAdhanOverlay(p: AdhanOverlayPayload): void { overlaySubs.forEach((fn) => fn(p)); }
+export function dismissAdhanOverlay(): void { overlaySubs.forEach((fn) => fn(null)); }

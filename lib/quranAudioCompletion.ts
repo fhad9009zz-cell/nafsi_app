@@ -26,7 +26,7 @@ export function processAyahCompletion(params: {
     const pre = rt.preloaded;
     if (!pre || pre.surah !== curr.surah || pre.ayah !== targetAyahObj.ayah || pre.slot === rt.activeSlot) return false;
     const oldSlot = rt.activeSlot;
-    try { players[oldSlot].pause(); } catch {}
+    if (latest.gapStyle !== 'gapless') try { players[oldSlot].pause(); } catch {}
     rt.activeSlot = pre.slot; rt.preloaded = null; rt.wasPlaying = false; rt.hasEnteredRange = false; rt.loadedUrl = pre.uri;
     rt.playSeq += 1; rt.playStartedAtMs = Date.now();
     setActiveSlot(pre.slot);
@@ -122,8 +122,9 @@ export function processAyahCompletion(params: {
     return;
   }
   if (rt.isEveryAyahFallback) {
-    const afterNext = rt.surahAyahs.find((a) => a.ayah === nextInSurah.ayah + 1);
-    if (swapToStandby(nextInSurah, afterNext?.ayah ?? null)) return;
+    const lastA = rt.surahAyahs[rt.surahAyahs.length - 1]?.ayah ?? nextInSurah.ayah;
+    const after = nextInSurah.ayah < lastA ? nextInSurah.ayah + 1 : null;
+    if (swapToStandby(nextInSurah, after)) return;
     void executePlay(curr.surah, nextInSurah.ayah, latest.reciterId);
     return;
   }

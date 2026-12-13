@@ -517,7 +517,7 @@ export function WarningRadarSection() {
               <View style={{ backgroundColor: tintBg }} className="rounded-xl px-2.5 py-0.5 flex-row-reverse items-center gap-1">
                 <AlertTriangle size={11} color={tint} />
                 <Text style={{ color: tint }} className="text-[10px] font-bold">
-                  {isDisputed ? 'مختلف فيه / حسن بشواهده' : 'ضعيف / موضوع — يُترك'}
+                  {isDisputed ? 'ثابت بشواهده / مسألة خلافية معتبرة' : 'غير ثابت (ضعيف أو موضوع يُترك العمل به)'}
                 </Text>
               </View>
             </View>

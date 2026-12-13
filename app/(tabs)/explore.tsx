@@ -1,40 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  BookOpen,
-  Compass,
-  HandHeart,
-  HelpCircle,
-  Moon,
-  Search,
-  Share2,
-  Sparkles,
-  X,
-} from 'lucide-react-native';
+import { BookOpen, Compass, HandHeart, Search, Share2, Sparkles, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExploreSearchResultsList } from '@/components/discovery/ExploreSearchResultsList';
-import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
 import { ExploreEssentialCards } from '@/components/discovery/ExploreEssentialCards';
-import { PrayerStreakBadge } from '@/components/nafsi/PrayerStreakBadge';
-import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
-import { TravelStatusBanner } from '@/components/nafsi/TravelStatusBanner';
 import { ExploreShieldCards } from '@/components/discovery/ExploreShieldCards';
+import { QuickWirdPickerModal } from '@/components/nafsi/QuickWirdPickerModal';
 import { useNafsiTheme } from '@/constants/theme';
-import {
-  searchAllExploreSections,
-  type ExploreScope,
-  type ExploreSearchResult,
-} from '@/lib/exploreUniversalSearch';
+import { searchAllExploreSections, type ExploreScope, type ExploreSearchResult } from '@/lib/exploreUniversalSearch';
 import { shareAppReferralAsync } from '@/lib/externalShare';
 import { getSurahMeta } from '@/lib/quranDb';
-import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
-import { evaluateTravelStatus } from '@/lib/travelFiqh';
-import { useAppPrefsStore } from '@/store/useAppPrefsStore';
-import { useFastingStore } from '@/store/useFastingStore';
-import { useNafsiStore } from '@/store/useNafsiStore';
-import { useTravelStore } from '@/store/useTravelStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useQuranStore } from '@/store/useQuranStore';
 
@@ -60,29 +37,12 @@ export default function ExploreTab() {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<ExploreScope>('all');
   const [results, setResults] = useState<ExploreSearchResult[]>([]);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
-  const [nowTick, setNowTick] = useState(() => Date.now());
-  const selectedCityId = useNafsiStore((s) => s.selectedCityId);
-  const locationMode = useAppPrefsStore((s) => s.locationMode);
-  const customCoords = useAppPrefsStore((s) => s.customCoords);
-  const calculationMethod = useAppPrefsStore((s) => s.calculationMethod);
-  const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
-  const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
-  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
-  const excuseModeActive = useFastingStore((s) => s.excuseModeActive);
-  const travelDist = useTravelStore((s) => s.lastDistanceKm);
-  const travelIntent = useTravelStore((s) => s.stayIntent);
-  const travelEval = useMemo(() => evaluateTravelStatus(travelDist, travelIntent), [travelDist, travelIntent]);
-  const homeSnapshot = useMemo(() => computePropheticDaySnapshot(selectedCityId, new Date(nowTick), { customCoords: locationMode === 'auto_once' ? customCoords : null, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset, isTraveler: travelEval.canShortenAndJoin, isExcuseMode: excuseModeActive }), [selectedCityId, nowTick, locationMode, customCoords, calculationMethod, asrJuristic, manualMinuteOffsets, hijriDayOffset, travelEval.canShortenAndJoin, excuseModeActive]);
-
-  const refreshWird = useCallback(() => {
-    void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {});
-  }, []);
-
-  useFocusEffect(useCallback(() => {
-    setNowTick(Date.now()); refreshWird();
-  }, [refreshWird]));
+  const refreshWird = useCallback(() => { void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {}); }, []);
+  useFocusEffect(useCallback(() => { refreshWird(); }, [refreshWird]));
 
   useEffect(() => {
     let active = true;
@@ -104,10 +64,9 @@ export default function ExploreTab() {
     };
   }, [query]);
 
-  const filteredResults = useMemo(() => {
-    if (scope === 'all') return results.slice(0, 36);
-    return results.filter((r) => r.scope === scope).slice(0, 36);
-  }, [results, scope]);
+  useEffect(() => { setVisibleCount(24); }, [query, scope]);
+  const scopedResults = useMemo(() => (scope === 'all' ? results : results.filter((r) => r.scope === scope)), [results, scope]);
+  const filteredResults = useMemo(() => scopedResults.slice(0, visibleCount), [scopedResults, visibleCount]);
 
   const scopeCounts = useMemo(() => {
     const map: Record<ExploreScope, number> = {
@@ -143,10 +102,7 @@ export default function ExploreTab() {
       });
       return;
     }
-    if (item.target.kind === 'sadaqah') {
-      router.push('/sadaqah' as never);
-      return;
-    }
+    if (item.target.kind === 'sadaqah') { router.push('/sadaqah' as never); return; }
     if (item.target.kind === 'tasbih') {
       router.push('/tasbih');
       return;
@@ -194,28 +150,23 @@ export default function ExploreTab() {
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="flex-row items-center justify-between gap-2 mb-4">
-          <Text
-            style={{ color: theme.textPrimary }}
-            className="text-2xl font-black text-right"
-          >
-            الاكتشاف
-          </Text>
-          <View
-            style={{ backgroundColor: theme.sageSoftBg }}
-            className="flex-row items-center gap-1 rounded-full px-3 py-1"
-          >
-            <Sparkles size={13} color={theme.sage} />
-            <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
-              أوفلاين بالكامل
-            </Text>
+        <View className="flex-row items-center justify-between gap-2 mb-3.5">
+          <Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right">الاكتشاف</Text>
+          <View className="flex-row items-center gap-2">
+            <Pressable onPress={() => setSearchOpen((v) => !v)}
+              style={{ backgroundColor: searchOpen ? theme.sage : theme.surface, borderColor: searchOpen ? theme.sage : theme.border }}
+              className="w-10 h-10 rounded-2xl border items-center justify-center">
+              <Search size={18} color={searchOpen ? '#FFF' : theme.textPrimary} />
+            </Pressable>
+            <View style={{ backgroundColor: theme.sageSoftBg }} className="flex-row items-center gap-1 rounded-full px-3 py-1">
+              <Sparkles size={13} color={theme.sage} />
+              <Text style={{ color: theme.sage }} className="text-[11px] font-bold">أوفلاين بالكامل</Text>
+            </View>
           </View>
         </View>
-
-        <View
-          style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-          className="flex-row items-center rounded-2xl border px-3.5 py-2.5 gap-2 mb-3"
-        >
+        {(searchOpen || query.length > 0) ? (
+        <View style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+          className="flex-row items-center rounded-2xl border px-3.5 py-2.5 gap-2 mb-3">
           <Search size={18} color={theme.textMuted} />
           <TextInput
             value={query}
@@ -226,17 +177,9 @@ export default function ExploreTab() {
             style={{ color: theme.textPrimary, minHeight: 44, paddingVertical: 8, paddingHorizontal: 4, fontSize: 14, lineHeight: 22, textAlignVertical: 'center' }}
             className="flex-1 text-right"
           />
-          {query.length > 0 ? (
-            <Pressable
-              onPress={() => {
-                setQuery('');
-                setScope('all');
-              }}
-            >
-              <X size={15} color={theme.textMuted} />
-            </Pressable>
-          ) : null}
+          {query.length > 0 ? (<Pressable onPress={() => { setQuery(''); setScope('all'); setSearchOpen(false); }}><X size={15} color={theme.textMuted} /></Pressable>) : null}
         </View>
+        ) : null}
 
         {query.trim().length >= 2 ? (
           <View className="flex-row flex-wrap gap-2 mb-3.5">
@@ -272,20 +215,13 @@ export default function ExploreTab() {
           filteredResults={filteredResults}
           onSelectResult={navigateResult}
         />
+        {scopedResults.length > filteredResults.length ? (
+          <Pressable onPress={() => setVisibleCount((v) => v + 24)} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-2xl border py-2.5 mb-4 items-center">
+            <Text style={{ color: theme.sage }} className="text-xs font-black">عرض المزيد من النتائج (+{scopedResults.length - filteredResults.length})</Text>
+          </Pressable>
+        ) : null}
 
-        <View className="gap-3 mb-3">
-          <TravelStatusBanner />
-          <PrayerStripCard snapshot={homeSnapshot} />
-          <PrayerStreakBadge dateKey={homeSnapshot.gregorianDateKey} />
-          <View className="flex-row-reverse gap-2.5">
-            <Pressable onPress={() => router.push('/(tabs)/majalis')} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="flex-1 rounded-2xl border p-3 flex-row-reverse items-center gap-2"><HelpCircle size={17} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xs font-black">سؤال وجواب</Text></Pressable>
-            <Pressable onPress={() => router.push({ pathname: '/dreams', params: { tab: 'emergency', emergency: '1' } } as never)} style={{ backgroundColor: theme.surface, borderColor: theme.coral }} className="flex-1 rounded-2xl border p-3 flex-row-reverse items-center gap-2"><Moon size={17} color={theme.coral} /><Text style={{ color: theme.textPrimary }} className="text-xs font-black">أفزعتني رؤيا</Text></Pressable>
-          </View>
-        </View>
 
-        <Text style={{ color: theme.textMuted }} className="text-xs font-black text-right px-1 mb-2.5">
-          أولوية يومك: القرآن والعبادات
-        </Text>
 
         <Pressable onPress={() => router.push('/quran')} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 mb-3.5 active:opacity-90">
           <View className="flex-row items-center justify-between gap-2 mb-2.5">
@@ -309,36 +245,21 @@ export default function ExploreTab() {
         </Pressable>
 
         {wirdSummary ? (
-          <View style={{ backgroundColor: theme.surface, borderColor: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="rounded-3xl border p-4 mb-3.5 gap-2.5">
+          <View style={{ backgroundColor: theme.surface, borderColor: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="rounded-3xl border p-4 mb-3.5 gap-2">
             <View className="flex-row-reverse items-center justify-between gap-2">
-              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">خطة الختمة والورد: {wirdSummary.presetTitleAr}</Text>
-              <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-2.5 py-0.5">
-                <Text style={{ color: theme.gold }} className="text-[10px] font-black">الأوراد المنجزة: {wirdSummary.completedWirdsCount}</Text>
-              </View>
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">الأوراد والختمة: {wirdSummary.presetTitleAr}</Text>
+              <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-2.5 py-0.5"><Text style={{ color: theme.gold }} className="text-[10px] font-black">المنجز: {wirdSummary.completedWirdsCount}</Text></View>
             </View>
             <View className="flex-row-reverse items-center justify-between">
               <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">نطاق اليوم: ص {wirdSummary.startPage}–{wirdSummary.targetEndPage}</Text>
-              <Text style={{ color: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="text-[11px] font-black">
-                {wirdSummary.isCompletedToday ? '✓ أُنجز ورد اليوم' : 'المنجز ' + wirdSummary.readPagesToday + ' ص (' + wirdSummary.progressPct + '%) • المتبقي ' + wirdSummary.remainingPages + ' ص'}
-              </Text>
+              <Text style={{ color: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="text-[11px] font-black">{wirdSummary.isCompletedToday ? '✓ أُنجز ورد اليوم' : `المقروء ${wirdSummary.readPagesToday} ص (${wirdSummary.progressPct}%) • المتبقي ${wirdSummary.remainingPages} ص`}</Text>
             </View>
-            <View style={{ backgroundColor: theme.surfaceElevated }} className="h-2 w-full rounded-full overflow-hidden">
-              <View style={{ width: (wirdSummary.isCompletedToday ? 100 : wirdSummary.progressPct) + '%', backgroundColor: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="h-full rounded-full" />
-            </View>
-            <View className="flex-row-reverse items-center gap-2">
-              {!wirdSummary.isCompletedToday ? (
-                <Pressable onPress={() => router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage), ...(wirdSummary.pausedSurah && wirdSummary.pausedAyah ? { surah: String(wirdSummary.pausedSurah), ayah: String(wirdSummary.pausedAyah) } : {}), wirdMin: String(wirdSummary.startPage), wirdMax: String(wirdSummary.targetEndPage) } })} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-2xl py-2 items-center">
-                  <Text style={{ color: theme.onGold }} className="text-xs font-black">متابعة من ص {wirdSummary.resumePage}</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={() => setWirdPickerOpen(true)} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3.5 py-2 items-center">
-                <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تعديل الخطة</Text>
-              </Pressable>
-              {!wirdSummary.isCompletedToday ? (
-                <Pressable onPress={() => { void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {}); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl px-3.5 py-2 items-center">
-                  <Text className="text-white text-xs font-black">إتمام اليوم</Text>
-                </Pressable>
-              ) : null}
+            <View style={{ backgroundColor: theme.surfaceElevated }} className="h-1.5 w-full rounded-full overflow-hidden"><View style={{ width: (wirdSummary.isCompletedToday ? 100 : wirdSummary.progressPct) + '%', backgroundColor: wirdSummary.isCompletedToday ? theme.sage : theme.gold }} className="h-full rounded-full" /></View>
+            <View className="flex-row-reverse flex-wrap items-center gap-1.5 pt-0.5">
+              {!wirdSummary.isCompletedToday ? (<Pressable onPress={() => router.push({ pathname: '/quran', params: { page: String(wirdSummary.resumePage), ...(wirdSummary.pausedSurah && wirdSummary.pausedAyah ? { surah: String(wirdSummary.pausedSurah), ayah: String(wirdSummary.pausedAyah) } : {}), wirdMin: String(wirdSummary.startPage), wirdMax: String(wirdSummary.targetEndPage) } })} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-2xl py-2 px-3 items-center"><Text style={{ color: theme.onGold }} className="text-xs font-black">اقرأ ص {wirdSummary.resumePage}</Text></Pressable>) : null}
+              <Pressable onPress={() => setWirdPickerOpen(true)} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2 items-center"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تعديل الخطة</Text></Pressable>
+              <Pressable onPress={() => router.push({ pathname: '/quran', params: { modal: 'wird' } })} style={{ backgroundColor: theme.goldSoftBg }} className="rounded-2xl px-3 py-2 items-center"><Text style={{ color: theme.gold }} className="text-xs font-bold">التنبيه والحفظ</Text></Pressable>
+              {!wirdSummary.isCompletedToday ? (<Pressable onPress={() => { void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {}); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl px-3 py-2 items-center"><Text className="text-white text-xs font-black">إتمام</Text></Pressable>) : null}
             </View>
           </View>
         ) : null}
@@ -420,6 +341,7 @@ export default function ExploreTab() {
         </View>
       </ScrollView>
       <QuickWirdPickerModal visible={wirdPickerOpen} currentPages={wirdSummary?.dailyPages ?? 4} onUpdated={setWirdSummary} onClose={() => setWirdPickerOpen(false)} />
+
     </SafeAreaView>
   );
 }

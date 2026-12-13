@@ -23,9 +23,9 @@ class DiagramBoundary extends Component<{ fallback: ReactNode; children: ReactNo
 
 const MAKHRAJ_DETAILS: Record<MakhrajFocusId, { lettersAr: string; tipAr: string }> = {
   jawf: { lettersAr: 'الألف والواو والياء المدية', tipAr: 'يمتد الصوت في خلاء الحلق والفم دون انضغاط.' },
-  halq: { lettersAr: 'ء هـ (أقصى) • ع ح (وسط) • غ خ (أدنى)', tipAr: 'مخرج حلقي صافٍ دون غنة من الأنف.' },
+  halq: { lettersAr: 'أقصى الحلق: ء هـ\nوسط الحلق: ع ح\nأدنى الحلق: غ خ', tipAr: 'مخرج حلقي صافٍ دون غنة من الأنف.' },
   lisan: { lettersAr: '18 حرفاً من أقصى اللسان ووسطه وحافتيه وطرفه', tipAr: 'انتبه لموضع انطباق طرف اللسان أو استعلاء أقصاه.' },
-  shafatan: { lettersAr: 'ف (بطن الشفة السفلى) • ب م و (الشفتان)', tipAr: 'تجنب الكزّ الشديد في الميم والباء عند الإخفاء والإقلاب.' },
+  shafatan: { lettersAr: 'بطن الشفة السفلى مع أطراف الثنايا: ف\nالشفتان معاً: ب م و', tipAr: 'تجنب الكزّ الشديد في الميم والباء عند الإخفاء والإقلاب.' },
   khayshum: { lettersAr: 'صوت الغنة المصاحب للنون والميم', tipAr: 'يمر الصوت من أعلى تجويف الأنف بمقدار حركتين.' },
 };
 export function TajweedMakharijDiagram({ focus, maddBeats, activePulse }: { focus?: MakhrajFocusId; maddBeats?: number; activePulse: boolean }) {

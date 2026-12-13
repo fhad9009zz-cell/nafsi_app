@@ -16,6 +16,11 @@ interface QuranOptionsModalProps {
   viewModeLabel: string; onCycleViewMode: () => void;
   onOpenTajweedGuide: () => void; onOpenThemes: () => void;
   onOpenWirdPlanner: () => void; onOpenTajweedJourney: () => void; onClose: () => void;
+  hideQuickTools: boolean; onToggleHideQuickTools: () => void;
+  hidePlayerBar: boolean; onToggleHidePlayerBar: () => void;
+  hideBottomNav: boolean; onToggleHideBottomNav: () => void;
+  hideWaqfFooter: boolean; onToggleHideWaqfFooter: () => void;
+  onSetAllBarsHidden: (h: boolean) => void; onEnterImmersive: () => void;
 }
 
 function OptionSwitchRow({ label, hint, value, onChange, surface, border, ink, muted, accent }: {
@@ -80,6 +85,15 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
             </View>
             <OptionSwitchRow label="وضع التسميع والحفظ" hint="تغطية الكلمات لاختبار حفظك بالضغط عليها" value={p.isHifzMasked} onChange={p.onCycleHifzMask} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
             <OptionSwitchRow label="عرض السورة كاملة بمفردها" hint="التبديل بين عرض صفحة المصحف وعرض سورة مستقلة" value={p.isolateSurah} onChange={p.onToggleIsolateSurah} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentGold} />
+            <View style={{ borderColor: p.borderCol }} className="rounded-2xl border p-3 gap-2">
+              <Text style={{ color: p.accentSage }} className="text-[11px] font-black text-right">توسيع مساحة المصحف والإخفاء لقراءة صافية:</Text>
+              <Pressable onPress={p.onEnterImmersive} style={{ backgroundColor: p.accentGold }} className="rounded-xl py-2.5 items-center"><Text style={{ color: '#101413' }} className="text-xs font-black">وضع ملء الشاشة الكامل (إخفاء الكل الآن)</Text></Pressable>
+              <OptionSwitchRow label="إخفاء شريط الأدوات السريع" hint="يخفي صف التسميع وحجم الخط السريع" value={p.hideQuickTools} onChange={p.onToggleHideQuickTools} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
+              <OptionSwitchRow label="إخفاء شريط التلاوة الصوتي" hint="لقراءة صامتة بدون شريط القارئ" value={p.hidePlayerBar} onChange={p.onToggleHidePlayerBar} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
+              <OptionSwitchRow label="إخفاء أزرار التنقل السفلية" hint="استخدم السحب يميناً ويساراً بدل الأزرار" value={p.hideBottomNav} onChange={p.onToggleHideBottomNav} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
+              <OptionSwitchRow label="إخفاء علامات الوقف أسفل الصفحة" hint="يجعل كامل الصفحة للآيات الكريمة فقط" value={p.hideWaqfFooter} onChange={p.onToggleHideWaqfFooter} surface={p.paperSurface} border={p.borderCol} ink={p.inkColor} muted={p.mutedInk} accent={p.accentSage} />
+              <View className="flex-row-reverse gap-2"><Pressable onPress={() => p.onSetAllBarsHidden(true)} style={{ borderColor: p.borderCol }} className="flex-1 rounded-xl border py-2 items-center"><Text style={{ color: p.inkColor }} className="text-[11px] font-bold">إخفاء كل الزوائد</Text></Pressable><Pressable onPress={() => p.onSetAllBarsHidden(false)} style={{ borderColor: p.borderCol }} className="flex-1 rounded-xl border py-2 items-center"><Text style={{ color: p.accentSage }} className="text-[11px] font-bold">إظهار الكل</Text></Pressable></View>
+            </View>
 
             <View style={{ borderColor: p.borderCol }} className="rounded-2xl border px-3.5 py-2.5 flex-row items-center justify-between">
               <View className="flex-row items-center gap-2">

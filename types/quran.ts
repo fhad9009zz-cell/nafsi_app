@@ -196,4 +196,13 @@ export interface QuranStoreState {
   toggleKeepScreenAwake: () => void;
   setReciterId: (reciterId: QuranReciterId) => void;
   setTafsirSource: (source: SelectedTafsirSource) => void;
+  hideQuickTools: boolean;
+  hidePlayerBar: boolean;
+  hideBottomNav: boolean;
+  hideWaqfFooter: boolean;
+  toggleHideQuickTools: () => void;
+  toggleHidePlayerBar: () => void;
+  toggleHideBottomNav: () => void;
+  toggleHideWaqfFooter: () => void;
+  setAllReaderBarsHidden: (hidden: boolean) => void;
 }

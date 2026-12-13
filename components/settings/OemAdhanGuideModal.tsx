@@ -60,7 +60,6 @@ export function OemAdhanGuideModal({ visible, onClose }: Props) {
               <DiagRow label={Platform.OS === 'ios' ? '2. إذن منبّه AlarmKit' : '2. إذن المنبّه الدقيق'} ok={exactOrKitOk} statusText={exactOrKitOk ? 'جاهز ✓' : 'يحتاج تفعيلاً'} onFix={() => { void r.requestAllReadiness(); }} />
               {Platform.OS === 'android' ? <DiagRow label="3. استثناء توفير البطارية" ok={r.batteryOptimizationIgnored} statusText={r.batteryOptimizationIgnored ? 'غير مقيّد ✓' : 'مقيّد'} onFix={() => { void r.openBatteryOptimizationSettings(); }} /> : null}
               <DiagRow label="4. صوت المنبّه وعدم الإزعاج" ok={alarmVolOk} statusText={r.alarmVolume === 0 ? 'صوت المنبّه صامت!' : r.dndFilter > 1 ? 'عدم الإزعاج مفعّل' : `جاهز (${r.alarmVolume}/${r.alarmMaxVolume}) ✓`} />
-              {Platform.OS === 'android' && !r.fullScreenIntentGranted ? <DiagRow label="عرض شاشة القفل للأذان" ok={false} statusText="غير مسموح" onFix={() => { void r.openFullScreenIntentSettings(); }} /> : null}
               {(!r.notificationsGranted || !exactOrKitOk) ? (
                 <Pressable onPress={() => { void r.requestAllReadiness(); }} style={{ backgroundColor: theme.sage }} className="rounded-xl py-2.5 mt-2 flex-row items-center justify-center gap-1.5">
                   <ShieldAlert size={14} color="#FFF" /><Text className="text-white text-xs font-bold">تفعيل الأذونات المطلوبة الآن</Text>

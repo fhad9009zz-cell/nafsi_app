@@ -38,7 +38,9 @@ export async function getCachedAyahAudioUriAsync(
   try {
     const uri = ayahFilePath(reciterId, surah, ayah);
     const info = await FileSystem.getInfoAsync(uri);
-    return info.exists ? uri : null;
+    if (info.exists && info.size > 2048) return uri;
+    if (info.exists) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+    return null;
   } catch {
     return null;
   }
@@ -117,7 +119,7 @@ export async function prefetchAyahAudioAsync(reciterId: QuranReciterId, surah: n
   const p = (async () => {
     try {
       const info = await FileSystem.getInfoAsync(dest);
-      if (info.exists) return;
+      if (info.exists && info.size > 2048) return;
       await FileSystem.makeDirectoryAsync(`${CACHE_BASE}${eff}/`, { intermediates: true });
       const url = getEveryAyahUrl(eff, surah, ayah);
       if (url) await FileSystem.downloadAsync(url, dest);

@@ -3,7 +3,6 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
-  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <application>
     <receiver android:name="app.nafsi.adhan.NafsiAlarmReceiver" android:exported="false" />
     <receiver android:name="app.nafsi.adhan.NafsiBootReceiver" android:exported="true">

@@ -11,7 +11,7 @@ const OPEN_SOURCE_SUMMARY: readonly { name: string; license: string; note: strin
   { name: 'React & React Native (0.88.2)', license: 'MIT', note: 'محرك الواجهة والمعمارية الجديدة Fabric' },
   { name: '@shopify/react-native-skia & Reanimated', license: 'MIT', note: 'المشاهد السماوية والهندسة الإسلامية والرسوم التفاعلية' },
   { name: 'adhan & moment-hijri', license: 'MIT', note: 'حساب مواقيت الصلاة العالمية والتقويم الهجري' },
-  { name: '@supabase/supabase-js & zustand', license: 'MIT', note: 'المصادقة الاختيارية والمزامنة السحابية وإدارة الحالة' },
+  { name: '@supabase/supabase-js & zustand', license: 'MIT', note: 'نبض الأمة الاختياري المجهول وإدارة الحالة المحلية (بلا حسابات)' },
   { name: 'lucide-react-native & nativewind', license: 'ISC / MIT', note: 'الأيقونات وتنسيق الواجهة' },
   { name: 'جرد الاعتماديات الشامل (node_modules)', license: '633 MIT • 41 ISC • 18 BSD • 13 Apache-2.0', note: 'خلوّ تام من رخص GPL/AGPL الخالصة (اعتماد BSD-3-Clause لـ node-forge)' },
 ];
@@ -48,7 +48,7 @@ export default function LicensesScreen() {
         </View>
 
         <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2">
-          <View className="flex-row-reverse items-center gap-2"><Headphones size={17} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-sm font-black">٢. التلاوات الصوتية (EveryAyah.com — 16 قارئاً)</Text></View>
+          <View className="flex-row-reverse items-center gap-2"><Headphones size={17} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-sm font-black">٢. التلاوات الصوتية (EveryAyah.com — {QURAN_RECITERS.length} قارئاً)</Text></View>
           <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-6">
             تُبث تلاوات الآيات وتُخزَّن مؤقتاً للاستماع الشخصي فقط عبر مشروع EveryAyah.com (ومصادر التلاوة المتصلة الموثقة) دون إتاحة حزم تحميل مجمّعة أو واجهة برمجية، مع احتفاظ كل قارئ أو ورثته بحقوقهم الأدبية والمادية:
           </Text>

@@ -33,6 +33,8 @@ export interface ThreeScenePropsPayload {
   isQuranPlaying?: boolean;
   isDuaWindow?: boolean;
   sunnahDone?: boolean;
+  dayProgressRatio?: number;
+  isRaining?: boolean;
 }
 
 export interface Nafsi3DStageHandle {
@@ -44,3 +46,6 @@ export interface Nafsi3DStageHandle {
 export interface Nafsi3DStageProps extends ThreeScenePropsPayload {
   onSceneTap: (target?: SceneInteractionTarget, whisper?: string) => void;
 }
+
+export type NafsiSerenityStageHandle = Nafsi3DStageHandle;
+export type NafsiSerenityStageProps = Omit<Nafsi3DStageProps, 'gender' | 'posture' | 'glbUrl'>;

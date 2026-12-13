@@ -1,6 +1,7 @@
 import { AppState, Platform } from 'react-native';
+import { consumeNativeCompletedTaskIdsAsync } from '@/modules/nafsi-adhan-alarm';
+import type { PropheticWindowId } from '@/types/phase2';
 import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
-import { flushCloudSyncIfNeededAsync } from '@/lib/cloudSync';
 import { computePropheticDaySnapshot, getDaysUntilRamadan } from '@/lib/propheticTimeEngine';
 import { prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
 import { getSurahAyahs, getSurahMeta } from '@/lib/quranDb';
@@ -142,11 +143,24 @@ export function startProactiveEngineLifecycle(): () => void {
     }, delay);
   };
 
+  const syncNativeTasks = () => {
+    void consumeNativeCompletedTaskIdsAsync().then((list) => {
+      const store = useNafsiStore.getState();
+      for (const entry of list) {
+        const [dKey, wId] = entry.split('|');
+        if (dKey && wId && !(store.completedWindowsByDate[dKey] ?? []).includes(wId as PropheticWindowId)) {
+          store.toggleWindowCompletion(dKey, wId as PropheticWindowId, 'إنجاز من التنبيه التفاعلي');
+        }
+      }
+    }).catch(() => {});
+  };
+  syncNativeTasks();
   scheduleNextBoundary();
   void runPredictiveWirdPrefetchAsync().catch(() => {});
 
   const sub = Platform.OS !== 'web' ? AppState.addEventListener('change', (st) => {
     if (st === 'active') {
+      syncNativeTasks();
       void rescheduleIfPermittedSilentAsync().catch(() => {});
       void runPredictiveWirdPrefetchAsync().catch(() => {});
       scheduleNextBoundary();
@@ -154,7 +168,6 @@ export function startProactiveEngineLifecycle(): () => void {
       clearBoundary();
       const page = useQuranStore.getState().lastPage;
       if (page >= 1) void checkAndAutoCompleteWirdOnPageAsync(page).catch(() => {});
-      void flushCloudSyncIfNeededAsync().catch(() => {});
     }
   }) : null;
 

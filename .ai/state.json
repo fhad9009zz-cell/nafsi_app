@@ -3,8 +3,8 @@
   "bundleId": "app.nafsi.serenity",
   "sdk": "Expo 58 (~58.1.3) / React Native 0.88.2 / React 19.3.0 / TS ~6.0.3",
   "last_verified_commit": "d26db607",
-  "last_updated": "2026-12-12",
-  "current_phase": 19.8,
+  "last_updated": "2026-12-13",
+  "current_phase": 20,
   "build_and_publish_locked": true,
   "phases": [
     {
@@ -100,6 +100,40 @@
       "id": 19.8,
       "name": "تطوير الختمة المرنة وسؤال وجواب أوفلاين وتصفية الرئيسية ومنهج التجويد الشامل",
       "status": "completed"
+    },
+    {
+      "id": 19.9,
+      "name": "المحاكي النبوي الحي وقسم الأحاديث الموثقة ومشاهد سؤال وجواب والتدقيق الإملائي",
+      "status": "completed"
+    },
+    {
+      "id": 20,
+      "name": "حزمة التطوير الشامل (المصادقة، موسوعة الحديث والبحث الشامل، التنقيح اللغوي، مسرح السكينة، والإشعارات التفاعلية)",
+      "status": "completed",
+      "notes": "الدفعات 1-3: مهلة 15ث وحارس useRef ومسار auth-callback في المصادقة، تأسيس data/hadiths.ts (36) وربطه بالبحث وإلغاء حد 36، التنقيح الأدبي، استبدال Nafsi3DStage بـ NafsiSerenityStage، ربط Chronometer وإشعارات المهام، وإزالة USE_FULL_SCREEN_INTENT."
+    },
+    {
+      "id": 20.1,
+      "name": "إلغاء الحسابات والبريد نهائياً (100% محلي)",
+      "status": "completed",
+      "notes": "حذف /auth و/auth-callback وuseAuthStore وcloudSync، وإزالة usesAppleSignIn وexpo-apple-authentication من app.json، والإبقاء على النسخ المحلي المشفر AES-256."
+    },
+    {
+      "id": 20.2,
+      "name": "تفريغ شاشة نفسي الرئيسية لإعادة التصميم حسب الأوقات",
+      "status": "completed",
+      "notes": "تفريغ app/(tabs)/index.tsx بالكامل بأمر المالك تمهيداً لتصميم واجهة جديدة متغيرة الأجواء حسب الوقت."
+    },
+    {
+      "id": 20.3,
+      "name": "الدفعة 3: شاشة الأذان الكاملة بالسحب وسؤال عشوائي + الإشعارات الأدبية المنزهة + أصوات v5",
+      "status": "completed"
+    },
+    {
+      "id": 20.4,
+      "name": "الدفعة 4: أيقونة المصحف 2026 + ترقية /welcome والأذونات + تنظيف التراخيص والخصوصية + جرد النواقص النهائي",
+      "status": "completed",
+      "notes": "تم إصلاح scripts/generate-icon-2026.mjs (ESM)، توليد الأيقونات الأربع، ترقية useAndroidAlarmReadiness وStartupPermissionsModal و/welcome، مواءمة licenses وprivacy وSTORE_LISTING، وكتابة docs/FINAL_READINESS_AUDIT.md."
     }
   ],
   "preview_apk_authorized_by_owner": true

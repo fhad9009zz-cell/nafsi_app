@@ -40,7 +40,7 @@ export function EvidenceModal({ visible, payload, onClose }: { visible: boolean;
         <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="w-full max-w-lg self-center rounded-3xl border overflow-hidden max-h-[85%]">
           <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-5 py-4 border-b">
             <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center"><X size={18} color={theme.textPrimary} /></Pressable>
-            <View className="flex-row items-center gap-2"><Text style={{ color: theme.textPrimary }} className="text-base font-bold">لماذا؟ (الدليل والتأصيل)</Text><BookOpen size={18} color={theme.sage} /></View>
+            <View className="flex-row items-center gap-2"><Text style={{ color: theme.textPrimary }} className="text-base font-bold">التأصيل الشرعي والدليل الموثق</Text><BookOpen size={18} color={theme.sage} /></View>
           </View>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
             <View style={{ backgroundColor: badge.bg }} className="self-end flex-row items-center gap-1.5 rounded-full px-3 py-1.5">

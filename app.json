@@ -17,8 +17,7 @@
         "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها.",
         "NSLocationWhenInUseUsageDescription": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة بدقة.",
         "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
-      },
-      "usesAppleSignIn": true
+      }
     },
     "android": {
       "package": "app.nafsi.serenity",
@@ -43,7 +42,8 @@
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.USE_EXACT_ALARM"
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT"
       ]
     },
     "web": {
@@ -102,7 +102,6 @@
           "faceIDPermission": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
         }
       ],
-      "expo-apple-authentication",
       "expo-asset",
       [
         "expo-splash-screen",

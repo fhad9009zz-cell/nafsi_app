@@ -351,6 +351,7 @@ export async function searchAllExploreSections(rawQuery: string): Promise<Explor
       });
     }
   }
+  
   const quranItems = results.filter((r) => r.scope === 'quran');
   const otherItems = results
     .filter((r) => r.scope !== 'quran')

@@ -7,7 +7,8 @@ export type HifzMaskMode = 'off' | 'first_word' | 'hidden';
 
 export interface QuranAudioCommand {
   nonce: number;
-  action: 'play' | 'pause' | 'resume' | 'stop';
+  action: 'play' | 'pause' | 'resume' | 'stop' | 'skip';
+  skipDelta?: 1 | -1;
   reciterId?: QuranReciterId;
   surah?: number;
   ayah?: number;
@@ -185,24 +186,14 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
     if (!isActive) return;
     if (!isPlaying) stopExternalAudioPreview();
     cmdSeq += 1;
-    set({
-      command: {
-        nonce: cmdSeq,
-        action: isPlaying ? 'pause' : 'resume',
-      },
-    });
+    set({ isPlaying: !isPlaying, command: { nonce: cmdSeq, action: isPlaying ? 'pause' : 'resume' } });
   },
 
   skipAyah: (direction) => {
-    const { isActive, activeAyah, reciterId, mode } = get();
+    const { isActive, activeAyah } = get();
     if (!isActive || !activeAyah) return;
-    void import('@/lib/quranDb').then(async ({ getAyahNeighbor }) => {
-      const neighbor = await getAyahNeighbor(activeAyah.surah, activeAyah.ayah, direction);
-      const latest = get();
-      if (!neighbor || !latest.isActive) return;
-      if (mode === 'single_ayah') latest.playSingleAyah(neighbor, reciterId);
-      else latest.startContinuousFrom(neighbor, reciterId);
-    }).catch(() => {});
+    cmdSeq += 1;
+    set({ command: { nonce: cmdSeq, action: 'skip', skipDelta: direction } });
   },
 
   stopAudio: () => {

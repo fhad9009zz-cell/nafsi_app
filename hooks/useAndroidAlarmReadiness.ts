@@ -54,6 +54,39 @@ export function useAndroidAlarmReadiness() {
     return () => sub.remove();
   }, [refreshReadiness]);
 
+  const requestNotificationsOnly = useCallback(async () => {
+    try {
+      const resp = await Notifications.requestPermissionsAsync();
+      const ok = isPermOk(resp);
+      setNotificationsGranted(ok);
+      if (!ok && resp && 'canAskAgain' in resp && resp.canAskAgain === false) {
+        await Linking.openSettings();
+      }
+      await refreshReadiness();
+      return ok;
+    } catch { await Linking.openSettings(); return false; }
+  }, [refreshReadiness]);
+
+  const requestExactAlarmOnly = useCallback(async () => {
+    try {
+      if (Platform.OS === 'ios') {
+        const ak = await requestNativeAdhanPermissionsAsync();
+        setAlarmKitAuthorized(ak);
+        await refreshReadiness();
+        return ak;
+      }
+      if (typeof Notifications.requestExactAlarmPermissionsAsync === 'function') {
+        const ok = isPermOk(await Notifications.requestExactAlarmPermissionsAsync());
+        if (ok) { setExactAlarmGranted(true); await refreshReadiness(); return true; }
+      }
+      try {
+        await IntentLauncher.startActivityAsync('android.settings.REQUEST_SCHEDULE_EXACT_ALARM', { data: 'package:app.nafsi.serenity' });
+      } catch { await Linking.openSettings(); }
+      await refreshReadiness();
+      return false;
+    } catch { await Linking.openSettings(); return false; }
+  }, [refreshReadiness]);
+
   const requestAllReadiness = useCallback(async () => {
     try {
       const notifOk = isPermOk(await Notifications.requestPermissionsAsync());
@@ -86,6 +119,6 @@ export function useAndroidAlarmReadiness() {
   return {
     notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, fullScreenIntentGranted,
     alarmVolume, alarmMaxVolume, dndFilter, alarmKitSupported, alarmKitAuthorized,
-    isChecking, refreshReadiness, requestAllReadiness, openBatteryOptimizationSettings, openFullScreenIntentSettings,
+    isChecking, refreshReadiness, requestAllReadiness, requestNotificationsOnly, requestExactAlarmOnly, openBatteryOptimizationSettings, openFullScreenIntentSettings,
   };
 }

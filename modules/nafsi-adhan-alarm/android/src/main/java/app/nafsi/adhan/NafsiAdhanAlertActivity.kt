@@ -1,49 +1,52 @@
 package app.nafsi.adhan
-
 import android.app.Activity
 import android.content.*
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.*
 import android.view.*
 import android.widget.*
+import kotlin.math.abs
 
 class NafsiAdhanAlertActivity : Activity() {
-  private val closeReceiver = object : BroadcastReceiver() {
-    override fun onReceive(context: Context?, intent: Intent?) { finish() }
-  }
-
+  private val closeReceiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { finish() } }
+  private data class QaItem(val q: String, val opts: List<String>, val ok: Int, val ref: String)
+  private val bank = listOf(
+    QaItem("ما السورة التي تعدل ثلث القرآن؟", listOf("سورة الإخلاص", "سورة الفلق", "سورة الكوثر"), 0, "صحيح البخاري 5013"),
+    QaItem("ما مسافة السفر لقصر الصلاة؟", listOf("نحو 20 كم", "نحو 80 كم فأكثر", "10 كم"), 1, "فتاوى ابن باز 12/263"),
+    QaItem("ما علامة الوقف اللازم بالمصحف؟", listOf("ج", "صلى", "مـ"), 2, "مصحف المدينة المنورة"),
+    QaItem("من آيات الفطرة في الرد على الملاحدة؟", listOf("أم خلقوا من غير شيء أم هم الخالقون", "لا يوجد دليل", "المصادفة"), 0, "سورة الطور: 35"),
+    QaItem("ما الحكمة في محو (رسول الله) يوم الحديبية؟", listOf("الخوف", "تغليب المصلحة العظمى للصلح", "الشك"), 1, "صحيح البخاري 2698"),
+    QaItem("ما حكم صلاة الضحى؟", listOf("تجزئ عن صدقة 360 مفصلاً", "واجبة", "مكروهة"), 0, "صحيح مسلم 720")
+  )
+  private fun stopAndClose() { NafsiAdhanService.stopNow(this); finish() }
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-    @Suppress("DEPRECATION")
-    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
     volumeControlStream = AudioManager.STREAM_ALARM
     val title = intent?.getStringExtra("title") ?: "حان الآن موعد الصلاة"
     val body = intent?.getStringExtra("body") ?: "حيّ على الصلاة — ردد الأذان ثم اسأل الله الوسيلة"
-
-    val root = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#0B1412")); setPadding(64, 64, 64, 64)
-    }
-    root.addView(TextView(this).apply { text = "تطبيق أفق التزكية — الأذان"; setTextColor(Color.parseColor("#D4AF37")); textSize = 15f; gravity = Gravity.CENTER })
-    root.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 26f; gravity = Gravity.CENTER; setPadding(0, 28, 0, 16) })
-    root.addView(TextView(this).apply { text = body; setTextColor(Color.parseColor("#C7D3CE")); textSize = 15f; gravity = Gravity.CENTER; setPadding(0, 0, 0, 48) })
-    root.addView(Button(this).apply {
-      text = "إيقاف الأذان"; textSize = 18f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#2E6F5E")); setPadding(48, 32, 48, 32)
-      setOnClickListener { NafsiAdhanService.stopNow(this@NafsiAdhanAlertActivity); finish() }
-    })
-    root.addView(TextView(this).apply { text = "يمكنك الإيقاف أيضاً بمسح الإشعار أو خفض الصوت"; setTextColor(Color.parseColor("#8FA39B")); textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 28, 0, 0) })
-    setContentView(root)
-    if (Build.VERSION.SDK_INT >= 33) registerReceiver(closeReceiver, IntentFilter(NafsiAlarmStore.ACTION_CLOSE_UI), Context.RECEIVER_NOT_EXPORTED)
-    else @Suppress("DEPRECATION") registerReceiver(closeReceiver, IntentFilter(NafsiAlarmStore.ACTION_CLOSE_UI))
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#091411")); setPadding(44, 44, 44, 44); setOnClickListener { stopAndClose() } }
+    val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(44, 48, 44, 44); background = GradientDrawable().apply { setColor(Color.parseColor("#12231E")); cornerRadius = 48f; setStroke(3, Color.parseColor("#D4AF37")) } }
+    var downX = 0f
+    card.setOnTouchListener { v, ev -> when (ev.actionMasked) { MotionEvent.ACTION_DOWN -> { downX = ev.rawX; false }; MotionEvent.ACTION_MOVE -> { val dx = ev.rawX - downX; v.translationX = dx; v.alpha = (1f - abs(dx) / 700f).coerceIn(0.25f, 1f); abs(dx) > 18f }; MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { val dx = ev.rawX - downX; if (abs(dx) > 160f) { stopAndClose(); true } else { v.animate().translationX(0f).alpha(1f).setDuration(160).start(); false } }; else -> false } }
+    card.addView(TextView(this).apply { text = "أفق التزكية — نداء الصلاة"; setTextColor(Color.parseColor("#D4AF37")); textSize = 14f; gravity = Gravity.CENTER })
+    card.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 24f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 8) })
+    card.addView(TextView(this).apply { text = body; setTextColor(Color.parseColor("#C7D3CE")); textSize = 14f; gravity = Gravity.CENTER; setPadding(0, 0, 0, 24) })
+    val item = bank[(System.currentTimeMillis() % bank.size).toInt()]
+    val qaBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 24, 28, 24); background = GradientDrawable().apply { setColor(Color.parseColor("#18302A")); cornerRadius = 32f } }
+    qaBox.addView(TextView(this).apply { text = "سؤال عشوائي: ${item.q}"; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.END; setPadding(0, 0, 0, 14) })
+    val refTv = TextView(this).apply { text = ""; setTextColor(Color.parseColor("#7CD4B5")); textSize = 12f; gravity = Gravity.END; visibility = View.GONE; setPadding(0, 12, 0, 0) }
+    val btns = mutableListOf<Button>()
+    item.opts.forEachIndexed { i, opt -> val b = Button(this).apply { text = opt; textSize = 13f; setTextColor(Color.WHITE); background = GradientDrawable().apply { setColor(Color.parseColor("#22423A")); cornerRadius = 24f }; setOnClickListener { btns.forEachIndexed { j, bt -> (bt.background as? GradientDrawable)?.setColor(Color.parseColor(if (j == item.ok) "#2E6F5E" else if (j == i) "#9E473A" else "#22423A")) }; refTv.text = "المرجع: ${item.ref}"; refTv.visibility = View.VISIBLE } }; btns.add(b); qaBox.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12 }) }
+    qaBox.addView(refTv); card.addView(qaBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 24 })
+    card.addView(Button(this).apply { text = "إيقاف الأذان والإغلاق"; textSize = 16f; setTextColor(Color.WHITE); background = GradientDrawable().apply { setColor(Color.parseColor("#2E6F5E")); cornerRadius = 28f }; setPadding(36, 22, 36, 22); setOnClickListener { stopAndClose() } })
+    card.addView(TextView(this).apply { text = "اسحب يميناً أو يساراً أو اضغط الخلفية للإغلاق السريع"; setTextColor(Color.parseColor("#8FA39B")); textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 0) })
+    root.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)); setContentView(root)
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(closeReceiver, IntentFilter(NafsiAlarmStore.ACTION_CLOSE_UI), Context.RECEIVER_NOT_EXPORTED) else @Suppress("DEPRECATION") registerReceiver(closeReceiver, IntentFilter(NafsiAlarmStore.ACTION_CLOSE_UI))
   }
-
-  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-    if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_MUTE)) {
-      NafsiAdhanService.stopNow(this); finish(); return true
-    }
-    return super.dispatchKeyEvent(event)
-  }
-
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean { if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_MUTE)) { stopAndClose(); return true }; return super.dispatchKeyEvent(event) }
   override fun onDestroy() { runCatching { unregisterReceiver(closeReceiver) }; super.onDestroy() }
 }

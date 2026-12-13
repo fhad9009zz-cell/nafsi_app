@@ -6,109 +6,36 @@ import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNafsiTheme } from '@/constants/theme';
 
+function TabPill({ focused, children, bg, border }: { focused: boolean; children: React.ReactNode; bg: string; border: string }) {
+  return (
+    <View style={{ backgroundColor: focused ? bg : 'transparent', borderColor: focused ? border : 'transparent' }} className="w-11 h-7 rounded-full border items-center justify-center">
+      {children}
+    </View>
+  );
+}
+
 export default function TabsLayout() {
   const theme = useNafsiTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-
+  const bottomPad = Math.max(insets.bottom, 8);
   return (
     <Tabs
       screenOptions={{
-        headerShown: false,
-        lazy: true,
-        freezeOnBlur: false,
-        animation: 'fade',
+        headerShown: false, lazy: true, freezeOnBlur: false, animation: 'fade',
         sceneStyle: { backgroundColor: theme.background },
-        tabBarActiveTintColor: theme.tabActive,
-        tabBarInactiveTintColor: theme.tabInactive,
-        tabBarStyle: {
-          backgroundColor: theme.tabBarBg,
-          borderTopColor: theme.tabBarBorder,
-          borderTopWidth: 1,
-          height: 66 + insets.bottom,
-          paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 6,
-        },
-        tabBarItemStyle: {
-          paddingVertical: 2,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          lineHeight: 16,
-          fontWeight: '700',
-        },
+        tabBarActiveTintColor: theme.tabActive, tabBarInactiveTintColor: theme.tabInactive,
+        tabBarAllowFontScaling: false,
+        tabBarStyle: { backgroundColor: theme.tabBarBg, borderTopColor: theme.tabBarBorder, borderTopWidth: 1, height: 64 + bottomPad, paddingBottom: bottomPad, paddingTop: 6, paddingHorizontal: 4 },
+        tabBarItemStyle: { paddingVertical: 2, justifyContent: 'center' },
+        tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
       }}
     >
-      <Tabs.Screen
-        name="quran-tab"
-        options={{
-          title: 'القرآن',
-          tabBarIcon: ({ color, size }) => (
-            <View
-              style={{
-                backgroundColor: theme.goldSoftBg,
-                borderColor: theme.gold,
-              }}
-              className="w-10 h-7 rounded-full border items-center justify-center"
-            >
-              <BookOpen color={theme.gold ?? color} size={size - 2} />
-            </View>
-          ),
-        }}
-        listeners={{
-          tabPress: (e) => {
-            e.preventDefault();
-            if (Platform.OS !== 'web') {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-                () => {}
-              );
-            }
-            router.push('/quran');
-          },
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'الاكتشاف',
-          tabBarIcon: ({ color, size }) => (
-            <Compass color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'نفسي',
-          tabBarIcon: ({ color, size, focused }) => (
-            <View
-              style={{
-                backgroundColor: focused
-                  ? theme.sageSoftBg
-                  : theme.surfaceElevated,
-                borderColor: focused ? theme.sage : theme.border,
-              }}
-              className="w-10 h-7 rounded-full border items-center justify-center"
-            >
-              <Sparkles color={focused ? theme.sage : color} size={size - 1} />
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="majalis"
-        options={{
-          title: 'سؤال وجواب',
-          tabBarIcon: ({ color, size }) => <HelpCircle color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'أنا',
-          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
-        }}
-      />
+      <Tabs.Screen name="quran-tab" options={{ title: 'القرآن', tabBarIcon: ({ color, focused }) => <TabPill focused={focused} bg={theme.goldSoftBg} border={theme.gold}><BookOpen color={focused ? theme.gold : color} size={19} /></TabPill> }} listeners={{ tabPress: (e) => { e.preventDefault(); if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); router.push('/quran'); } }} />
+      <Tabs.Screen name="explore" options={{ title: 'الاكتشاف', tabBarIcon: ({ color, focused }) => <TabPill focused={focused} bg={theme.sageSoftBg} border={theme.sage}><Compass color={focused ? theme.sage : color} size={19} /></TabPill> }} />
+      <Tabs.Screen name="index" options={{ title: 'نفسي', tabBarIcon: ({ color, focused }) => <TabPill focused={focused} bg={theme.sageSoftBg} border={theme.sage}><Sparkles color={focused ? theme.sage : color} size={19} /></TabPill> }} />
+      <Tabs.Screen name="majalis" options={{ title: 'سؤال وجواب', tabBarIcon: ({ color, focused }) => <TabPill focused={focused} bg={theme.sageSoftBg} border={theme.sage}><HelpCircle color={focused ? theme.sage : color} size={19} /></TabPill> }} />
+      <Tabs.Screen name="profile" options={{ title: 'أنا', tabBarIcon: ({ color, focused }) => <TabPill focused={focused} bg={theme.sageSoftBg} border={theme.sage}><User color={focused ? theme.sage : color} size={19} /></TabPill> }} />
     </Tabs>
   );
 }

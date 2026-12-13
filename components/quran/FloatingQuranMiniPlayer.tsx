@@ -25,12 +25,12 @@ export function FloatingQuranMiniPlayer() {
   const stopAudio = useQuranAudioStore((s) => s.stopAudio);
 
   const firstSeg = segments[0];
-  if (!isActive || !activeAyah || firstSeg === 'quran' || firstSeg === 'welcome' || firstSeg === 'auth' || firstSeg === 'auth-callback') {
+  if (!isActive || !activeAyah || firstSeg === 'quran' || firstSeg === 'welcome') {
     return null;
   }
 
   const inTabs = firstSeg === '(tabs)';
-  const bottomOffset = inTabs ? 68 + insets.bottom : 14 + insets.bottom;
+  const bottomOffset = inTabs ? 70 + Math.max(insets.bottom, 8) : 14 + insets.bottom;
   const surahName = getSurahMeta(activeAyah.surah).name;
   const reciterLabel = getReciterMeta(reciterId).label;
 
@@ -131,7 +131,7 @@ export function FloatingQuranMiniPlayer() {
               style={{ color: theme.textMuted }}
               className="text-[10px]"
             >
-              {reciterLabel} • اضغط للرجوع للآية
+              {reciterLabel} • الانتقال إلى موضع القراءة
             </Text>
           </View>
           <View

@@ -154,7 +154,7 @@ export default function ProphetsAndHadithScreen() {
             <View style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2">
               <View className="flex-row items-center gap-2">
                 <AlertTriangle size={16} color={theme.gold} />
-                <Text style={{ color: theme.gold }} className="text-xs font-black text-right flex-1">الميزان السلفي في الإسرائيليات (فتاوى ابن باز)</Text>
+                <Text style={{ color: theme.gold }} className="text-xs font-black text-right flex-1">الميزان الشرعي في مرويات أهل الكتاب (الإسرائيليات — فتاوى ابن باز)</Text>
               </View>
               {ISRAILIYYAT_THREE_RULES.map((r) => (
                 <View key={r.id} style={{ backgroundColor: theme.surface }} className="rounded-2xl p-3 gap-1">

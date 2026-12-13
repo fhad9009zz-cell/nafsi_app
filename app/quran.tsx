@@ -23,7 +23,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuranEntranceVeil } from '@/components/quran/QuranEntranceVeil';
 import {
   AyahCardItem,
@@ -70,6 +70,7 @@ import type { MushafViewMode, QuranAyahRecord, TajweedPaletteId, TajweedSpan, Wa
 
 export default function QuranMushafScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string; modal?: string; thematic?: string; wirdMin?: string; wirdMax?: string }>();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const ayahOffsetsRef = useRef<Map<string, number>>(new Map());
@@ -92,6 +93,15 @@ export default function QuranMushafScreen() {
   const tajweedPalette = useQuranStore((s) => s.tajweedPalette);
   const tajweedUnderlines = useQuranStore((s) => s.tajweedUnderlines);
   const hasSeenTajweedNotice = useQuranStore((s) => s.hasSeenTajweedNotice);
+  const hideQuickTools = useQuranStore((s) => s.hideQuickTools);
+  const hidePlayerBar = useQuranStore((s) => s.hidePlayerBar);
+  const hideBottomNav = useQuranStore((s) => s.hideBottomNav);
+  const hideWaqfFooter = useQuranStore((s) => s.hideWaqfFooter);
+  const toggleHideQuickTools = useQuranStore((s) => s.toggleHideQuickTools);
+  const toggleHidePlayerBar = useQuranStore((s) => s.toggleHidePlayerBar);
+  const toggleHideBottomNav = useQuranStore((s) => s.toggleHideBottomNav);
+  const toggleHideWaqfFooter = useQuranStore((s) => s.toggleHideWaqfFooter);
+  const setAllReaderBarsHidden = useQuranStore((s) => s.setAllReaderBarsHidden);
 
   const setLastPosition = useQuranStore((s) => s.setLastPosition);
   const toggleBookmarkPage = useQuranStore((s) => s.toggleBookmarkPage);
@@ -156,6 +166,7 @@ export default function QuranMushafScreen() {
   const [immersiveHidden, setImmersiveHidden] = useState(false);
   const [showTajweedNoticeBanner, setShowTajweedNoticeBanner] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [waqfExpanded, setWaqfExpanded] = useState(false);
   const [wirdModalOpen, setWirdModalOpen] = useState(false);
   const [thematicBarExpanded, setThematicBarExpanded] = useState(true);
   const [wirdDoneToast, setWirdDoneToast] = useState(false);
@@ -516,11 +527,11 @@ export default function QuranMushafScreen() {
       ) : (
         <Pressable
           onPress={() => setImmersiveHidden(false)}
-          style={{ backgroundColor: paperSurface, borderColor: borderCol }}
-          className="self-start ml-3 mt-2 rounded-full border px-3 py-1 flex-row items-center gap-1"
+          style={{ position: 'absolute', top: Math.max(8, insets.top + 4), left: 10, zIndex: 40, backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.82 }}
+          className="rounded-full border px-3 py-1 flex-row items-center gap-1"
         >
           <Eye size={13} color={accentSage} />
-          <Text style={{ color: mutedInk }} className="text-[10px] font-bold">إظهار الأدوات • ص {currentPage}</Text>
+          <Text style={{ color: mutedInk }} className="text-[10px] font-bold">إظهار • ص {currentPage}</Text>
         </Pressable>
       )}
 
@@ -538,7 +549,7 @@ export default function QuranMushafScreen() {
         >
           <ArrowRight size={14} color="#101413" />
           <Text style={{ color: '#101413' }} className="text-xs font-bold">
-            عودة إلى: {quranReturnContext.titleAr}
+            استئناف القراءة من: {quranReturnContext.titleAr}
           </Text>
         </Pressable>
       ) : null}
@@ -551,7 +562,7 @@ export default function QuranMushafScreen() {
         >
           <Navigation size={14} color="#FFFFFF" />
           <Text className="text-white text-xs font-bold">
-            الرجوع للآية المقروءة: {getSurahMeta(playingAyah.surah).name} • آية {playingAyah.ayah} (ص {playingAyah.page})
+            استئناف التلاوة من: {getSurahMeta(playingAyah.surah).name} • آية {playingAyah.ayah} (ص {playingAyah.page})
           </Text>
         </Pressable>
       ) : null}
@@ -747,7 +758,7 @@ export default function QuranMushafScreen() {
           <Animated.View style={[{ flex: 1 }, pageSlideStyle]}>
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 16 }}
+              contentContainerStyle={immersiveHidden ? { flexGrow: 1, paddingHorizontal: 4, paddingTop: Math.max(8, insets.top + 2), paddingBottom: Math.max(8, insets.bottom + 4) } : { flexGrow: 1, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 8 }}
               showsVerticalScrollIndicator={false}
             >
               <View
@@ -757,7 +768,7 @@ export default function QuranMushafScreen() {
                   borderColor: accentGold,
                   backgroundColor: activeTheme.frameBg,
                 }}
-                className="rounded-3xl border px-4 py-5"
+                className={isOpeningFullFrame ? "rounded-3xl border-2 px-3 py-4" : "rounded-3xl border px-2.5 py-3"}
               >
                 <View>
                   {sections.map((section) => {
@@ -766,7 +777,7 @@ export default function QuranMushafScreen() {
                     const isFatihah = section.surah === 1;
                     const fatihahBismillah = isFatihah ? section.ayahs[0] : null;
                     const displayAyahs = isFatihah ? section.ayahs.slice(1) : section.ayahs;
-                    const effectiveSize = isOpeningFullFrame ? Math.min(30, fontSize + 3) : fontSize;
+                    const effectiveSize = isOpeningFullFrame ? Math.min(34, fontSize + (immersiveHidden ? 7 : 5)) : fontSize;
                     const mushafSegments: SkiaAyahSegment[] = displayAyahs.map((ayah) => {
                       const isHighlighted =
                         (focusedTarget?.surah === ayah.surah && focusedTarget?.ayah === ayah.ayah) ||
@@ -917,12 +928,13 @@ export default function QuranMushafScreen() {
                     </Pressable>
                   ) : null}
 
-                  {pageWaqfMarks.length > 0 ? (
-                    <View style={{ borderTopColor: borderCol }} className="mt-2 pt-3 border-t">
-                      <Text style={{ color: mutedInk }} className="text-[11px] font-bold text-right mb-2">
-                        علامات الوقف والسكت في الصفحة (اضغط للبيان):
-                      </Text>
-                      <View className="flex-row-reverse flex-wrap gap-1.5">
+                  {!immersiveHidden && !hideWaqfFooter && pageWaqfMarks.length > 0 ? (
+                    <View style={{ borderTopColor: borderCol }} className="mt-2 pt-2 border-t">
+                      <Pressable onPress={() => setWaqfExpanded((v) => !v)} className="flex-row-reverse items-center justify-between py-1">
+                        <Text style={{ color: mutedInk }} className="text-[11px] font-bold">علامات الوقف في الصفحة ({pageWaqfMarks.length})</Text>
+                        <Text style={{ color: accentGold }} className="text-[10px] font-bold">{waqfExpanded ? 'إخفاء ▲' : 'عرض ▼'}</Text>
+                      </Pressable>
+                      {waqfExpanded ? (<><View className="flex-row-reverse flex-wrap gap-1.5 mt-1.5">
                         {pageWaqfMarks.map((mark) => {
                           const active = activePageWaqf?.id === mark.id;
                           return (
@@ -939,18 +951,16 @@ export default function QuranMushafScreen() {
                           );
                         })}
                       </View>
-                      {activePageWaqf ? (
-                        <View style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="mt-2.5 rounded-2xl border p-3">
+                      {activePageWaqf && waqfExpanded ? (
+                        <View style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="mt-2 rounded-2xl border p-2.5">
                           <Text style={{ color: inkColor }} className="text-xs font-bold text-right mb-1">{activePageWaqf.rulingAr}</Text>
                           <Text style={{ color: accentSage }} className="text-[11px] font-semibold text-right leading-5">{activePageWaqf.interactiveTipAr}</Text>
                         </View>
                       ) : null}
+                      </>) : null}
                     </View>
                   ) : null}
-
-                  <Text style={{ color: mutedInk }} className="text-center text-[11px] font-semibold mt-3">
-                    اسحب يميناً أو يساراً للتنقل • {tajweedEnabled ? 'اضغط كلمة ملونة لحكم التجويد أو الآية للتفسير' : 'اضغط أي آية للتفسير والوقف'}
-                  </Text>
+                  {!immersiveHidden && !hideWaqfFooter ? <Text style={{ color: mutedInk }} className="text-center text-[10px] font-semibold mt-2">اسحب للتنقل • {tajweedEnabled ? 'اضغط كلمة للتجويد أو آية للتفسير' : 'اضغط آية للتفسير'}</Text> : null}
                 </View>
               </View>
             </ScrollView>
@@ -983,9 +993,9 @@ export default function QuranMushafScreen() {
         </View>
       ) : null}
 
-      {!immersiveHidden ? (
-        <View style={{ borderTopColor: borderCol, backgroundColor: paperBg }} className="border-t px-3 pt-2 pb-2.5 gap-2">
-          <View style={{ borderColor: borderCol, backgroundColor: paperSurface }} className="flex-row-reverse items-center justify-between rounded-2xl border px-2.5 py-1.5 gap-1.5">
+      {!immersiveHidden && (!hideQuickTools || !hidePlayerBar || !hideBottomNav) ? (
+        <View style={{ borderTopColor: borderCol, backgroundColor: paperBg }} className="border-t px-3 pt-1.5 pb-2 gap-1.5">
+          {!hideQuickTools ? <View style={{ borderColor: borderCol, backgroundColor: paperSurface }} className="flex-row-reverse items-center justify-between rounded-2xl border px-2.5 py-1.5 gap-1.5">
             <Pressable onPress={handleCycleHifzMask} style={{ backgroundColor: isHifzMasked ? accentSage : paperBg, borderColor: isHifzMasked ? accentSage : borderCol }} className="rounded-xl border px-2.5 py-1">
               <Text style={{ color: isHifzMasked ? '#FFFFFF' : inkColor }} className="text-[11px] font-bold">التسميع</Text>
             </Pressable>
@@ -1000,8 +1010,8 @@ export default function QuranMushafScreen() {
             <Pressable onPress={() => setIsThemePickerOpen(true)} style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border px-2.5 py-1">
               <Text style={{ color: inkColor }} className="text-[11px] font-bold">ألوان الصفحة</Text>
             </Pressable>
-          </View>
-          <QuranPagePlayerBar
+          </View> : null}
+          {!hidePlayerBar ? <QuranPagePlayerBar
             ayahs={pageAyahs}
             selectedAyah={selectedAyah ?? focusedAyahRecord}
             paperSurface={paperSurface}
@@ -1009,9 +1019,8 @@ export default function QuranMushafScreen() {
             mutedInk={mutedInk}
             accentSage={accentSage}
             accentGold={accentGold}
-          />
-
-          <View style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }} className="items-center justify-between gap-2">
+          /> : null}
+          {!hideBottomNav ? <View style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }} className="items-center justify-between gap-2">
             <Pressable onPress={() => stepSection(-1)} style={{ backgroundColor: paperSurface }} className="flex-row items-center gap-1 rounded-xl px-3.5 py-2">
               <ChevronRight size={16} color={inkColor} />
               <Text style={{ color: inkColor }} className="text-xs font-bold">السابقة</Text>
@@ -1026,7 +1035,7 @@ export default function QuranMushafScreen() {
               <Text style={{ color: inkColor }} className="text-xs font-bold">التالية</Text>
               <ChevronLeft size={16} color={inkColor} />
             </Pressable>
-          </View>
+          </View> : null}
         </View>
       ) : null}
 
@@ -1065,6 +1074,11 @@ export default function QuranMushafScreen() {
         viewModeLabel={VIEW_MODE_LABELS[viewMode]} onCycleViewMode={() => setViewMode(VIEW_MODE_CYCLE[viewMode])}
         onOpenTajweedGuide={() => setGuideOpen(true)} onOpenThemes={() => setIsThemePickerOpen(true)}
         onOpenWirdPlanner={() => setWirdModalOpen(true)} onOpenTajweedJourney={() => router.push('/tajweed' as never)}
+        hideQuickTools={hideQuickTools} onToggleHideQuickTools={toggleHideQuickTools}
+        hidePlayerBar={hidePlayerBar} onToggleHidePlayerBar={toggleHidePlayerBar}
+        hideBottomNav={hideBottomNav} onToggleHideBottomNav={toggleHideBottomNav}
+        hideWaqfFooter={hideWaqfFooter} onToggleHideWaqfFooter={toggleHideWaqfFooter}
+        onSetAllBarsHidden={setAllReaderBarsHidden} onEnterImmersive={() => { setOptionsOpen(false); setImmersiveHidden(true); }}
         onClose={() => setOptionsOpen(false)}
       />
 
