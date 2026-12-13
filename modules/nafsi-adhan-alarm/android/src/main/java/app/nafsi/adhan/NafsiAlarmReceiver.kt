@@ -38,7 +38,7 @@ class NafsiBootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val act = intent.action ?: return
     if (act == Intent.ACTION_BOOT_COMPLETED || act == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
-      act == Intent.ACTION_MY_PACKAGE_REPLACED || act == Intent.ACTION_TIMEZONE_CHANGED || act == Intent.ACTION_TIME_SET) {
+      act == Intent.ACTION_MY_PACKAGE_REPLACED || act == Intent.ACTION_TIMEZONE_CHANGED || act == Intent.ACTION_TIME_CHANGED) {
       runCatching { NafsiAlarmStore.rescheduleStored(context) }
     }
   }
