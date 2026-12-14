@@ -13,7 +13,7 @@ export function SkiaAtmosphere({ width, height, phase, evolutionLevel, auraBoost
   }), [auraBoost, evolutionLevel, height, palette, width]);
 
   return (
-    <View style={[StyleSheet.absoluteFill, { width, height }]} pointerEvents="none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Canvas style={{ width, height }}>
         {SKY_ATMOSPHERE_EFFECT ? <Fill><Shader source={SKY_ATMOSPHERE_EFFECT} uniforms={skyUniforms} /></Fill>
           : <Rect x={0} y={0} width={width} height={height}><LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={[palette.top, palette.mid, palette.bottom]} /></Rect>}

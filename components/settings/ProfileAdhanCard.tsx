@@ -63,8 +63,8 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setVoiceRemindersEnabled = useAppPrefsStore((s) => s.setVoiceRemindersEnabled);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [oemGuideOpen, setOemGuideOpen] = useState(false);
-  const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored } = useAndroidAlarmReadiness();
-  const adhanReady = notificationsGranted && exactAlarmGranted && batteryOptimizationIgnored;
+  const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, overlayGranted, fullScreenIntentGranted, openOverlaySettings, openFullScreenIntentSettings } = useAndroidAlarmReadiness();
+  const adhanReady = notificationsGranted && exactAlarmGranted && batteryOptimizationIgnored && overlayGranted && fullScreenIntentGranted;
   const previewPlayer = useAudioPlayer(null);
   const isPreviewPlaying = useAudioPlayerStatus(previewPlayer).playing;
 
@@ -186,6 +186,8 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
           {adhanReady ? 'مُؤمَّن ✓' : 'مراجعة'}
         </Text>
       </Pressable>
+      {!overlayGranted ? <Pressable onPress={() => { void openOverlaySettings(); }} style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border px-3 py-2"><Text style={{ color: theme.coral }} className="text-[11px] font-black text-right">تنبيه: فعّل إذن «الظهور في الأعلى» ليظهر نداء الأذان فوق التطبيقات ↗</Text></Pressable> : null}
+      {!fullScreenIntentGranted ? <Pressable onPress={() => { void openFullScreenIntentSettings(); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border px-3 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-black text-right">فعّل إذن «ملء الشاشة» لفتح الأذان عند قفل الهاتف ↗</Text></Pressable> : null}
       <OemAdhanGuideModal visible={oemGuideOpen} onClose={() => setOemGuideOpen(false)} />
     </View>
   );

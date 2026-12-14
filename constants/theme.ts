@@ -14,7 +14,7 @@ export {
 
 export function resolveNafsiPalette(appThemeId: AppThemeId, systemScheme: 'light' | 'dark' | null | undefined): NafsiThemePalette {
   if (appThemeId === 'auto_system') return systemScheme === 'dark' ? NAFSI_DARK_PALETTE : NAFSI_LIGHT_PALETTE;
-  return NAFSI_THEME_PRESETS[appThemeId] ?? NAFSI_DARK_PALETTE;
+  return NAFSI_THEME_PRESETS[appThemeId] ?? NAFSI_LIGHT_PALETTE;
 }
 
 export function useNafsiCardShapeClass(): string {

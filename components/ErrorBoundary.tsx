@@ -50,7 +50,7 @@ export class ErrorBoundary extends Component<
               تم عزل خلل مؤقت تلقائياً
             </Text>
             <Text className="text-sm text-slate-600 dark:text-slate-300 text-center leading-6 mb-5">
-              حرصاً على سلاسة تجربتك في تطبيق «أفق التزكية»، تم إيقاف هذا الجزء مؤقتاً
+              حرصاً على سلاسة تجربتك في تطبيق «صحبة القرآن»، تم إيقاف هذا الجزء مؤقتاً
               ولم تتأثر بياناتك المحلية.
             </Text>
             {this.state.errorMessage ? (

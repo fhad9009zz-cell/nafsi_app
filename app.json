@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "أفق التزكية",
+    "name": "صحبة القرآن",
     "slug": "nafsi",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -37,7 +37,8 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "ACCESS_COARSE_LOCATION",
         "USE_BIOMETRIC",
-        "USE_FINGERPRINT"
+        "USE_FINGERPRINT",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

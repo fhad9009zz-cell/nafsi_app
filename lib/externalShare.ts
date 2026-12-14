@@ -26,7 +26,7 @@ async function runNativeShareAsync(titleAr: string, messageAr: string): Promise<
 export async function shareAppReferralAsync(customIntroAr?: string): Promise<ExternalShareResult> {
   const url = getStoreShareUrl();
   const intro = customIntroAr?.trim() ||
-    'أنصحك بتطبيق «أفق التزكية» للقرآن الكريم والأذان والأذكار الموثقة والتزكية اليومية، خالٍ من الإعلانات:';
+    'أنصحك بتطبيق «صحبة القرآن» للقرآن الكريم والأذان والأذكار الموثقة والتزكية اليومية، خالٍ من الإعلانات:';
   const message = `${intro}\n${url}`;
 
   try {
@@ -42,9 +42,9 @@ export async function shareAppReferralAsync(customIntroAr?: string): Promise<Ext
 
 export async function shareWirdOrStreakAsync(summaryAr: string): Promise<ExternalShareResult> {
   const url = getStoreShareUrl();
-  const message = `${summaryAr.trim()}\n\nشاركني الهمة في تطبيق «أفق التزكية»:\n${url}`;
+  const message = `${summaryAr.trim()}\n\nشاركني الهمة في تطبيق «صحبة القرآن»:\n${url}`;
   try {
-    const result = await runNativeShareAsync('مشاركة إنجاز في أفق التزكية', message);
+    const result = await runNativeShareAsync('مشاركة إنجاز في صحبة القرآن', message);
     if (result.shared) {
       useNafsiStore.getState().recordShareGood();
     }
@@ -62,7 +62,7 @@ export async function shareMajlisInviteAsync(
   const cleanCode = roomCode.trim();
   const url = getStoreShareUrl();
   const message =
-    `أدعوك إلى مجلس تدارس وتنافس نافع (${modeLabelAr}) في تطبيق «أفق التزكية».\n` +
+    `أدعوك إلى مجلس تدارس وتنافس نافع (${modeLabelAr}) في تطبيق «صحبة القرآن».\n` +
     `رمز الغرفة: ${cleanCode}\n${url}`;
 
   if (preferWhatsApp) {
@@ -80,7 +80,7 @@ export async function shareMajlisInviteAsync(
   }
 
   try {
-    const result = await runNativeShareAsync('دعوة مجلس علم في أفق التزكية', message);
+    const result = await runNativeShareAsync('دعوة مجلس علم في صحبة القرآن', message);
     if (result.shared) {
       useNafsiStore.getState().recordShareGood();
     }

@@ -45,8 +45,8 @@ export function StartupPermissionsModal({ visible, onDone }: Props) {
             <>
               <View className="items-center gap-2">
                 <View style={{ backgroundColor: theme.sageSoftBg }} className="w-14 h-14 rounded-3xl items-center justify-center"><Sparkles size={28} color={theme.sage} /></View>
-                <Text style={{ color: theme.textPrimary }} className="text-lg font-black text-center">أهلاً بك في «أفق التزكية»</Text>
-                <Text style={{ color: theme.textSecondary }} className="text-xs text-center leading-5">مصحف المدينة بـ ${QURAN_RECITERS.length} قارئاً وتجويداً وتفسيراً، محاكي اليوم النبوي، وأذكار صحيحة — أوفلاين 100% وبلا إعلانات.</Text>
+                <Text style={{ color: theme.textPrimary }} className="text-lg font-black text-center">أهلاً بك في «صحبة القرآن»</Text>
+                <Text style={{ color: theme.textSecondary }} className="text-xs text-center leading-5">مصحف المدينة بـ {QURAN_RECITERS.length} قارئاً وتجويداً وتفسيراً، محاكي اليوم النبوي، وأذكار صحيحة — أوفلاين 100% وبلا إعلانات.</Text>
               </View>
               <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-3 gap-1">
                 <Text style={{ color: theme.sage }} className="text-xs font-black text-right">ميثاق الخصوصية منذ اللحظة الأولى</Text>

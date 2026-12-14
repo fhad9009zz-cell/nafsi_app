@@ -157,7 +157,7 @@ export async function triggerTestAdhanNotification(muezzin: MuezzinChoice): Prom
   if (!(await ensureAdhanPermissionsAndChannel(muezzin, true))) return false;
   await Notifications.scheduleNotificationAsync({
     identifier: 'nafsi-adhan-test',
-    content: { title: `تجربة ${meta.labelAr} — أفق التزكية`, body: 'قناة الأذان تعمل بنقاء.', sound: Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile },
+    content: { title: `تجربة ${meta.labelAr} — صحبة القرآن`, body: 'قناة الأذان تعمل بنقاء.', sound: Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, ...(Platform.OS === 'android' ? { channelId: meta.channelId } : {}) },
   });
   return true;
@@ -170,37 +170,37 @@ const DAILY_TASK_PROMPTS = [
   'ألا بذكر الله تطمئن القلوب — بادر بوردك قبل انقضاء وقته.',
 ];
 
+const handledNotifResponses = new Set<string>();
+function dispatchNotifResponse(resp: Notifications.NotificationResponse) {
+  const id = resp.notification.request.identifier;
+  const data = (resp.notification.request.content.data ?? {}) as { kind?: string; questionId?: string; route?: string; params?: Record<string, string>; muezzinLabel?: string; windowId?: string; dateKey?: string; title?: string; body?: string };
+  if (data.kind === 'adhan') showAdhanOverlay({ title: data.title ?? 'حان الآن موعد الصلاة', body: data.body ?? 'حيّ على الصلاة', muezzinLabel: data.muezzinLabel ?? 'صحبة القرآن' });
+  if (!resp.actionIdentifier || resp.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+    if (data.kind === 'smart_qa' && data.questionId) navHandler?.('/(tabs)/majalis', { questionId: data.questionId });
+    else if (data.route) navHandler?.(data.route, data.params);
+  }
+  if (resp.actionIdentifier === 'task_done') {
+    if (data.windowId && data.dateKey) {
+      const store = useNafsiStore.getState();
+      const done = store.completedWindowsByDate[data.dateKey] ?? [];
+      if (!done.includes(data.windowId as PropheticWindowId)) store.toggleWindowCompletion(data.dateKey, data.windowId as PropheticWindowId, data.title ?? 'مهمة اليوم النبوي');
+    }
+    void Notifications.dismissNotificationAsync(id).catch(() => {});
+  } else if (resp.actionIdentifier === 'task_snooze') {
+    void Notifications.dismissNotificationAsync(id).catch(() => {});
+    void Notifications.scheduleNotificationAsync({ identifier: 'nafsi-task-snooze-' + Date.now(), content: { title: data.title ?? 'تذكير مهمتك اليومية', body: data.body ?? DAILY_TASK_PROMPTS[0], categoryIdentifier: TASK_ACTION_CATEGORY_ID, data }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 600, ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}) } }).catch(() => {});
+  }
+}
 export function initInteractiveNotificationListener(): () => void {
   if (Platform.OS === 'web') return () => {};
+  void Notifications.getLastNotificationResponseAsync().then((resp) => { if (resp) { const k = resp.notification.request.identifier + '|' + resp.actionIdentifier; if (!handledNotifResponses.has(k)) { handledNotifResponses.add(k); dispatchNotifResponse(resp); } } }).catch(() => {});
   const subRx = Notifications.addNotificationReceivedListener((notif) => {
     const d = (notif.request.content.data ?? {}) as { kind?: string; title?: string; body?: string; muezzinLabel?: string };
-    if (d.kind === 'adhan') showAdhanOverlay({ title: d.title ?? 'حان الآن موعد الصلاة', body: d.body ?? 'حيّ على الصلاة', muezzinLabel: d.muezzinLabel ?? 'أفق التزكية' });
+    if (d.kind === 'adhan') showAdhanOverlay({ title: d.title ?? 'حان الآن موعد الصلاة', body: d.body ?? 'حيّ على الصلاة', muezzinLabel: d.muezzinLabel ?? 'صحبة القرآن' });
   });
   const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
-    const data = (resp.notification.request.content.data ?? {}) as { kind?: string; questionId?: string; route?: string; params?: Record<string, string>; muezzinLabel?: string; windowId?: string; dateKey?: string; title?: string; body?: string };
-    if (data.kind === 'adhan') showAdhanOverlay({ title: data.title ?? 'حان الآن موعد الصلاة', body: data.body ?? 'حيّ على الصلاة', muezzinLabel: data.muezzinLabel ?? 'أفق التزكية' });
-    if (!resp.actionIdentifier || resp.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
-      if (data.kind === 'smart_qa' && data.questionId) navHandler?.('/(tabs)/majalis', { questionId: data.questionId });
-      else if (data.route) navHandler?.(data.route, data.params);
-    }
-    const id = resp.notification.request.identifier;
-    if (resp.actionIdentifier === 'task_done') {
-      if (data.windowId && data.dateKey) {
-        const store = useNafsiStore.getState();
-        const done = store.completedWindowsByDate[data.dateKey] ?? [];
-        if (!done.includes(data.windowId as PropheticWindowId)) {
-          store.toggleWindowCompletion(data.dateKey, data.windowId as PropheticWindowId, data.title ?? 'مهمة اليوم النبوي');
-        }
-      }
-      void Notifications.dismissNotificationAsync(id).catch(() => {});
-    } else if (resp.actionIdentifier === 'task_snooze') {
-      void Notifications.dismissNotificationAsync(id).catch(() => {});
-      void Notifications.scheduleNotificationAsync({
-        identifier: 'nafsi-task-snooze-' + Date.now(),
-        content: { title: data.title ?? 'تذكير مهمتك اليومية', body: data.body ?? DAILY_TASK_PROMPTS[0], categoryIdentifier: TASK_ACTION_CATEGORY_ID, data },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 600, ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}) },
-      }).catch(() => {});
-    }
+    const k = resp.notification.request.identifier + '|' + resp.actionIdentifier;
+    if (!handledNotifResponses.has(k)) { handledNotifResponses.add(k); dispatchNotifResponse(resp); }
   });
   return () => { sub.remove(); subRx.remove(); };
 }

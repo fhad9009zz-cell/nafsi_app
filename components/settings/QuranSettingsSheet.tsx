@@ -10,7 +10,7 @@ import { useQuranStore } from '@/store/useQuranStore';
 import type { SelectedTafsirSource } from '@/types/quran';
 
 const FIVE_TAFSIRS: { id: SelectedTafsirSource; label: string }[] = [
-  { id: 'muyassar', label: 'الميسر (أوفلاين)' }, { id: 'saadi', label: 'السعدي' },
+  { id: 'muyassar', label: 'التفسير الميسر (محلي)' }, { id: 'saadi', label: 'السعدي' },
   { id: 'ibn_kathir', label: 'ابن كثير' }, { id: 'baghawi', label: 'البغوي' }, { id: 'tabari', label: 'الطبري' },
 ];
 const WIRD_PRESETS = [2, 4, 10, 20] as const;
@@ -34,7 +34,7 @@ export function QuranSettingsSheet({ visible, onClose }: { visible: boolean; onC
 
   const refreshStats = async () => setCacheCount((await getTafsirCacheStatsAsync()).totalCachedAyahs);
   useEffect(() => { if (visible) void refreshStats(); }, [visible]);
-  const clearCache = async () => { await clearExtraTafsirCacheAsync(); await refreshStats(); setCacheMsg('تم تفريغ ذاكرة التفاسير الإضافية مع بقاء الميسر أوفلاين.'); };
+  const clearCache = async () => { await clearExtraTafsirCacheAsync(); await refreshStats(); setCacheMsg('تم تفريغ ذاكرة التفاسير الإضافية مع بقاء التفسير الميسر محفوظاً.'); };
 
   return (
     <SettingsBottomSheet visible={visible} title="المصحف والقراءة والتفاسير الخمسة" onClose={onClose}>

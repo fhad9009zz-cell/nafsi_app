@@ -1,7 +1,7 @@
 import { CheckCircle2, Eye, Info, Palette, ShieldCheck, Sparkles, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import { getTajweedRuleColor, TAJWEED_PALETTES_INFO, TAJWEED_RULES_META } from '@/data/tajweedGlossary';
 import { getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
 import { verifyQuranDatabaseIntegrity, type QuranIntegrityReport } from '@/lib/quranDb';

@@ -1,3 +1,4 @@
+export type CustomInkColorId = 'auto' | 'black' | 'white' | 'navy' | 'royal_blue' | 'emerald' | 'olive' | 'brown' | 'burgundy' | 'charcoal' | 'gold' | 'silver';
 export type QuranThemeCategory =
   | 'aqeedah'
   | 'ahkam'
@@ -12,18 +13,14 @@ export type QuranThemeCategory =
 export type MushafViewMode = 'mushaf_page' | 'verse_cards' | 'compact_flow';
 
 export type MushafThemeMode =
-  | 'ivory_day'
-  | 'white_blue'
-  | 'madinah_cream'
-  | 'mint_calm'
-  | 'sky_soft'
-  | 'slate_night'
-  | 'emerald_night'
-  | 'amoled_gold';
+  | 'ivory_day' | 'white_black' | 'white_blue' | 'marble_warm' | 'madinah_cream'
+  | 'mint_calm' | 'olive_parchment' | 'sky_soft' | 'sand_rose'
+  | 'slate_night' | 'navy_night' | 'emerald_night' | 'obsidian_amber' | 'amoled_gold';
 
 export type TajweedPaletteId = 'calm_nafsi' | 'open_arabic' | 'easy_quran';
 
 export type ThematicColorScheme = 'general_axes' | 'aysar_tafasir' | 'thematic_mushaf';
+export type ThematicIntensityMode = 'auto' | 'soft' | 'medium' | 'strong' | 'deep';
 export type SelectedTafsirSource = 'muyassar' | 'saadi' | 'ibn_kathir' | 'baghawi' | 'tabari';
 
 export type QuranReciterId =
@@ -174,10 +171,12 @@ export interface QuranStoreState {
   mushafTheme: MushafThemeMode;
   thematicColoringEnabled: boolean;
   thematicScheme: ThematicColorScheme;
+  thematicIntensity: ThematicIntensityMode;
   tajweedEnabled: boolean;
   tajweedPalette: TajweedPaletteId;
   tajweedUnderlines: boolean;
   hasSeenTajweedNotice: boolean;
+  hasSeenThematicNotice: boolean;
   keepScreenAwake: boolean;
   reciterId: QuranReciterId;
   tafsirSource: SelectedTafsirSource;
@@ -189,10 +188,12 @@ export interface QuranStoreState {
   setMushafTheme: (mode: MushafThemeMode) => void;
   toggleThematicColoring: () => void;
   setThematicScheme: (scheme: ThematicColorScheme) => void;
+  setThematicIntensity: (mode: ThematicIntensityMode) => void;
   toggleTajweed: () => void;
   setTajweedPalette: (palette: TajweedPaletteId) => void;
   toggleTajweedUnderlines: () => void;
   acknowledgeTajweedNotice: () => void;
+  acknowledgeThematicNotice: () => void;
   toggleKeepScreenAwake: () => void;
   setReciterId: (reciterId: QuranReciterId) => void;
   setTafsirSource: (source: SelectedTafsirSource) => void;
@@ -200,9 +201,17 @@ export interface QuranStoreState {
   hidePlayerBar: boolean;
   hideBottomNav: boolean;
   hideWaqfFooter: boolean;
+  immersiveShowZoom: boolean;
+  immersiveShowAudio: boolean;
+  immersiveShowPageNav: boolean;
   toggleHideQuickTools: () => void;
   toggleHidePlayerBar: () => void;
   toggleHideBottomNav: () => void;
   toggleHideWaqfFooter: () => void;
   setAllReaderBarsHidden: (hidden: boolean) => void;
+  toggleImmersiveShowZoom: () => void;
+  toggleImmersiveShowAudio: () => void;
+  toggleImmersiveShowPageNav: () => void;
+  customInkColor: CustomInkColorId;
+  setCustomInkColor: (c: CustomInkColorId) => void;
 }

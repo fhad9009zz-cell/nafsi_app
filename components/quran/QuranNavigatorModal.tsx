@@ -17,7 +17,7 @@ import {
   View,
 } from 'react-native';
 import { QuranWaqfTabContent } from '@/components/quran/QuranWaqfTabContent';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
   getAllSurahsMeta,
   getJuzStartPages,

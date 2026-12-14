@@ -58,7 +58,7 @@ export function PrayerSettingsSheet({ visible, onClose }: { visible: boolean; on
     if (!autoOn) { prefs.updatePrefs({ locationMode: 'manual_city' }); setCityModalOpen(true); return; }
     const res = await detectAndApplyAutoLocationAsync({ requestIfDenied: true });
     if (res.ok) setLocStatus(`تحدد موقعك وطريقة الحساب تلقائياً (${res.labelAr}).`);
-    else { setLocStatus('تعذر إذن الموقع؛ اختر مدينتك أوفلاين.'); setCityModalOpen(true); }
+    else { setLocStatus('تعذر تحديد الموقع تلقائياً؛ اختر مدينتك يدوياً.'); setCityModalOpen(true); }
   };
 
   const isAuto = prefs.locationMode === 'auto_once';

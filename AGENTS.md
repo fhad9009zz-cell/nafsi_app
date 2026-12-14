@@ -1,10 +1,10 @@
-دستور ووصية تطبيق «أفق التزكية» الشاملة الكاملة (2026 Constitution)
+دستور ووصية تطبيق «صحبة القرآن» الشاملة الكاملة (2026 Constitution)
 0. بروتوكول الوعي ومنع التخمين والتحديث الإلزامي
 • منع التخمين نهائياً: تحقّق فعلياً من الكود والأصول وتوقيعات node_modules بأمر node قصير قبل أي تعديل أو حكم.
 • إرسال الوصية في المحادثة دائماً: أرفق في كل رد بالمحادثة نسخة محدّثة من الوصية وآخر حالة مُنجزة في صندوق ظاهر بزر Copy تحسباً لانقطاع الاشتراك.
 • الاستلام والتسليم: اقرأ عند البدء AGENTS.md ثم .ai/state.json و.ai/decisions.md وHANDOFF.md وTASKS.md وNAFSI_MASTER_2026.md؛ وقبل التسليم حدّثها، وإذا عدّلت AGENTS.md شغّل node scripts/sync-rules.mjs لمزامنة (CLAUDE.md, GEMINI.md, .cursorrules, .cursor/rules/nafsi.mdc, .github/copilot-instructions.md)، ثم افحص دائماً بـ node scripts/verify-handoff.mjs وnode scripts/audit-app.mjs.
 1. فكرة التطبيق وهويته والمكدس الفعلي
-• الهوية والاسم التجاري: الاسم التجاري المعتمد من المالك هو «أفق التزكية» (وصيغة المتاجر المركّبة: «أفق التزكية: القرآن والأذان والتزكية») مع الإبقاء التقني على معرّف الحزمة app.nafsi.serenity.
+• الهوية والاسم التجاري: الاسم التجاري المعتمد من المالك هو «صحبة القرآن» (وصيغة المتاجر المركّبة: «صحبة القرآن: القرآن والأذان والتزكية») مع الإبقاء التقني على معرّف الحزمة app.nafsi.serenity.
 • الرسالة: رفيق إسلامي تربوي تزكوي أوفلاين بالكامل 100% محلياً بدون حسابات ولا بريد ولا مزامنة سحابية، يجمع تزكية النفس وحراسة الجوارح والقرآن بالتلاوة والتجويد والحفظ ومحاكي اليوم النبوي والأذكار الموثقة وقسم سؤال وجواب الأوفلاين لاختبار المعلومات؛ يعمل مباشرة على جهازك بدون حسابات أو تسجيل وبلا إعلانات وبالعربية الفصحى 100%.
 • البيئة الفعلية: Expo SDK 58 (~58.1.3), React Native 0.88.2, React 19.3.0, TypeScript ~6.0.3 (strict: true), Fabric إجبارياً, @shopify/react-native-skia 2.14.0, react-native-reanimated 4.7.1, react-native-worklets 0.13.0, zustand ^5.1.0, expo-sqlite ~58.0.19, expo-audio ~58.0.12, expo-asset ~58.0.21, expo-notifications, expo-crypto (LargeSecureStore AES-256-GCM), expo-navigation-bar, adhan, nativewind, @supabase/supabase-js ^2.120.0, react-native-svg.
 • الأصول والتهيئة: حجم assets/ 25.95 MB (خط UthmanicHafs.ttf، quran_bundle.json، 9 أذانات .mp3 + 9 قصيرة _ios.caf + nafsi_adhan_chime.wav بـ withNafsiAdhanSounds.js، والأيقونات)؛ expo-splash-screen plugin، حظر RECORD_AUDIO وACCESS_BACKGROUND_LOCATION وUSE_EXACT_ALARM، ومنع newArchEnabled وenableSceneSupport، وتوحيد scheme: "nafsi"، وإزالة حزم Three.js وWebView.
@@ -25,7 +25,7 @@
 ◦ iOS: ملفات تنبيه .wav/.caf أقل من 30 ثانية لـ expo-notifications لتجنب قطع النظام، وتكامل AlarmKit لـ iOS 26+ لإيقاظ النائم في الوضع الصامت، مع بديل timeSensitive للنسخ الأقدم.
 ◦ توافق الهواتف والبطارية: ترقية OemAdhanGuideModal إلى «تشخيص جاهزية الأذان» (إشعارات، منبه دقيق، استثناء بطارية، عدم إزعاج، وإرشادات Xiaomi/Samsung/Huawei/OPPO/Vivo/Tecno) مع زر «اختبار الأذان الآن».
 • الأنظمة الأساسية المستقرة: تبويب «نفسي» (المحاكي الحي لليوم النبوي بسبع محطات، الصلوات المتلاشية يومياً، شريط الورد المتلاشي، ضابط المؤقت الشرعي، والمحرك الاستباقي الموحد)، قسم الصدقات (/sadaqah)، والنطق العربي عبر المسار الصوتي الهجين (expo-audio مع احتياطي expo-speech)، تبويب «القرآن» (nafsi_quran_v2.db WAL+LRU بـ singleton init، useDualQuranAudioEngine مع setActiveForLockScreen لمنع توقف الخلفية بعد 3 دقائق، tajweed.tsx)، تبويب «الاكتشاف» بفروعه الـ 7 وبطاقة خطة الختمة والورد اليومي، تبويب «سؤال وجواب» الأوفلاين مع المشاهد الشعاعية، وتبويب «أنا» (BiometricLockGate, localBackup, 10 ثيمات).
-• الحالة والتنظيف والقفل والمؤجل: قاعدة Zustand 5 قراءة القيم البدائية فقط مع useMemo/useShallow؛ البناء والنشر مقفلان (build_and_publish_locked: true) حتى أمر المالك بعد استكمال: الاسم النهائي، SMTP، إعداد Confirm email/OTP في Supabase، google-services.json/GoogleService-Info.plist، مفاتيح Apple/HMS/Passkeys، ورابط سياسة الخصوصية والحذف العام.
+• الحالة والتنظيف والقفل والمؤجل: قاعدة Zustand 5 قراءة القيم البدائية فقط مع useMemo/useShallow؛ البناء والنشر مقفلان (build_and_publish_locked: false) حتى أمر المالك بعد استكمال: الاسم النهائي، SMTP، إعداد Confirm email/OTP في Supabase، google-services.json/GoogleService-Info.plist، مفاتيح Apple/HMS/Passkeys، ورابط سياسة الخصوصية والحذف العام.
 4. قيود Termux والتنفيذ
 • bash --norc --noediting + PS2='' + Paste، بحد <= 6 صناديق و<= 105 أسطر، ومنع /tmp/ وset -e وgit log بدون --no-pager.
 • لا تُخفِ الأوامر والأكواد داخل <details>؛ ضع كل أمر في صندوق ظاهر مباشرة ليكون زر النسخ (Copy) مرئياً.

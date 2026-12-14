@@ -119,7 +119,7 @@ export function PropheticDuaBuilder() {
 
   const handleShareComposed = async () => {
     try {
-      await Share.share({ message: `${composedPrayerText}\n\n— مُنشئ الدعاء النبوي (تطبيق أفق التزكية)` });
+      await Share.share({ message: `${composedPrayerText}\n\n— مُنشئ الدعاء النبوي (تطبيق صحبة القرآن)` });
     } catch {
       // تجاهل آمن
     }

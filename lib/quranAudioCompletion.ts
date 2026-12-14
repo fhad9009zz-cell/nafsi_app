@@ -123,7 +123,7 @@ export function processAyahCompletion(params: {
   }
   if (rt.isEveryAyahFallback) {
     const pre = rt.preloaded;
-    if (pre && pre.surah === curr.surah && pre.ayah === nextInSurah.ayah && pre.slot !== rt.activeSlot && pre.uri.startsWith('file://')) {
+    if (pre && pre.surah === curr.surah && pre.ayah === nextInSurah.ayah && pre.slot !== rt.activeSlot) {
       const oldSlot = rt.activeSlot;
       try { players[oldSlot].pause(); } catch {}
       rt.activeSlot = pre.slot; rt.preloaded = null; rt.wasPlaying = false; rt.hasEnteredRange = false; rt.loadedUrl = pre.uri;

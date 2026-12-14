@@ -3,7 +3,7 @@ import moment from 'moment-hijri';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { QuranSrsOfflineTab } from '@/components/quran/QuranSrsOfflineTab';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import { getAudioCacheStatsAsync } from '@/lib/quranAudioCache';
 import {
   getDueAndAllSrsCardsAsync,
@@ -68,7 +68,7 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
             </View>
           </View>
           <View style={{ borderBottomColor: theme.border }} className="flex-row-reverse px-4 py-2 gap-2 border-b">
-            {([{ id: 'plan', label: 'خطة الورد' }, { id: 'srs', label: 'المراجعة الذكية' }, { id: 'audio', label: 'التلاوات أوفلاين' }] as const).map((t) => (
+            {([{ id: 'plan', label: 'خطة الورد' }, { id: 'srs', label: 'المراجعة الذكية' }, { id: 'audio', label: 'التلاوات المحفوظة' }] as const).map((t) => (
               <Pressable key={t.id} onPress={() => setTab(t.id)} style={{ backgroundColor: tab === t.id ? theme.sage : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center">
                 <Text style={{ color: tab === t.id ? '#FFF' : theme.textSecondary }} className="text-xs font-bold">{t.label}</Text>
               </Pressable>

@@ -1,0 +1,520 @@
+pkg.type: commonjs
+=== components/stage/NafsiSerenityStage.tsx ===
+import React, { useImperativeHandle, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { SkiaAtmosphere } from '@/components/stage/SkiaAtmosphere';
+import type { CameraPresetMode, NafsiSerenityStageHandle, NafsiSerenityStageProps, SceneInteractionTarget, StageActionType } from '@/components/stage/stageTypes';
+
+export type { CameraPresetMode, NafsiSerenityStageHandle, NafsiSerenityStageProps, SceneInteractionTarget, StageActionType };
+
+export const NafsiSerenityStage = React.forwardRef<NafsiSerenityStageHandle, NafsiSerenityStageProps>(function NafsiSerenityStage(
+  { phase, evolutionLevel, auraBoost }, ref
+) {
+  const { width, height } = useWindowDimensions();
+  const [box, setBox] = useState({ width: width || 390, height: height || 800 });
+  useImperativeHandle(ref, () => ({ playAction: () => {}, setCameraPreset: () => {}, setAutoRotate: () => {} }));
+  const onLayout = (e: LayoutChangeEvent) => { const { width: w, height: h } = e.nativeEvent.layout; if (w > 0 && h > 0) setBox({ width: w, height: h }); };
+  return (
+    <View onLayout={onLayout} style={StyleSheet.absoluteFill}>
+      <SkiaAtmosphere width={box.width} height={box.height} phase={phase} evolutionLevel={evolutionLevel} auraBoost={auraBoost} />
+    </View>
+  );
+});
+
+=== components/stage/SkiaHeroStage.native.tsx ===
+import { Atlas, BlurMask, Canvas, Circle, Fill, Group, LinearGradient, Path, Rect, Shader, Skia, useClock, useRSXformBuffer, useTexture, vec } from '@shopify/react-native-skia';
+import * as Haptics from 'expo-haptics';
+import { useFocusEffect } from 'expo-router';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View, type AppStateStatus, type LayoutChangeEvent } from 'react-native';
+import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { GOD_RAYS_EFFECT, SKY_ATMOSPHERE_EFFECT, hexToRgba } from '@/components/stage/skiaShaders';
+import { getSkyPalette } from '@/components/stage/skyPalette';
+import type { CameraPresetMode, SceneInteractionTarget, StageActionType } from '@/components/stage/stageTypes';
+import { shouldPreferLightSkia } from '@/lib/deviceCapability';
+import { computeSeasonAtmosphere } from '@/lib/seasonAtmosphere';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import type { CharacterGender, CharacterPosture, DayAtmospherePhase } from '@/types/phase2';
+
+export interface SkiaHeroStageProps {
+  gender: CharacterGender; phase: DayAtmospherePhase; posture: CharacterPosture;
+  evolutionLevel: 0 | 1 | 2 | 3 | 4; auraBoost: number; transitiveStarsCount: number;
+  cameraPreset: CameraPresetMode; actionTrigger: { type: StageActionType; seq: number } | null;
+  latitude?: number; isQuranPlaying?: boolean; isDuaWindow?: boolean; sunnahDone?: boolean;
+  dayProgressRatio?: number; isRaining?: boolean;
+  onSceneTap: (target?: SceneInteractionTarget, whisper?: string) => void;
+}
+const MOTE_SEEDS = Array.from({ length: 18 }, (_, i) => [((i * 41) % 90 + 5) / 100, ((i * 59) % 70 + 8) / 100, 0.30 + (i % 4) * 0.12, i * 0.8, 0.35 + (i % 3) * 0.16]);
+const STAR_SEEDS = Array.from({ length: 20 }, (_, i) => [((i * 47 + 13) % 92 + 4) / 100, ((i * 31 + 7) % 38 + 5) / 100, 0.85 + (i % 3) * 0.45]);
+
+export const SkiaHeroStage = memo(function SkiaHeroStage({
+  phase, evolutionLevel, auraBoost, transitiveStarsCount, latitude = 24.71, dayProgressRatio = 0.5, isRaining = false, onSceneTap,
+}: SkiaHeroStageProps) {
+  const { width: winW, height: winH } = useWindowDimensions();
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
+  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
+  const lightMode = shouldPreferLightSkia(useAppPrefsStore((s) => s.graphicsQuality), reduceMotion);
+  const [boxSize, setBoxSize] = useState({ width: winW || 390, height: winH || 800 });
+  const [isFocused, setIsFocused] = useState(true); const [isActive, setIsActive] = useState(true);
+  const rawClock = useClock(); const animOn = useSharedValue(1); const frozenSec = useSharedValue(0);
+  const w = boxSize.width; const h = boxSize.height;
+  const wSV = useSharedValue(w); const hSV = useSharedValue(h);
+  useEffect(() => { wSV.value = w; hSV.value = h; }, [w, h, wSV, hSV]);
+  useFocusEffect(useCallback(() => { setIsFocused(true); return () => setIsFocused(false); }, []));
+  useEffect(() => { const s = AppState.addEventListener('change', (st: AppStateStatus) => setIsActive(st === 'active')); return () => s.remove(); }, []);
+
+  const shouldAnimate = isFocused && isActive && !reduceMotion && !lightMode;
+  useEffect(() => {
+    animOn.value = shouldAnimate ? 1 : 0;
+    if (!shouldAnimate) frozenSec.value = rawClock.value / 1000;
+  }, [animOn, frozenSec, rawClock, shouldAnimate]);
+
+  const isNight = phase === 'night' || phase === 'last_third_night' || phase === 'fajr_dawn';
+  const palette = useMemo(() => getSkyPalette(phase, evolutionLevel), [phase, evolutionLevel]);
+  const season = useMemo(() => computeSeasonAtmosphere(latitude, new Date(), phase, hijriDayOffset), [latitude, phase, hijriDayOffset]);
+  const paletteRgba = useMemo(() => ({ top: hexToRgba(palette.top), mid: hexToRgba(palette.mid), bot: hexToRgba(palette.bottom), glow: hexToRgba(palette.glow) }), [palette]);
+
+  const orb = useMemo(() => {
+    const t = Math.max(0.12, Math.min(0.88, 1 - dayProgressRatio));
+    const horizonY = h * 0.45;
+    const x = w * (0.16 + 0.68 * t);
+    const arcLift = Math.sin(t * Math.PI) * (h * 0.14);
+    const y = h * 0.30 - arcLift;
+    const horizonLine = `M ${w * 0.08} ${horizonY} Q ${w * 0.5} ${horizonY - 10} ${w * 0.92} ${horizonY}`;
+    return { x, y, horizonY, horizonLine };
+  }, [w, h, dayProgressRatio]);
+
+  const shaderTime = useDerivedValue(() => { 'worklet'; return animOn.value ? rawClock.value / 1000 : frozenSec.value; });
+  const skyUniforms = useDerivedValue(() => ({ resolution: vec(wSV.value, hSV.value), time: shaderTime.value, evolution: evolutionLevel, aura: auraBoost, colTop: paletteRgba.top, colMid: paletteRgba.mid, colBot: paletteRgba.bot, colGlow: paletteRgba.glow }));
+  const rayUniforms = useDerivedValue(() => ({ resolution: vec(wSV.value, hSV.value), lightPos: vec(orb.x, orb.y), time: shaderTime.value, aura: auraBoost * 0.6, isNight: isNight ? 1 : 0, rayColor: paletteRgba.glow, coreColor: [1, 0.96, 0.88, 1] }));
+
+  const rainOn = isRaining || season.particleKind === 'rain';
+  const dustTex = useTexture(rainOn ? <Rect x={11} y={3} width={1.5} height={16} color="rgba(195,228,255,0.40)" /> : <Group><Circle cx={12} cy={12} r={7} color="rgba(255,235,190,0.16)"><BlurMask blur={4} style="normal" /></Circle><Circle cx={12} cy={12} r={1.6} color="rgba(255,248,225,0.75)" /></Group>, { width: 24, height: 24 }, [rainOn]);
+  const dustSprites = useMemo(() => MOTE_SEEDS.map(() => Skia.XYWHRect(0, 0, 24, 24)), []);
+  const moteLimit = rainOn ? MOTE_SEEDS.length : Math.min(MOTE_SEEDS.length, 6 + Math.min(10, transitiveStarsCount + evolutionLevel * 2));
+  const dustTransforms = useRSXformBuffer(MOTE_SEEDS.length, (val, i) => {
+    'worklet';
+    if (i >= moteLimit) { val.set(0, 0, -50, -50); return; }
+    const [xf, yf, spd, ph, sc] = MOTE_SEEDS[i]; const t = shaderTime.value;
+    const tx = (rainOn ? (xf - ((t * 0.04 * spd) % 0.14)) : (xf + Math.sin(t * spd + ph) * 0.02)) * wSV.value - 12 * sc;
+    const ty = (rainOn ? ((yf + t * 0.22 * spd) % 0.85) : (yf - ((t * 0.01 * spd) % 0.12))) * hSV.value - 12 * sc;
+    val.set(sc, rainOn ? sc * 0.14 : 0, tx, ty);
+  });
+  const onLayout = (e: LayoutChangeEvent) => { const { width: lw, height: lh } = e.nativeEvent.layout; if (lw > 0 && lh > 0) setBoxSize({ width: lw, height: lh }); };
+
+  return (
+    <View onLayout={onLayout} style={StyleSheet.absoluteFill}>
+      <Canvas style={{ width: w, height: h }}>
+        {!lightMode && SKY_ATMOSPHERE_EFFECT ? <Fill><Shader source={SKY_ATMOSPHERE_EFFECT} uniforms={skyUniforms} /></Fill> : <Rect x={0} y={0} width={w} height={h}><LinearGradient start={vec(0, 0)} end={vec(0, h)} colors={[palette.top, palette.mid, palette.bottom]} /></Rect>}
+        <Rect x={0} y={0} width={w} height={h} color={season.tintHex} opacity={season.tintOpacity * 0.7} />
+        {isNight ? STAR_SEEDS.map(([sx, sy, sr], idx) => <Circle key={idx} cx={w * sx} cy={h * sy} r={sr} color="rgba(255,244,215,0.52)" />) : null}
+        <Circle cx={orb.x} cy={orb.y} r={42} color={palette.glow} opacity={0.22}><BlurMask blur={24} style="normal" /></Circle>
+        <Circle cx={orb.x} cy={orb.y} r={isNight ? 13 : 15} color={isNight ? '#F8E9B8' : '#FFF6CF'} />
+        {isNight ? <Circle cx={orb.x + 5.2} cy={orb.y - 2} r={11} color={palette.top} /> : null}
+        <Path path={orb.horizonLine} style="stroke" strokeWidth={1.2} color={palette.glow} opacity={0.28}><BlurMask blur={3} style="normal" /></Path>
+        {!lightMode && GOD_RAYS_EFFECT ? <Fill><Shader source={GOD_RAYS_EFFECT} uniforms={rayUniforms} /></Fill> : null}
+        {!lightMode ? <Atlas image={dustTex} sprites={dustSprites} transforms={dustTransforms} /> : null}
+      </Canvas>
+      <Pressable onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        onSceneTap('sky', `${season.seasonLabelAr} • سبحان الله وبحمده، سبحان الله العظيم`);
+      }} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+});
+
+=== components/quran/TajweedSkiaText.tsx ===
+        colorHex,
+        clipPath: cb.detach() as SkPath,
+        para: buildSingleParagraph(compiled.fullText, colorHex, fontSize, lineMultiplier, align, fontMgr, activeWidth),
+      })),
+      underlineLayers: Array.from(underlineMap.entries()).map(([colorHex, ub]) => ({ colorHex, path: ub.detach() })),
+    };
+  }, [activeWidth, ayahNumberColor, compiled, fontMgr, fontSize, inkColor, lineMultiplier, showUnderlines, textAlign]);
+
+  const handleCanvasPress = (e: GestureResponderEvent) => {
+    if (!onTapHit) return;
+    if (!skiaScene) {
+      if (segments[0]) onTapHit({ surah: segments[0].surah, ayah: segments[0].ayah });
+      return;
+    }
+    const idx = skiaScene.basePara.getGlyphPositionAtCoordinate(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    if (tajweedEnabled) {
+      const matched = compiled.shiftedSpans.find((s) => idx >= s.span.start - 1 && idx <= s.span.end + 1);
+      if (matched) {
+        onTapHit({ surah: matched.seg.surah, ayah: matched.seg.ayah, span: matched.span });
+        return;
+      }
+    }
+    const segHit = compiled.segPositions.find((p) => idx >= p.start && idx <= p.end) ?? compiled.segPositions[0];
+    if (segHit) onTapHit({ surah: segHit.seg.surah, ayah: segHit.seg.ayah });
+  };
+
+  return (
+    <View
+      onLayout={typeof fixedWidth === 'number' ? undefined : (e) => {
+        const w = Math.floor(e.nativeEvent.layout.width);
+        if (w > 10 && Math.abs(w - measuredWidth) >= 2) setMeasuredWidth(w);
+      }}
+      className="w-full"
+    >
+      {skiaScene ? (
+        <Pressable onPress={handleCanvasPress}>
+          <Canvas style={{ width: activeWidth, height: skiaScene.height }}>
+            {skiaScene.themeBgLayers.map((tb) => (
+              <Path key={tb.bgColor} path={tb.path} color={tb.bgColor} />
+            ))}
+            {skiaScene.highlightPath ? <Path path={skiaScene.highlightPath} color={highlightColor} /> : null}
+            <Paragraph paragraph={skiaScene.basePara} x={0} y={0} width={activeWidth} />
+            {skiaScene.colorLayers.map((layer) => (
+              <Group key={layer.colorHex} clip={layer.clipPath}>
+                <Paragraph paragraph={layer.para} x={0} y={0} width={activeWidth} />
+              </Group>
+            ))}
+            {skiaScene.underlineLayers.map((u) => (
+              <Path key={`u-${u.colorHex}`} path={u.path} color={u.colorHex} style="stroke" strokeWidth={1.3} />
+            ))}
+          </Canvas>
+        </Pressable>
+      ) : (
+        <Text
+          style={{
+            color: inkColor,
+            fontFamily: 'UthmanicHafs',
+            fontSize,
+            lineHeight: Math.round(fontSize * lineMultiplier),
+            writingDirection: 'rtl',
+=== app/(tabs)/index.tsx ===
+  const completedWindows = useNafsiStore((s) => s.completedWindowsByDate[dateKey]) ?? EMPTY_IDS;
+  const sunanRaw = useNafsiStore((s) => s.completedSunanByDate[dateKey]);
+  const fajrDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.fajr));
+  const dhuhrDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.dhuhr));
+  const asrDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.asr));
+  const maghribDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.maghrib));
+  const ishaDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.isha));
+  const prayerDoneMap: Record<DailyPrayerKey, boolean> = useMemo(() => ({ fajr: fajrDone, dhuhr: dhuhrDone, asr: asrDone, maghrib: maghribDone, isha: ishaDone }), [fajrDone, dhuhrDone, asrDone, maghribDone, ishaDone]);
+
+  const cityPreset = getCityPresetById(selectedCityId);
+  const lat = locationMode === 'auto_once' && customLat !== null ? customLat : cityPreset.latitude;
+  const lon = locationMode === 'auto_once' && customLon !== null ? customLon : cityPreset.longitude;
+  const cityLabel = locationMode === 'auto_once' && customLabel ? customLabel : cityPreset.nameAr;
+  const weather = useNafsiWeather(lat, lon);
+
+  const refreshAll = useCallback(() => { setTickMs(Date.now()); void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {}); }, []);
+  useFocusEffect(useCallback(() => { refreshAll(); }, [refreshAll]));
+  useEffect(() => {
+    const id = setInterval(() => setTickMs(Date.now()), 30_000);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refreshAll(); });
+    return () => { clearInterval(id); sub.remove(); };
+  }, [refreshAll]);
+
+  const completedIds = useMemo(() => completedWindows.map((w) => w.replace(/^st_/, '') as never), [completedWindows]);
+  const evaluation = useMemo(() => evaluatePropheticStations({
+    snapshot, completedStationIds: completedIds, wirdDoneToday: Boolean(wirdSummary?.isCompletedToday),
+    rawatibCountToday: 0, prayersLogged: prayerDoneMap, isExcuseMode, now: new Date(tickMs),
+  }), [snapshot, completedIds, wirdSummary?.isCompletedToday, prayerDoneMap, isExcuseMode, tickMs]);
+
+  const dayProgressRatio = useMemo(() => {
+    const pt = snapshot.prayerTimes;
+    if (!snapshot.isNightSleepTime) return Math.max(0.05, Math.min(0.95, (tickMs - pt.sunrise.getTime()) / Math.max(1, pt.maghrib.getTime() - pt.sunrise.getTime())));
+    const s = tickMs < pt.fajr.getTime() ? pt.maghrib.getTime() - 86_400_000 : pt.maghrib.getTime();
+    const e = tickMs < pt.fajr.getTime() ? pt.sunrise.getTime() : pt.sunrise.getTime() + 86_400_000;
+    return Math.max(0.06, Math.min(0.94, (tickMs - s) / Math.max(1, e - s)));
+  }, [snapshot, tickMs]);
+
+  const evo = useMemo(() => computeEnvironmentEvolution({
+    completedWindowsCount: evaluation.completedStations.length, completedSunanCount: sunanRaw?.length ?? 0, shareGoodCount, muhasabahCount,
+  }), [evaluation.completedStations.length, sunanRaw?.length, shareGoodCount, muhasabahCount]);
+
+  const duePrayers = useMemo(() => {
+    if (isExcuseMode) return [];
+    const pt = snapshot.prayerTimes;
+    const tMap: Record<DailyPrayerKey, number> = { fajr: pt.fajr.getTime(), dhuhr: pt.dhuhr.getTime(), asr: pt.asr.getTime(), maghrib: pt.maghrib.getTime(), isha: pt.isha.getTime() };
+    return FIVE_PRAYER_KEYS.filter((k) => tickMs >= tMap[k] && !prayerDoneMap[k]);
+  }, [isExcuseMode, snapshot.prayerTimes, tickMs, prayerDoneMap]);
+
+  const currentPeriod: DhikrPeriod = useMemo(() => {
+    const pt = snapshot.prayerTimes;
+    if (tickMs >= pt.isha.getTime() || tickMs < pt.fajr.getTime()) return 'SLEEP';
+    if (tickMs < pt.sunrise.getTime() + 35 * 60_000) return 'WAKEUP';
+    if (tickMs < pt.dhuhr.getTime()) return 'MORNING';
+    if (tickMs >= pt.asr.getTime()) return 'EVENING';
+    return 'POST_PRAYER';
+  }, [snapshot.prayerTimes, tickMs]);
+
+  const periodAdhkar = useMemo(() => {
+    const all = buildEncyclopediaSeedBundle().adhkarList;
+    const list = all.filter((d) => d.period === currentPeriod);
+    return list.length > 0 ? list : all.filter((d) => d.period === 'MORNING');
+  }, [currentPeriod]);
+  const adhkarDone = periodAdhkar.filter((d) => (dailyDhikrCounts[d.id] ?? 0) >= d.repeatCount).length;
+
+  const showToast = (msg: string) => { setWhisper(msg); setTimeout(() => setWhisper((c) => (c === msg ? null : c)), 2800); };
+  const markWindow = (id: string, label: string) => {
+    const k = (`st_${id}`) as PropheticWindowId;
+    if (!completedWindows.includes(k)) toggleWindowCompletion(dateKey, k, label);
+    showToast(getTaskCompletionPraiseAr(label, completedWindows.length));
+  };
+
+  const livePopup: LivePopupSpec | null = useMemo(() => {
+    const pt = snapshot.prayerTimes;
+    if (weather.isRaining && !completedWindows.includes('st_rain' as PropheticWindowId)) {
+      return { id: 'rain', badgeAr: 'رحمة نازلة • وقت إجابة', titleAr: 'ينزل المطر الآن', bodyAr: 'قل: «اللَّهُمَّ صَيِّباً نَافِعاً» — واغتنم الدعاء تحت المطر.', accent: theme.sky, evidence: { titleAr: 'دعاء المطر', authenticText: '«اللَّهُمَّ صَيِّباً نَافِعاً»', whyEvidenceAr: 'وقت إجابة ثابت.', sourceCitation: 'البخاري (1032) وأبو داود', grade: 'sahih' }, onComplete: () => markWindow('rain', 'دعاء المطر') };
+    }
+    if (evaluation.betweenAdhanIqamahAr && !completedWindows.includes('st_iqamah' as PropheticWindowId)) {
+      return { id: 'iqamah', badgeAr: 'نافذة استجابة ذهبية', titleAr: evaluation.betweenAdhanIqamahAr, bodyAr: 'الدعاء بين الأذان والإقامة لا يُرد — بادر بدعائك الآن.', accent: theme.gold, evidence: { titleAr: 'بين الأذان والإقامة', authenticText: '«الدعاء لا يُرد بين الأذان والإقامة»', whyEvidenceAr: 'ساعة إجابة بعد كل أذان.', sourceCitation: 'أبو داود (521) والترمذي', grade: 'sahih' }, onComplete: () => markWindow('iqamah', 'دعاء الإقامة') };
+    }
+    const lunchTime = tickMs >= pt.dhuhr.getTime() + 45 * 60_000 && tickMs <= pt.dhuhr.getTime() + 125 * 60_000;
+    if (lunchTime && !completedWindows.includes('st_lunch' as PropheticWindowId)) {
+      const food = CONTEXTUAL_DAILY_ADHKAR[2];
+      return { id: 'lunch', badgeAr: 'آداب الغداء واليوم', titleAr: food.titleAr, bodyAr: food.textAr, accent: theme.sage, evidence: { titleAr: food.titleAr, authenticText: food.textAr, whyEvidenceAr: 'تحويل العادة اليومية إلى عبادة.', sourceCitation: food.noteAr, grade: 'sahih' }, onComplete: () => markWindow('lunch', food.titleAr) };
+    }
+    const act = evaluation.activeStation;
+    if (!act) return null;
+    return {
+      id: act.spec.id, badgeAr: 'ينبثق لوقتك الآن', titleAr: act.spec.titleAr, bodyAr: act.spec.actionAr,
+      countdownAr: evaluation.activeEndsInAr, accent: theme.gold,
+      evidence: { titleAr: act.spec.titleAr, authenticText: act.spec.evidenceTextAr, whyEvidenceAr: act.spec.whyAr, sourceCitation: act.spec.sourceCitationAr, grade: act.spec.grade, disputeNote: act.spec.disputeNoteAr },
+      onComplete: () => {
+        const pk = stationIdToPrayerKey(act.spec.id); if (pk) togglePrayerLogged(dateKey, pk, true);
+        if (act.spec.id === 'quran_wird') void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {});
+        markWindow(act.spec.id, act.spec.titleAr);
+      },
+    };
+  }, [weather.isRaining, evaluation, completedWindows, tickMs, snapshot.prayerTimes, theme.sky, theme.gold, theme.sage]);
+
+  const skyText = theme.isDark || snapshot.isNightSleepTime || snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset' ? '#F6F2E6' : '#182422';
+  const skySub = theme.isDark || snapshot.isNightSleepTime || snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset' ? 'rgba(246,242,230,0.72)' : 'rgba(24,36,34,0.72)';
+  return (
+    <ErrorBoundary>
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <View style={StyleSheet.absoluteFill}><NafsiSerenityStage phase={snapshot.atmospherePhase} evolutionLevel={evo.level} auraBoost={evo.auraBoost} transitiveStarsCount={evo.transitiveStarsCount} latitude={lat} isQuranPlaying={isQuranPlaying} isDuaWindow={Boolean(snapshot.answerWindow || weather.isRaining)} sunnahDone={evaluation.completedStations.length > 0} dayProgressRatio={dayProgressRatio} isRaining={weather.isRaining} onSceneTap={(_t?: SceneInteractionTarget, msg?: string) => { if (msg) showToast(msg); }} /></View>
+        <SafeAreaView style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']} pointerEvents="box-none">
+          <View className="px-5 pt-2 gap-1.5" pointerEvents="box-none">
+            <View className="flex-row-reverse items-center justify-between">
+              <View className="flex-row-reverse items-center gap-2">
+                <Pressable onPress={() => setHubModal({ open: true, sec: 'streak' })} style={{ backgroundColor: 'rgba(212,175,55,0.18)', borderColor: theme.gold }} className="rounded-full border px-2.5 py-1"><Text style={{ color: theme.gold }} className="text-xs font-black">🔥 {currentStreak}</Text></Pressable>
+                <Pressable onPress={() => setCityOpen(true)} className="flex-row-reverse items-center gap-1"><MapPin size={12} color={theme.gold} /><Text style={{ color: skyText }} className="text-xs font-black">{cityLabel}</Text></Pressable>
+              </View>
+              <Pressable onPress={() => setHubModal({ open: true, sec: 'ahwal' })} className="flex-row items-center gap-1.5">
+                {weather.isRaining ? <CloudRain size={12} color={theme.sky} /> : null}
+                <Text style={{ color: skySub }} className="text-[11px] font-bold">{snapshot.hijriFormattedAr}{weather.temperatureC !== null ? ` • ${weather.temperatureC}°` : ''}</Text>
+              </Pressable>
+            </View>
+            <TravelStatusBanner />
+          </View>
+
+          <View className="items-center px-6" pointerEvents="none">
+            <Text style={{ color: skyText }} className="text-4xl font-black text-center">{snapshot.nextPrayerNameAr}</Text>
+            <Text style={{ color: theme.gold }} className="text-sm font-black mt-1">{snapshot.nextPrayerCountdownAr}</Text>
+            {whisper ? <Text style={{ color: skyText }} className="text-xs font-bold mt-2 text-center">{whisper}</Text> : null}
+          </View>
+
+          <View className="px-4 pb-3" pointerEvents="box-none">
+            <NafsiLiquidStageUI theme={theme} skyText={skyText} duePrayers={duePrayers} popup={livePopup} evaluation={evaluation} currentPeriod={currentPeriod} adhkarDone={adhkarDone} adhkarTotal={periodAdhkar.length} wirdSummary={wirdSummary} isNight={snapshot.isNightSleepTime} onCompletePrayer={(k) => { const res = togglePrayerLogged(dateKey, k, true); showToast(`تقبّل الله ${PRAYER_LABELS_AR[k]} • 🔥 ${res.currentStreakDays} يوم`); }} onOpenAdhkar={() => setAdhkarOpen(true)} onOpenWird={() => setWirdModalOpen(true)} onOpenMasterHub={() => setHubModal({ open: true, sec: 'hub' })} onOpenEmergency={() => setHubModal({ open: true, sec: 'emergency' })} onShowEvidence={setEvidencePayload} />
+          </View>
+        </SafeAreaView>
+
+        <CitySelectorModal visible={cityOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { setSelectedCityId(id); useAppPrefsStore.getState().updatePrefs({ locationMode: 'manual_city', customCoords: null }); setCityOpen(false); }} onClose={() => setCityOpen(false)} />
+        <LiveAdhkarReaderModal visible={adhkarOpen} period={currentPeriod} theme={theme} onClose={() => setAdhkarOpen(false)} onShowEvidence={setEvidencePayload} />
+        <ProactiveWirdModal visible={wirdModalOpen} theme={theme} summary={wirdSummary} nextSuggestedAr={evaluation.activeStation?.spec.titleAr ?? 'أذكار اللحظة'} onClose={() => setWirdModalOpen(false)} onOpenPicker={() => setWirdPickerOpen(true)} onCompleteWird={() => { void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {}); }} />
+        <QuickWirdPickerModal visible={wirdPickerOpen} currentPages={wirdSummary?.dailyPages ?? 4} onUpdated={setWirdSummary} onClose={() => setWirdPickerOpen(false)} />
+        <NafsiMasterHubModal visible={hubModal.open} initialSection={hubModal.sec} theme={theme} snapshot={snapshot} onClose={() => setHubModal((m) => ({ ...m, open: false }))} />
+        <EvidenceModal visible={Boolean(evidencePayload)} payload={evidencePayload} onClose={() => setEvidencePayload(null)} />
+      </View>
+    </ErrorBoundary>
+  );
+}
+
+=== components/nafsi/NafsiLiquidStageUI.tsx ===
+import { Check, Compass, Moon, ShieldCheck, Sparkles } from 'lucide-react-native';
+import React, { useEffect, useRef } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Circle, Path } from 'react-native-svg';
+import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
+import { getPeriodLabelAr } from '@/components/nafsi/NafsiPopupsAndHub';
+import type { PropheticStationSpec } from '@/components/nafsi/propheticDayData';
+import type { PropheticDayEvaluation } from '@/components/nafsi/propheticDayEval';
+import type { NafsiThemePalette } from '@/constants/theme';
+import type { WirdDailySummary } from '@/lib/quranPlannerDb';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { PRAYER_LABELS_AR, type DailyPrayerKey } from '@/store/usePrayerStreakStore';
+import type { DhikrPeriod } from '@/types/adhkar';
+
+function DisappearingPill({ label, glassBg, borderCol, textCol, reduceMotion, onDone }: {
+  label: string; glassBg: string; borderCol: string; textCol: string; reduceMotion: boolean; onDone: () => void;
+}) {
+  const op = useSharedValue(1); const sc = useSharedValue(1);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const anim = useAnimatedStyle(() => ({ opacity: op.value, transform: [{ scale: sc.value }] }));
+  const tap = () => {
+    if (reduceMotion) { onDone(); return; }
+    if (timer.current) return;
+    op.value = withTiming(0, { duration: 220 }); sc.value = withTiming(0.75, { duration: 220 });
+    timer.current = setTimeout(() => { timer.current = null; onDone(); }, 230);
+  };
+  return (
+    <Animated.View style={anim}>
+      <Pressable onPress={tap} style={{ backgroundColor: glassBg, borderColor: borderCol }} className="rounded-full border px-3 py-1.5 flex-row-reverse items-center gap-1">
+        <Check size={11} color={borderCol} /><Text style={{ color: textCol }} className="text-[11px] font-black">صليت {label}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function CircularOrb({ label, sub, pct, color, glassBg, textCol, onPress }: {
+  label: string; sub: string; pct: number; color: string; glassBg: string; textCol: string; onPress: () => void;
+}) {
+  const r = 29; const c = 2 * Math.PI * r;
+  const off = c - (c * Math.max(0, Math.min(100, pct))) / 100;
+  return (
+    <Pressable onPress={onPress} className="items-center gap-1.5 flex-1">
+      <View style={{ backgroundColor: glassBg }} className="w-16 h-16 rounded-full items-center justify-center">
+        <Svg width={64} height={64} style={{ position: 'absolute' }}>
+          <Circle cx={32} cy={32} r={r} stroke="rgba(255,255,255,0.14)" strokeWidth={2.5} fill="none" />
+          <Circle cx={32} cy={32} r={r} stroke={color} strokeWidth={2.8} fill="none" strokeDasharray={`${c}`} strokeDashoffset={off} strokeLinecap="round" transform="rotate(-90 32 32)" />
+        </Svg>
+        <Text style={{ color }} className="text-[11px] font-black">{sub}</Text>
+      </View>
+      <Text numberOfLines={1} style={{ color: textCol }} className="text-[11px] font-bold text-center">{label}</Text>
+    </Pressable>
+  );
+}
+
+export interface LivePopupSpec { id: string; badgeAr: string; titleAr: string; bodyAr: string; countdownAr?: string | null; accent: string; evidence: EvidencePayload; onComplete: () => void; }
+
+export function NafsiLiquidStageUI({
+  theme, skyText, duePrayers, popup, evaluation, currentPeriod, adhkarDone, adhkarTotal, wirdSummary, isNight,
+  onCompletePrayer, onOpenAdhkar, onOpenWird, onOpenMasterHub, onOpenEmergency, onShowEvidence,
+}: {
+  theme: NafsiThemePalette; skyText: string; duePrayers: DailyPrayerKey[]; popup: LivePopupSpec | null;
+  evaluation: PropheticDayEvaluation; currentPeriod: DhikrPeriod; adhkarDone: number; adhkarTotal: number;
+  wirdSummary: WirdDailySummary | null; isNight: boolean;
+  onCompletePrayer: (k: DailyPrayerKey) => void; onOpenAdhkar: () => void; onOpenWird: () => void;
+  onOpenMasterHub: () => void; onOpenEmergency: () => void; onShowEvidence: (p: EvidencePayload) => void;
+}) {
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
+  const glassBg = theme.isDark ? 'rgba(11, 20, 24, 0.72)' : 'rgba(255, 252, 246, 0.86)';
+  const op = useSharedValue(1); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => { op.value = 1; }, [popup?.id, op]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const popAnim = useAnimatedStyle(() => ({ opacity: op.value }));
+
+  const dismissPopup = () => {
+    if (!popup) return;
+    if (reduceMotion) { popup.onComplete(); return; }
+    if (timer.current) return;
+    op.value = withTiming(0, { duration: 220 });
+    timer.current = setTimeout(() => { timer.current = null; popup.onComplete(); op.value = 1; }, 230);
+  };
+
+  const adhkarPct = adhkarTotal > 0 ? Math.round((adhkarDone / adhkarTotal) * 100) : 0;
+  const wirdPct = wirdSummary ? (wirdSummary.isCompletedToday ? 100 : (wirdSummary.progressPct ?? Math.round((wirdSummary.readPagesToday / Math.max(1, wirdSummary.dailyPages)) * 100))) : 0;
+  const wirdSub = wirdSummary ? (wirdSummary.isCompletedToday ? '✓ تم' : `${wirdSummary.remainingPages}ص`) : 'الورد';
+
+  return (
+    <View className="gap-3.5" pointerEvents="box-none">
+      {duePrayers.length > 0 ? (
+        <View className="flex-row-reverse flex-wrap justify-center gap-1.5">
+          {duePrayers.map((k) => <DisappearingPill key={k} label={PRAYER_LABELS_AR[k]} glassBg={glassBg} borderCol={theme.gold} textCol={skyText} reduceMotion={reduceMotion} onDone={() => onCompletePrayer(k)} />)}
+        </View>
+      ) : null}
+
+      {popup ? (
+        <Animated.View style={[popAnim, { backgroundColor: glassBg, borderColor: popup.accent, borderRadius: 28 }]} className="border p-4 gap-2.5">
+          <View className="flex-row-reverse items-center justify-between gap-2">
+            <View className="flex-row-reverse items-center gap-2">
+              <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={10} stroke={popup.accent} strokeWidth={1.5} fill="none" /><Path d="M12 5 L14 10 L19 12 L14 14 L12 19 L10 14 L5 12 L10 10 Z" fill={popup.accent} /></Svg>
+              <Text style={{ color: popup.accent }} className="text-[11px] font-black">{popup.badgeAr}</Text>
+            </View>
+            {popup.countdownAr ? <Text style={{ color: theme.gold }} className="text-[10px] font-bold">{popup.countdownAr}</Text> : null}
+          </View>
+          <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">{popup.titleAr}</Text>
+          <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">{popup.bodyAr}</Text>
+          <View className="flex-row-reverse items-center gap-2 pt-0.5">
+            <Pressable onPress={dismissPopup} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-full py-2 flex-row-reverse items-center justify-center gap-1"><Check size={14} color="#FFF" /><Text className="text-white text-xs font-black">تم ✓</Text></Pressable>
+            <Pressable onPress={() => onShowEvidence(popup.evidence)} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-full px-3.5 py-2 flex-row-reverse items-center gap-1"><ShieldCheck size={13} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[11px] font-bold">الدليل</Text></Pressable>
+          </View>
+=== components/ErrorBoundary.tsx ===
+import { AlertTriangle, RefreshCw } from 'lucide-react-native';
+import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+export class ErrorBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = {
+      hasError: false,
+      errorMessage: '',
+    };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error.message || 'حدث خلل غير متوقع في عرض هذه الواجهة.',
+    };
+  }
+
+  componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
+    // حارس المعالجة الذاتية يعزل الخلل ليحفظ استقرار باقي التطبيق
+  }
+
+  private handleRecover = (): void => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <View className="flex-1 items-center justify-center bg-ivory dark:bg-nightBg px-6">
+          <View className="w-full max-w-md rounded-3xl border border-sand/30 bg-white dark:bg-nightCard p-6 items-center">
+            <View className="w-14 h-14 rounded-2xl bg-coralSoft/15 items-center justify-center mb-4">
+              <AlertTriangle size={28} color="#C26D5B" />
+            </View>
+            <Text className="text-xl font-bold text-ink dark:text-ivory text-center mb-2">
+              تم عزل خلل مؤقت تلقائياً
+            </Text>
+            <Text className="text-sm text-slate-600 dark:text-slate-300 text-center leading-6 mb-5">
+              حرصاً على سلاسة تجربتك في تطبيق «أفق التزكية»، تم إيقاف هذا الجزء مؤقتاً
+              ولم تتأثر بياناتك المحلية.
+            </Text>
+            {this.state.errorMessage ? (
+              <View className="w-full rounded-2xl bg-ivory dark:bg-nightBg px-4 py-3 mb-5 border border-slate-200 dark:border-slate-800">
+                <Text
+                  className="text-xs text-slate-500 dark:text-slate-400 text-center"
+                  numberOfLines={3}
+                >
+                  {this.state.errorMessage}
+                </Text>
+              </View>
+            ) : null}
+            <Pressable
+              onPress={this.handleRecover}
+              className="w-full flex-row items-center justify-center gap-2 rounded-2xl bg-sage py-3.5 px-5 active:opacity-85"
+            >
+              <RefreshCw size={18} color="#FFFFFF" />
+              <Text className="text-base font-bold text-white">
+                إعادة التنشيط الآن
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
+
+    return this.props.children;

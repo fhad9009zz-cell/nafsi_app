@@ -168,7 +168,7 @@ export function ExploreShieldCards({ leftForAllahCount = 0 }: ExploreShieldCards
           <View className="flex-1">
             <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">موسوعة الأنبياء والمتون السلفية</Text>
             <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
-              سير الرسل الـ 25، خصائص النبي ﷺ وتحريم التجسيد، تنقية الإسرائيليات والأعداد الضعيفة، وخريطة المتون الأوفلاين
+              سير الرسل الـ 25، خصائص النبي ﷺ وتحريم التجسيد، تنقية الإسرائيليات والأعداد الضعيفة، وخريطة المتون المعتمدة
             </Text>
           </View>
           <View style={{ backgroundColor: 'rgba(78, 128, 152, 0.14)' }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0">
@@ -186,7 +186,7 @@ export function ExploreShieldCards({ leftForAllahCount = 0 }: ExploreShieldCards
             <Text style={{ color: theme.gold }} className="text-[10px] font-bold">تنقية الإسرائيليات</Text>
           </Pressable>
           <Pressable onPress={(e) => { e.stopPropagation(); router.push({ pathname: '/prophets', params: { tab: 'books' } } as never); }} style={{ backgroundColor: theme.sageSoftBg, minHeight: 32 }} className="rounded-xl px-3 py-1.5 justify-center">
-            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">المتون الأوفلاين</Text>
+            <Text style={{ color: theme.sage }} className="text-[10px] font-bold">المتون المعتمدة</Text>
           </Pressable>
         </View>
       </Pressable>

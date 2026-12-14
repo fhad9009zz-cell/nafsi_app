@@ -1,5 +1,6 @@
 import type {
   QuranThemeCategory,
+  ThematicIntensityMode,
   SaktPositionInfo,
   WaqfCategoryInfo,
   WaqfMarkInfo,
@@ -309,49 +310,39 @@ export function classifyQuranTheme(
   return 'aqeedah';
 }
 
+export function resolveThematicHighlightAlpha(isNight: boolean, intensity: ThematicIntensityMode = 'auto', paperBgHex = ''): number {
+  if (intensity === 'soft') return 0.09;
+  if (intensity === 'medium') return 0.18;
+  if (intensity === 'strong') return 0.30;
+  if (intensity === 'deep') return 0.44;
+  if (isNight) return 0.26;
+  const low = paperBgHex.toLowerCase();
+  if (low === '#ffffff' || low === '#f9f6f0') return 0.19;
+  return 0.23;
+}
+
 export function getQuranThemeMeta(
   category: QuranThemeCategory | undefined,
-  isNight: boolean
+  isNight: boolean,
+  intensity: ThematicIntensityMode = 'auto',
+  paperBgHex = ''
 ): { color: string; bgSoft: string; labelAr: string } | null {
+  const a = resolveThematicHighlightAlpha(isNight, intensity, paperBgHex);
   switch (category) {
     case 'aqeedah':
     case 'cosmic':
-      return {
-        color: isNight ? '#D1AC63' : '#B8924A',
-        bgSoft: isNight ? 'rgba(209, 172, 99, 0.12)' : 'rgba(184, 146, 74, 0.08)',
-        labelAr: 'العقيدة والتوحيد والأسماء',
-      };
+      return { color: isNight ? '#D1AC63' : '#B8924A', bgSoft: `rgba(${isNight ? '209, 172, 99' : '184, 146, 74'}, ${a})`, labelAr: 'العقيدة والتوحيد والأسماء' };
     case 'ahkam':
     case 'akhlaq':
-      return {
-        color: isNight ? '#75B290' : '#5E8C72',
-        bgSoft: isNight ? 'rgba(117, 178, 144, 0.12)' : 'rgba(94, 140, 114, 0.08)',
-        labelAr: 'الأحكام والفرائض والآداب',
-      };
+      return { color: isNight ? '#75B290' : '#4E8866', bgSoft: `rgba(${isNight ? '117, 178, 144' : '78, 136, 102'}, ${a})`, labelAr: 'الأحكام والفرائض والآداب' };
     case 'stories':
-      return {
-        color: isNight ? '#7DA7BE' : '#5B8196',
-        bgSoft: isNight ? 'rgba(125, 167, 190, 0.12)' : 'rgba(91, 129, 150, 0.08)',
-        labelAr: 'القصص القرآني والأنبياء',
-      };
+      return { color: isNight ? '#7DA7BE' : '#4A82A0', bgSoft: `rgba(${isNight ? '125, 167, 190' : '74, 130, 160'}, ${a})`, labelAr: 'القصص القرآني والأنبياء' };
     case 'paradise':
-      return {
-        color: isNight ? '#45BA8A' : '#2E8E68',
-        bgSoft: isNight ? 'rgba(69, 186, 138, 0.12)' : 'rgba(46, 142, 104, 0.08)',
-        labelAr: 'الجنة والنعيم والبشائر',
-      };
+      return { color: isNight ? '#45BA8A' : '#2E8E68', bgSoft: `rgba(${isNight ? '69, 186, 138' : '46, 142, 104'}, ${a})`, labelAr: 'الجنة والنعيم والبشائر' };
     case 'hellfire':
-      return {
-        color: isNight ? '#BD6D79' : '#944854',
-        bgSoft: isNight ? 'rgba(189, 109, 121, 0.13)' : 'rgba(148, 72, 84, 0.08)',
-        labelAr: 'النار والوعيد والإنذار',
-      };
+      return { color: isNight ? '#BD6D79' : '#A84E5C', bgSoft: `rgba(${isNight ? '189, 109, 121' : '168, 78, 92'}, ${a})`, labelAr: 'النار والوعيد والإنذار' };
     case 'dua':
-      return {
-        color: isNight ? '#A18EC4' : '#7A6898',
-        bgSoft: isNight ? 'rgba(161, 142, 196, 0.13)' : 'rgba(122, 104, 152, 0.09)',
-        labelAr: 'الدعاء والمناجاة والرقائق',
-      };
+      return { color: isNight ? '#A18EC4' : '#7A6898', bgSoft: `rgba(${isNight ? '161, 142, 196' : '122, 104, 152'}, ${a})`, labelAr: 'الدعاء والمناجاة والرقائق' };
     default:
       return null;
   }

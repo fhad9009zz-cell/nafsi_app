@@ -1,7 +1,7 @@
 import { Info } from 'lucide-react-native';
 import React, { memo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
   LAA_OMISSION_EXPLANATION,
   OPTIONAL_WAQF_TYPES,

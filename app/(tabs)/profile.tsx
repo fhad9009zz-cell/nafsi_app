@@ -62,7 +62,7 @@ export default function ProfileTab() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 38 }}>
-        <SettingsHeader title="أنا وإعداداتي" subtitle="إعدادات تلقائية ذكية • أوفلاين بالكامل" onPressTheme={() => setActiveSheet('theme')} />
+        <SettingsHeader title="أنا وإعداداتي" subtitle="إعدادات ميسّرة • محفوظة محلياً دون إنترنت" onPressTheme={() => setActiveSheet('theme')} />
         <ProfileIdentityCard />
         <ProfileAdhanCard onOpenAdvanced={() => setActiveSheet('prayer')} />
 

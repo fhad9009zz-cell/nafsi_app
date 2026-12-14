@@ -1,7 +1,7 @@
 import { AlertTriangle, BookOpen, Tag } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import { extractGharibForAyah, findMutashabihForAyah } from '@/data/quranMasteryBank';
 import { findThemeRangeForAyah, getPageThemesMapAsync, type QuranThemeRange } from '@/lib/quranThemesDb';
 import { useQuranStore } from '@/store/useQuranStore';

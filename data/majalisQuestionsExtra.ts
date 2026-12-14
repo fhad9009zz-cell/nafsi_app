@@ -510,4 +510,74 @@ export const MAJALIS_EXTRA_PART3: readonly MajalisQuestionItem[] = [
     "referenceAr": "صحيح مسلم (٦٨٤) وفتاوى اللجنة الدائمة للإفتاء."
   }
 ];
-export const MAJALIS_EXTRA_QUESTIONS: readonly MajalisQuestionItem[] = [...MAJALIS_EXTRA_PART1, ...MAJALIS_EXTRA_PART2, ...MAJALIS_EXTRA_PART3];
+export const MAJALIS_AQEEDAH_CORE: readonly MajalisQuestionItem[] = [
+  {
+    "id": "qa_52",
+    "category": "aqeedah_fiqh",
+    "mode": "quiz",
+    "tier": "beginner",
+    "levelLabelAr": "فقه العقيدة",
+    "sceneType": "mihrab",
+    "promptAr": "ما أعظم حقٍّ أوجبه الله على العبيد وأول ما يُسألون عنه؟",
+    "options": [
+      "إفراد الله بالعبادة وتوحيده بلا شريك",
+      "كثرة التنفل دون توحيد",
+      "صوم النوافل فقط",
+      "بناء المساجد دون إخلاص"
+    ],
+    "correctIndex": 0,
+    "referenceAr": "صحيح البخاري (2856) ومسلم (30) وكتاب التوحيد وشرح الشيخ ابن عثيمين."
+  },
+  {
+    "id": "qa_53",
+    "category": "aqeedah_fiqh",
+    "mode": "quiz",
+    "tier": "intermediate",
+    "levelLabelAr": "فقه العقيدة",
+    "sceneType": "shield",
+    "promptAr": "ما منهج أهل السنة والجماعة في أسماء الله تعالى وصفاته؟",
+    "options": [
+      "إثباتها كما وردت في الكتاب والسنة على الوجه اللائق بالله بلا تحريف ولا تعطيل ولا تكييف ولا تمثيل",
+      "تأويلها بما يخالف ظاهرها",
+      "تشبيهها بصفات المخلوقين",
+      "نفيها بالكامل"
+    ],
+    "correctIndex": 0,
+    "referenceAr": "العقيدة الواسطية وشرحها للشيخ ابن عثيمين وفتاوى اللجنة الدائمة."
+  },
+  {
+    "id": "qa_54",
+    "category": "aqeedah_fiqh",
+    "mode": "quiz",
+    "tier": "intermediate",
+    "levelLabelAr": "فقه العقيدة",
+    "sceneType": "balance",
+    "promptAr": "ما الموقف العقدي الصحيح من الخلاف في مسائل الفروع مقابل ثوابت العقيدة؟",
+    "options": [
+      "التوحيد وأصول العقيدة قطعية لا تساهل فيها، وأما الفروع الاجتهادية فيُتبع فيها الدليل بأدب العلم",
+      "كل العقيدة محل ظن",
+      "الآراء متساوية ولو خالفت النص",
+      "ترك الدليل للتقليد الأعمى"
+    ],
+    "correctIndex": 0,
+    "referenceAr": "مجموع فتاوى الشيخ ابن باز والشيخ صالح الفوزان."
+  },
+  {
+    "id": "qa_55",
+    "category": "aqeedah_fiqh",
+    "mode": "quiz",
+    "tier": "team",
+    "levelLabelAr": "فقه العقيدة",
+    "sceneType": "crescent",
+    "promptAr": "ما الفرق بين الشفاعة المثبتة يوم القيامة والشفاعة المنفية؟",
+    "options": [
+      "المثبتة تكون بإذن الله ورضاه عن المشفوع له من أهل التوحيد، والمنفية ما تُطلب من غير الله أو للمشرك",
+      "لا شفاعة يوم القيامة مطلقاً",
+      "تُطلب الشفاعة من الأموات",
+      "الشفاعة تشمل المشركين"
+    ],
+    "correctIndex": 0,
+    "referenceAr": "القرآن الكريم (البقرة: 255 والأنبياء: 28) وفتاوى اللجنة الدائمة."
+  }
+];
+export const MAJALIS_EXTRA_QUESTIONS: readonly MajalisQuestionItem[] = [...MAJALIS_AQEEDAH_CORE, ...MAJALIS_EXTRA_PART1, ...MAJALIS_EXTRA_PART2, ...MAJALIS_EXTRA_PART3];

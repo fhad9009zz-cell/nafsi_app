@@ -46,7 +46,7 @@ export default function SupportTab() {
     const next = [ticket, ...tickets.filter((t) => t.refCode !== ticket.refCode)].slice(0, 30);
     setTickets(next); setSubject(''); setMessage('');
     await AsyncStorage.setItem(LOCAL_TICKETS_KEY, JSON.stringify(next)).catch(() => {});
-    setStatusNotice(synced ? `وصلت رسالتك لفريق أفق التزكية برمز ${ticket.refCode} ✓ وستصلك الإجابة هنا.` : `حُفظت رسالتك محلياً برمز ${ticket.refCode} (ويمكنك إرسالها عبر البريد أو تيك توك).`);
+    setStatusNotice(synced ? `وصلت رسالتك لفريق صحبة القرآن برمز ${ticket.refCode} ✓ وستصلك الإجابة هنا.` : `حُفظت رسالتك محلياً برمز ${ticket.refCode} (ويمكنك إرسالها عبر البريد أو تيك توك).`);
     if (openMail) void Linking.openURL(`mailto:nafsicloud1@gmail.com?subject=${encodeURIComponent(`[${ticket.refCode}] ${cleanSub}`)}&body=${encodeURIComponent(cleanMsg)}`).catch(() => {});
   };
 

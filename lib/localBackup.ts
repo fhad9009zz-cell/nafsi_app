@@ -100,7 +100,7 @@ export async function exportEncryptedBackupAsync(passphrase: string): Promise<bo
   file.create({ overwrite: true });
   file.write(JSON.stringify(envelope));
   if (!(await Sharing.isAvailableAsync())) return false;
-  await Sharing.shareAsync(file.uri, { dialogTitle: 'حفظ النسخة المشفرة — أفق التزكية' });
+  await Sharing.shareAsync(file.uri, { dialogTitle: 'حفظ النسخة المشفرة — صحبة القرآن' });
   return true;
 }
 
@@ -109,7 +109,7 @@ export async function exportLocalBackupAsync(): Promise<boolean> {
   file.create({ overwrite: true });
   file.write(JSON.stringify(buildPayload(), null, 2));
   if (!(await Sharing.isAvailableAsync())) return false;
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'حفظ نسخة أفق التزكية الاحتياطية' });
+  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'حفظ نسخة صحبة القرآن الاحتياطية' });
   return true;
 }
 

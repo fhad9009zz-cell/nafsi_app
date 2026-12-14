@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ArrowUpLeft, HandHeart, Sparkles } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
   DISCOVERY_MODESTY_QURAN_ANCHORS,
   DISCOVERY_RUQYAH_PRESCRIPTION,

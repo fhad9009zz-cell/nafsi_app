@@ -26,7 +26,7 @@ const DEFAULT_VALUES = {
   quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4, dailyTasbeehGoal: 100, dailyQaGoal: 5,
   hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
   showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
-  appThemeId: 'ivory_sage' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: true,
+  appThemeId: 'ivory_sage' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: false,
   graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const, startupPermissionsDone: false,
 };
 

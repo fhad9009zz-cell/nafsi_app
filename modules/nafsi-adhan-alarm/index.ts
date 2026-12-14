@@ -18,6 +18,7 @@ export interface NativeAdhanDiagnostics {
   exactAlarmGranted: boolean;
   batteryOptimizationIgnored: boolean;
   fullScreenIntentGranted: boolean;
+  overlayGranted?: boolean;
   alarmVolume: number;
   alarmMaxVolume: number;
   dndFilter: number;
@@ -37,6 +38,7 @@ interface NativeMod {
   showTaskCountdownBanner?(title: string, body: string, durationSec: number, windowId: string, dateKey: string): Promise<boolean>;
   setDefaultAdhanVolume?(volume: number): Promise<boolean>;
   consumeCompletedTaskIds?(): Promise<string[]>;
+  openOverlaySettings?(): Promise<boolean>;
   openFullScreenSettings(): Promise<boolean>;
 }
 
@@ -66,6 +68,10 @@ export async function openNativeBatterySettingsAsync(): Promise<boolean> {
   if (!nativeMod) return false;
   try { return await nativeMod.openBatterySettings(); } catch { return false; }
 }
+export async function openNativeOverlaySettingsAsync(): Promise<boolean> {
+  if (!nativeMod?.openOverlaySettings) return false;
+  try { return await nativeMod.openOverlaySettings(); } catch { return false; }
+}
 export async function openNativeFullScreenSettingsAsync(): Promise<boolean> {
   if (!nativeMod) return false;
   try { return await nativeMod.openFullScreenSettings(); } catch { return false; }
@@ -74,7 +80,7 @@ export async function getNativeAdhanDiagnosticsAsync(): Promise<NativeAdhanDiagn
   const base: NativeAdhanDiagnostics = {
     platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
     available: Boolean(nativeMod), notificationsEnabled: false, exactAlarmGranted: Platform.OS !== 'android',
-    batteryOptimizationIgnored: Platform.OS !== 'android', fullScreenIntentGranted: true,
+    batteryOptimizationIgnored: Platform.OS !== 'android', fullScreenIntentGranted: true, overlayGranted: Platform.OS !== 'android',
     alarmVolume: 1, alarmMaxVolume: 1, dndFilter: 1, alarmKitSupported: false, alarmKitAuthorized: false,
   };
   if (!nativeMod) return base;

@@ -46,7 +46,7 @@ export function QaProgressDashboardView() {
   return (
     <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 34, gap: 14 }} showsVerticalScrollIndicator={false}>
       <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-3">
-        <View className="flex-row-reverse items-center justify-between"><Text style={{ color: theme.textPrimary }} className="text-sm font-black">لوحة متابعة الأهداف اليومية</Text><Text style={{ color: theme.gold }} className="text-xs font-black">🔥 ستريك {streakDays} يوم</Text></View>
+        <View className="flex-row-reverse items-center justify-between"><Text style={{ color: theme.textPrimary }} className="text-sm font-black">لوحة متابعة الأهداف اليومية</Text><Text style={{ color: theme.gold }} className="text-xs font-black">🔥 تتابع {streakDays} يوم</Text></View>
         {goals.map((g) => (
           <View key={g.label} className="gap-1">
             <View className="flex-row-reverse items-center justify-between"><Text style={{ color: theme.textSecondary }} className="text-xs font-bold">{g.label}</Text><Text style={{ color: g.col }} className="text-[11px] font-black">{g.val}</Text></View>

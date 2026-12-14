@@ -1,26 +1,24 @@
 import { useRouter } from 'expo-router';
 import { BookOpen, Compass, Eye, HandHeart, Heart, Moon, ShieldCheck, Sparkles, Users, X } from 'lucide-react-native';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { AchievementDashboardModal } from '@/components/nafsi/AchievementDashboardModal';
-import { PrayerStreakBadge } from '@/components/nafsi/PrayerStreakBadge';
+import { NafsiQadaModalSection } from '@/components/nafsi/NafsiQadaModalSection';
 import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
 import { ABANDONED_SUNAN_QUICK, CONTEXTUAL_DAILY_ADHKAR, SCARY_DREAM_PROTOCOL } from '@/components/nafsi/propheticDayData';
 import type { NafsiThemePalette } from '@/constants/theme';
+import { formatTimeAr } from '@/lib/propheticTimeEngine';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useFastingStore } from '@/store/useFastingStore';
+import { computePendingQadaPrayers, FIVE_PRAYER_KEYS, PRAYER_LABELS_AR, usePrayerStreakStore, type DailyPrayerKey } from '@/store/usePrayerStreakStore';
 import type { PropheticDaySnapshot } from '@/types/phase2';
 
 const MOTHER_HUB_NODES = [
-  { label: 'القرآن الكريم', route: '/quran', icon: BookOpen, tone: 'gold' },
-  { label: 'الأذكار والدعاء', route: '/duas', icon: Sparkles, tone: 'sage' },
-  { label: 'الأنامل والتسبيح', route: '/tasbih', icon: HandHeart, tone: 'sage' },
-  { label: 'الصيام والعذر', route: '/fasting', icon: Moon, tone: 'gold' },
-  { label: 'الرقية الشرعية', route: '/ruqyah', icon: ShieldCheck, tone: 'sage' },
-  { label: 'غض البصر والعفة', route: '/gaze', icon: Eye, tone: 'sky' },
-  { label: 'العفة والستر', route: '/modesty', icon: Heart, tone: 'gold' },
-  { label: 'الصدقات اليومية', route: '/sadaqah', icon: HandHeart, tone: 'sage' },
-  { label: 'سؤال وجواب', route: '/(tabs)/majalis', icon: Users, tone: 'sky' },
-  { label: 'اسأل وتحقق', route: '/verify', icon: Compass, tone: 'gold' },
+  { label: 'القرآن الكريم', route: '/quran', icon: BookOpen, tone: 'gold' }, { label: 'الأذكار والدعاء', route: '/duas', icon: Sparkles, tone: 'sage' },
+  { label: 'الأنامل والتسبيح', route: '/tasbih', icon: HandHeart, tone: 'sage' }, { label: 'الصيام والعذر', route: '/fasting', icon: Moon, tone: 'gold' },
+  { label: 'الرقية الشرعية', route: '/ruqyah', icon: ShieldCheck, tone: 'sage' }, { label: 'غض البصر والعفة', route: '/gaze', icon: Eye, tone: 'sky' },
+  { label: 'العفة والستر', route: '/modesty', icon: Heart, tone: 'gold' }, { label: 'الصدقات اليومية', route: '/sadaqah', icon: HandHeart, tone: 'sage' },
+  { label: 'سؤال وجواب', route: '/(tabs)/majalis', icon: Users, tone: 'sky' }, { label: 'اسأل وتحقق', route: '/verify', icon: Compass, tone: 'gold' },
 ] as const;
 
 export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, snapshot, onClose }: {
@@ -33,6 +31,26 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
   React.useEffect(() => { if (visible) setSec(initialSection); }, [visible, initialSection]);
   const hijriOffset = useAppPrefsStore((s) => s.hijriDayOffset);
   const setHijri = (v: number) => useAppPrefsStore.getState().updatePrefs({ hijriDayOffset: v });
+  const isExcuseMode = useFastingStore((s) => s.excuseModeActive);
+  const logsByDate = usePrayerStreakStore((s) => s.logsByDate);
+  const excuseDates = usePrayerStreakStore((s) => s.excuseDates);
+  const trackingStartDateKey = usePrayerStreakStore((s) => s.trackingStartDateKey);
+  const manualQadaQueue = usePrayerStreakStore((s) => s.manualQadaQueue);
+  const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
+  const onTimeStreak = usePrayerStreakStore((s) => s.onTimeStreakDays);
+  const longestStreak = usePrayerStreakStore((s) => s.longestStreakDays);
+  const totalQadaDone = usePrayerStreakStore((s) => s.totalQadaDoneCount);
+  const markPrayerLogged = usePrayerStreakStore((s) => s.markPrayerLogged);
+  const markPrayerQadaCompleted = usePrayerStreakStore((s) => s.markPrayerQadaCompleted);
+
+  const pt = snapshot.prayerTimes;
+  const nowMs = Date.now();
+  const startMap: Record<DailyPrayerKey, number> = { fajr: pt.fajr.getTime(), dhuhr: pt.dhuhr.getTime(), asr: pt.asr.getTime(), maghrib: pt.maghrib.getTime(), isha: pt.isha.getTime() };
+  const endMap: Record<DailyPrayerKey, number> = { fajr: pt.sunrise.getTime(), dhuhr: pt.asr.getTime(), asr: pt.maghrib.getTime(), maghrib: pt.isha.getTime(), isha: pt.fajr.getTime() + 86_400_000 };
+  const pendingQada = useMemo(() => computePendingQadaPrayers({
+    logsByDate, excuseDates, trackingStartDateKey, manualQadaQueue, todayKey: snapshot.gregorianDateKey, prayerEndTimesMs: endMap, nowMs, isExcuseMode,
+  }), [logsByDate, excuseDates, trackingStartDateKey, manualQadaQueue, snapshot.gregorianDateKey, pt.sunrise.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), pt.fajr.getTime(), nowMs, isExcuseMode]);
+  const todayRec = logsByDate[snapshot.gregorianDateKey];
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -41,7 +59,7 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
           <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3 border-b">
             <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center"><X size={17} color={theme.textPrimary} /></Pressable>
             <View className="flex-row-reverse gap-1">
-              {([{ id: 'hub', t: 'الشبكة الأم' }, { id: 'streak', t: 'الصلوات 🔥' }, { id: 'ahwal', t: 'الأحوال والسنن' }, { id: 'emergency', t: 'أفزعتني رؤيا' }] as const).map((x) => (
+              {([{ id: 'hub', t: 'بوابة الأقسام' }, { id: 'streak', t: `الصلوات والقضاء (${pendingQada.length})` }, { id: 'ahwal', t: 'الأحوال والسنن' }, { id: 'emergency', t: 'أفزعتني رؤيا' }] as const).map((x) => (
                 <Pressable key={x.id} onPress={() => setSec(x.id)} style={{ backgroundColor: sec === x.id ? (x.id === 'emergency' ? theme.coral : theme.sage) : theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5">
                   <Text style={{ color: sec === x.id ? '#FFF' : theme.textPrimary }} className="text-[10px] font-black">{x.t}</Text>
                 </Pressable>
@@ -51,8 +69,8 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 38, gap: 12 }} showsVerticalScrollIndicator={false}>
             {sec === 'hub' ? (
               <>
-                <Pressable onPress={() => setDashOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3 flex-row-reverse items-center justify-between"><Text style={{ color: theme.gold }} className="text-xs font-black">فتح لوحة الأهداف وإحصائيات الإنجاز 2026 ↗</Text></Pressable>
-                <Text style={{ color: theme.gold }} className="text-xs font-black text-right">الشبكة الأم — كل أقسام أفق التزكية متصلة من هنا</Text>
+                <Pressable onPress={() => setDashOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3 flex-row-reverse items-center justify-between"><Text style={{ color: theme.gold }} className="text-xs font-black">فتح لوحة الأهداف وإحصائيات الإنجاز ↗</Text></Pressable>
+                <Text style={{ color: theme.gold }} className="text-xs font-black text-right">بوابة الأقسام — كل أقسام صحبة القرآن بين يديك</Text>
                 <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5">
                   {MOTHER_HUB_NODES.map((n) => {
                     const Icon = n.icon; const col = n.tone === 'gold' ? theme.gold : n.tone === 'sky' ? theme.sky : theme.sage;
@@ -67,16 +85,35 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
               </>
             ) : sec === 'streak' ? (
               <>
-                <PrayerStripCard snapshot={snapshot} />
-                <PrayerStreakBadge dateKey={snapshot.gregorianDateKey} />
-                <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2">
-                  <Text style={{ color: theme.gold }} className="text-xs font-black text-right">تعديل رؤية الهلال (±١ يوم)</Text>
-                  <View className="flex-row-reverse gap-1.5">{[-1, 0, 1].map((v) => <Pressable key={v} onPress={() => setHijri(v)} style={{ backgroundColor: hijriOffset === v ? theme.sage : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: hijriOffset === v ? '#FFF' : theme.textPrimary }} className="text-xs font-bold">{v === 0 ? 'أم القرى' : v > 0 ? `+${v}` : `${v}`}</Text></Pressable>)}</View>
+                <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-3.5 flex-row-reverse justify-around">
+                  <View className="items-center"><Text style={{ color: theme.gold }} className="text-base font-black">🔥 {currentStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">تتابع حالي</Text></View>
+                  <View className="items-center"><Text style={{ color: theme.sage }} className="text-base font-black">⏱️ {onTimeStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">بالوقت</Text></View>
+                  <View className="items-center"><Text style={{ color: theme.textPrimary }} className="text-base font-black">{longestStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">الأطول</Text></View>
+                  <View className="items-center"><Text style={{ color: theme.coral }} className="text-base font-black">{totalQadaDone}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">مقضية</Text></View>
                 </View>
+                <PrayerStripCard snapshot={snapshot} />
+                <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2">
+                  <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">سجل صلوات اليوم الـ ٥ (الأداء والقضاء)</Text>
+                  {FIVE_PRAYER_KEYS.map((k) => {
+                    const done = Boolean(todayRec?.prayers?.[k]); const wasOnTime = todayRec?.onTime?.[k] !== false;
+                    const started = nowMs >= startMap[k]; const ended = nowMs >= endMap[k];
+                    return (
+                      <View key={k} style={{ backgroundColor: done ? theme.sageSoftBg : ended ? theme.coralSoftBg : theme.surfaceElevated, borderColor: done ? theme.sage : ended ? theme.coral : theme.border }} className="rounded-2xl border px-3 py-2.5 flex-row-reverse items-center justify-between gap-2">
+                        <View className="items-end"><Text style={{ color: theme.textPrimary }} className="text-xs font-black">{PRAYER_LABELS_AR[k]} • {formatTimeAr(new Date(startMap[k]))}</Text><Text style={{ color: done ? theme.sage : ended ? theme.coral : theme.textMuted }} className="text-[10px] font-bold">{done ? (wasOnTime ? 'أُدِّيت في وقتها ✓' : 'قُضيت بعد الوقت ✓') : ended ? 'خرج وقتها — في خانة القضاء' : started ? 'وقتها الآن — هل صليت؟' : 'لم يدخل وقتها بعد'}</Text></View>
+                        {done ? <Pressable onPress={() => markPrayerLogged(snapshot.gregorianDateKey, k, false, false)} className="px-2 py-1"><Text style={{ color: theme.textMuted }} className="text-[10px]">تراجع</Text></Pressable>
+                          : ended ? <Pressable onPress={() => markPrayerQadaCompleted(snapshot.gregorianDateKey, k)} style={{ backgroundColor: theme.coral }} className="rounded-xl px-3 py-1.5"><Text className="text-white text-[10px] font-black">قضيتُها ✓</Text></Pressable>
+                          : started ? <Pressable onPress={() => markPrayerLogged(snapshot.gregorianDateKey, k, true, true)} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3 py-1.5"><Text className="text-white text-[10px] font-black">صليت ✓</Text></Pressable>
+                          : <Text style={{ color: theme.textMuted }} className="text-[10px]">قادمة</Text>}
+                      </View>
+                    );
+                  })}
+                </View>
+                <NafsiQadaModalSection theme={theme} pendingQada={pendingQada} onCloseParent={onClose} />
+                <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">تعديل رؤية الهلال (±١ يوم)</Text><View className="flex-row-reverse gap-1.5">{[-1, 0, 1].map((v) => <Pressable key={v} onPress={() => setHijri(v)} style={{ backgroundColor: hijriOffset === v ? theme.sage : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: hijriOffset === v ? '#FFF' : theme.textPrimary }} className="text-xs font-bold">{v === 0 ? 'أم القرى' : v > 0 ? `+${v}` : `${v}`}</Text></Pressable>)}</View></View>
               </>
             ) : sec === 'ahwal' ? (
               <>
-                <Text style={{ color: theme.sage }} className="text-xs font-black text-right">أذكار الأحوال اليومية (تسوق، منزل، غداء، خلاء):</Text>
+                <Text style={{ color: theme.sage }} className="text-xs font-black text-right">أذكار الأحوال اليومية:</Text>
                 {CONTEXTUAL_DAILY_ADHKAR.map((c) => <View key={c.id} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-1"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">{c.titleAr}</Text><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{c.textAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{c.noteAr}</Text></View>)}
                 <Text style={{ color: theme.sage }} className="text-xs font-black text-right pt-1">السنن المهجورة:</Text>
                 {ABANDONED_SUNAN_QUICK.map((s) => <View key={s.title} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3 gap-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">{s.title}</Text><Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">{s.body}</Text></View>)}

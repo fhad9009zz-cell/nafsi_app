@@ -76,7 +76,7 @@ export const SkiaHeroStage = memo(function SkiaHeroStage({
     const ty = (rainOn ? ((yf + t * 0.22 * spd) % 0.85) : (yf - ((t * 0.01 * spd) % 0.12))) * hSV.value - 12 * sc;
     val.set(sc, rainOn ? sc * 0.14 : 0, tx, ty);
   });
-  const onLayout = (e: LayoutChangeEvent) => { const { width: lw, height: lh } = e.nativeEvent.layout; if (lw > 0 && lh > 0) setBoxSize({ width: lw, height: lh }); };
+  const onLayout = (e: LayoutChangeEvent) => { const rw = Math.round(e.nativeEvent.layout.width), rh = Math.round(e.nativeEvent.layout.height); if (rw > 0 && rh > 0) setBoxSize((p) => (Math.abs(p.width - rw) < 2 && Math.abs(p.height - rh) < 2 ? p : { width: rw, height: rh })); };
 
   return (
     <View onLayout={onLayout} style={StyleSheet.absoluteFill}>

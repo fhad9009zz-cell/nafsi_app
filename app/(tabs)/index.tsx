@@ -25,7 +25,7 @@ import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import { useFastingStore } from '@/store/useFastingStore';
 import { computeEnvironmentEvolution, useNafsiStore } from '@/store/useNafsiStore';
-import { FIVE_PRAYER_KEYS, PRAYER_LABELS_AR, usePrayerStreakStore, type DailyPrayerKey } from '@/store/usePrayerStreakStore';
+import { computePendingQadaPrayers, FIVE_PRAYER_KEYS, PRAYER_LABELS_AR, shiftPrayerDateKey, usePrayerStreakStore, type DailyPrayerKey, type PendingQadaEntry } from '@/store/usePrayerStreakStore';
 import { useQuranAudioStore } from '@/store/useQuranAudioStore';
 import type { DhikrPeriod } from '@/types/adhkar';
 import type { PropheticWindowId } from '@/types/phase2';
@@ -47,6 +47,14 @@ export default function NafsiHomeTab() {
   const isExcuseMode = useFastingStore((s) => s.excuseModeActive);
   const isQuranPlaying = useQuranAudioStore((s) => s.isPlaying);
   const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
+  const logsByDate = usePrayerStreakStore((s) => s.logsByDate);
+  const excuseDates = usePrayerStreakStore((s) => s.excuseDates);
+  const trackingStartDateKey = usePrayerStreakStore((s) => s.trackingStartDateKey);
+  const manualQadaQueue = usePrayerStreakStore((s) => s.manualQadaQueue);
+  const ensureTrackingStarted = usePrayerStreakStore((s) => s.ensureTrackingStarted);
+  const markPrayerLogged = usePrayerStreakStore((s) => s.markPrayerLogged);
+  const markPrayerQadaCompleted = usePrayerStreakStore((s) => s.markPrayerQadaCompleted);
+  const completeManualQadaItem = usePrayerStreakStore((s) => s.completeManualQadaItem);
   const togglePrayerLogged = usePrayerStreakStore((s) => s.togglePrayerLogged);
   const dailyDhikrCounts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
 
@@ -80,6 +88,7 @@ export default function NafsiHomeTab() {
 
   const refreshAll = useCallback(() => { setTickMs(Date.now()); void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {}); }, []);
   useFocusEffect(useCallback(() => { refreshAll(); }, [refreshAll]));
+  useEffect(() => { ensureTrackingStarted(dateKey); }, [dateKey, ensureTrackingStarted]);
   useEffect(() => {
     const id = setInterval(() => setTickMs(Date.now()), 30_000);
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refreshAll(); });
@@ -104,12 +113,29 @@ export default function NafsiHomeTab() {
     completedWindowsCount: evaluation.completedStations.length, completedSunanCount: sunanRaw?.length ?? 0, shareGoodCount, muhasabahCount,
   }), [evaluation.completedStations.length, sunanRaw?.length, shareGoodCount, muhasabahCount]);
 
-  const duePrayers = useMemo(() => {
-    if (isExcuseMode) return [];
-    const pt = snapshot.prayerTimes;
-    const tMap: Record<DailyPrayerKey, number> = { fajr: pt.fajr.getTime(), dhuhr: pt.dhuhr.getTime(), asr: pt.asr.getTime(), maghrib: pt.maghrib.getTime(), isha: pt.isha.getTime() };
-    return FIVE_PRAYER_KEYS.filter((k) => tickMs >= tMap[k] && !prayerDoneMap[k]);
-  }, [isExcuseMode, snapshot.prayerTimes, tickMs, prayerDoneMap]);
+  const pt = snapshot.prayerTimes;
+  const prayerEndTimesMs: Record<DailyPrayerKey, number> = useMemo(() => ({
+    fajr: pt.sunrise.getTime(), dhuhr: pt.asr.getTime(), asr: pt.maghrib.getTime(), maghrib: pt.isha.getTime(), isha: pt.fajr.getTime() + 86_400_000,
+  }), [pt.sunrise.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), pt.fajr.getTime()]);
+
+  const activePrayerPrompt = useMemo<{ dateKey: string; prayer: DailyPrayerKey } | null>(() => {
+    if (isExcuseMode || excuseDates[dateKey]) return null;
+    if (tickMs < pt.fajr.getTime()) {
+      const yKey = shiftPrayerDateKey(dateKey, -1);
+      if (!excuseDates[yKey] && !logsByDate[yKey]?.prayers?.isha) return { dateKey: yKey, prayer: 'isha' };
+      return null;
+    }
+    const startMap: Record<DailyPrayerKey, number> = { fajr: pt.fajr.getTime(), dhuhr: pt.dhuhr.getTime(), asr: pt.asr.getTime(), maghrib: pt.maghrib.getTime(), isha: pt.isha.getTime() };
+    for (let i = FIVE_PRAYER_KEYS.length - 1; i >= 0; i--) {
+      const k = FIVE_PRAYER_KEYS[i];
+      if (tickMs >= startMap[k] && tickMs < prayerEndTimesMs[k] && !prayerDoneMap[k]) return { dateKey, prayer: k };
+    }
+    return null;
+  }, [isExcuseMode, excuseDates, dateKey, tickMs, pt.fajr.getTime(), pt.dhuhr.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), prayerEndTimesMs, prayerDoneMap, logsByDate]);
+
+  const pendingQada = useMemo(() => computePendingQadaPrayers({
+    logsByDate, excuseDates, trackingStartDateKey, manualQadaQueue, todayKey: dateKey, prayerEndTimesMs, nowMs: tickMs, isExcuseMode,
+  }), [logsByDate, excuseDates, trackingStartDateKey, manualQadaQueue, dateKey, prayerEndTimesMs, tickMs, isExcuseMode]);
 
   const currentPeriod: DhikrPeriod = useMemo(() => {
     const pt = snapshot.prayerTimes;
@@ -189,7 +215,22 @@ export default function NafsiHomeTab() {
           </View>
 
           <View className="px-4 pb-3" pointerEvents="box-none">
-            <NafsiLiquidStageUI theme={theme} skyText={skyText} duePrayers={duePrayers} popup={livePopup} evaluation={evaluation} currentPeriod={currentPeriod} adhkarDone={adhkarDone} adhkarTotal={periodAdhkar.length} wirdSummary={wirdSummary} isNight={snapshot.isNightSleepTime} onCompletePrayer={(k) => { const res = togglePrayerLogged(dateKey, k, true); showToast(`تقبّل الله ${PRAYER_LABELS_AR[k]} • 🔥 ${res.currentStreakDays} يوم`); }} onOpenAdhkar={() => setAdhkarOpen(true)} onOpenWird={() => setWirdModalOpen(true)} onOpenMasterHub={() => setHubModal({ open: true, sec: 'hub' })} onOpenEmergency={() => setHubModal({ open: true, sec: 'emergency' })} onShowEvidence={setEvidencePayload} />
+            <NafsiLiquidStageUI
+              theme={theme} skyText={skyText} activePrayerPrompt={activePrayerPrompt} pendingQada={pendingQada}
+              popup={livePopup} evaluation={evaluation} currentPeriod={currentPeriod}
+              adhkarDone={adhkarDone} adhkarTotal={periodAdhkar.length} wirdSummary={wirdSummary}
+              isNight={snapshot.isNightSleepTime}
+              onCompletePrayer={(dk, k) => { const res = markPrayerLogged(dk, k, true, true); showToast(`تقبّل الله ${PRAYER_LABELS_AR[k]} في وقتها • 🔥 ${res.currentStreakDays} يوم`); }}
+              onCompleteQada={(entry: PendingQadaEntry) => {
+                if (entry.kind === 'manual' && entry.manualId) { completeManualQadaItem(entry.manualId); showToast(`تقبّل الله قضاء ${PRAYER_LABELS_AR[entry.prayer]} ✓`); }
+                else { const r = markPrayerQadaCompleted(entry.dateKey, entry.prayer); showToast(`تقبّل الله قضاء ${PRAYER_LABELS_AR[entry.prayer]} • المقضية: ${r.totalQadaDoneCount}`); }
+              }}
+              onOpenQadaHub={() => setHubModal({ open: true, sec: 'streak' })}
+              onOpenAdhkar={() => setAdhkarOpen(true)} onOpenWird={() => setWirdModalOpen(true)}
+              onOpenMasterHub={() => setHubModal({ open: true, sec: 'hub' })}
+              onOpenEmergency={() => setHubModal({ open: true, sec: 'emergency' })}
+              onShowEvidence={setEvidencePayload}
+            />
           </View>
         </SafeAreaView>
 

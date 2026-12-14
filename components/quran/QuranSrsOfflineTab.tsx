@@ -2,7 +2,7 @@ import { Download, Pause, Plus, Trash2, Wifi } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { QuranHifzQuizCard } from '@/components/quran/QuranHifzQuizCard';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
   clearOfflineAudioCacheAsync,
   DAILY_OFFLINE_SURAHS,
@@ -144,7 +144,7 @@ export function QuranSrsOfflineTab(p: Props) {
           </View>
         );
       })}
-      <Text style={{ color: theme.textMuted }} className="text-[10px] text-center leading-4">التلاوات مخصصة للتخزين المؤقت الشخصي فقط بإسناد القراء ومصدر EveryAyah (راجع شاشة الحقوق والتراخيص).</Text>
+      <Text style={{ color: theme.textMuted }} className="text-[10px] text-center leading-4">التلاوات مخصصة للتخزين المؤقت الشخصي فقط بإسناد القراء ومصادرهم (راجع شاشة الحقوق والتراخيص).</Text>
     </View>
   );
 }

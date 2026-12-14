@@ -24,7 +24,7 @@ import {
 import { QuranAyahMasteryBox } from '@/components/quran/QuranAyahMasteryBox';
 import { QuranEncyclopediaLinkCard } from '@/components/quran/QuranEncyclopediaLinkCard';
 import { TajweedSkiaText } from '@/components/quran/TajweedSkiaText';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
 import { detectWaqfMarksInText, getQuranThemeMeta } from '@/data/waqfGlossary';
 import { getReciterMeta } from '@/lib/quranAudioTimings';
@@ -55,7 +55,7 @@ function formatMadinahAyahEnd(num: number): string {
 }
 
 const TAFSIR_SOURCES: { id: SelectedTafsirSource; label: string }[] = [
-  { id: 'muyassar', label: 'الميسر (أوفلاين)' },
+  { id: 'muyassar', label: 'التفسير الميسر (محلي)' },
   { id: 'saadi', label: 'السعدي' },
   { id: 'ibn_kathir', label: 'ابن كثير' },
   { id: 'baghawi', label: 'البغوي' },
@@ -164,7 +164,7 @@ export function TafsirBottomSheet({
   const handleShareAyah = async () => {
     try {
       await Share.share({
-        message: `﴿${ayah.uthmaniText}﴾\n[${surahMeta.name}: ${ayah.ayah}]\n\nالتفسير:\n${tafsirBody || ayah.tafsirText}\n\n— تطبيق أفق التزكية`,
+        message: `﴿${ayah.uthmaniText}﴾\n[${surahMeta.name}: ${ayah.ayah}]\n\nالتفسير:\n${tafsirBody || ayah.tafsirText}\n\n— تطبيق صحبة القرآن`,
       });
     } catch {
       // ignore

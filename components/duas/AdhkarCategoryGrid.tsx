@@ -79,7 +79,7 @@ export function AdhkarCategoryGrid({ onSelectGroup }: { onSelectGroup: (id: stri
         <View className="flex-row-reverse gap-1.5">
           {([
             { id: 'core' as const, label: 'الأذكار اليومية (' + coreGroups.length + ')' },
-            { id: 'occasional' as const, label: 'العرضية والمواقف (' + occasionalGroups.length + ')' },
+            { id: 'occasional' as const, label: 'الأذكار العارضة والمناسبات (' + occasionalGroups.length + ')' },
             { id: 'all' as const, label: 'الكل' },
           ]).map((tab) => {
             const active = filterMode === tab.id;
@@ -106,7 +106,7 @@ export function AdhkarCategoryGrid({ onSelectGroup }: { onSelectGroup: (id: stri
 
       {filterMode === 'occasional' || filterMode === 'all' ? (
         <View className="mb-2">
-          <Text style={{ color: theme.gold }} className="text-xs font-black text-right px-1 mb-2">الأذكار العرضية والمواقف اليومية (المسجد والمنزل والطعام والسفر):</Text>
+          <Text style={{ color: theme.gold }} className="text-xs font-black text-right px-1 mb-2">الأذكار الأذكار العارضة والمناسبات اليومية (المسجد والمنزل والطعام والسفر):</Text>
           {renderGridRows(occasionalGroups)}
         </View>
       ) : null}

@@ -82,7 +82,7 @@ export default function DreamsAndNightmaresScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 18, paddingBottom: 36 }} showsVerticalScrollIndicator={false}>
         <View style={{ backgroundColor: 'rgba(126, 107, 158, 0.14)', borderColor: theme.violet }} className="rounded-2xl border p-3.5 mb-4">
           <Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-5 font-medium">
-            قسم مستقل أوفلاين لآداب الرؤيا والحلم والتحصين الليلي على منهج السلف، دون أي مفسّر آلي أو قاموس رموز أو خلط بالسحر والرقية.
+            قسم مستقل دون إنترنت لآداب الرؤيا والحلم والتحصين الليلي على منهج السلف، دون أي مفسّر آلي أو قاموس رموز أو خلط بالسحر والرقية.
           </Text>
         </View>
 

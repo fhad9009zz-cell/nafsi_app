@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Eye, HelpCircle, RotateCcw } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import { MUTASHABIHAT_BANK } from '@/data/quranMasteryBank';
 import { reviewSrsCardAsync, type HifzSrsCard } from '@/lib/quranPlannerDb';
 import type { QuranAyahRecord } from '@/types/quran';

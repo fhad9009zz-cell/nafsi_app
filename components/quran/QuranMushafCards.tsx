@@ -8,7 +8,9 @@ import {
 } from '@/components/quran/TajweedSkiaText';
 import { getQuranThemeMeta } from '@/data/waqfGlossary';
 import { getSurahMeta } from '@/lib/quranDb';
+import { getMushafThemePreset } from '@/components/quran/QuranMushafThemes';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useQuranStore } from '@/store/useQuranStore';
 import type { HifzMaskMode } from '@/store/useQuranAudioStore';
 import type { MushafViewMode, QuranAyahRecord, TajweedPaletteId } from '@/types/quran';
 
@@ -105,8 +107,10 @@ export const AyahCardItem = memo(function AyahCardItem({
   onLayoutY,
 }: AyahCardItemProps) {
   const lineMult = useAppPrefsStore((s) => s.quranLineHeightMultiplier);
+  const tInt = useQuranStore((s) => s.thematicIntensity);
+  const pBg = getMushafThemePreset(useQuranStore((s) => s.mushafTheme)).paperBg;
   const ayahKey = `${ayah.surah}:${ayah.ayah}`;
-  const themeMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight) : null;
+  const themeMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight, tInt, pBg) : null;
   const isMaskedNow = isHifzMasked && !isRevealed;
   const cardFont = isCompact ? Math.max(18, fontSize - 2) : fontSize;
 
@@ -264,6 +268,8 @@ export const SurahMushafPageCard = memo(function SurahMushafPageCard({
   onTapTajweedHit,
 }: SurahMushafPageCardProps) {
   const lineMult = useAppPrefsStore((s) => s.quranLineHeightMultiplier);
+  const tInt = useQuranStore((s) => s.thematicIntensity);
+  const pBg = getMushafThemePreset(useQuranStore((s) => s.mushafTheme)).paperBg;
   const sMeta = getSurahMeta(group.surah);
   const startsHere = group.ayahs[0]?.ayah === 1;
   const isFatihah = group.surah === 1;
@@ -278,7 +284,7 @@ export const SurahMushafPageCard = memo(function SurahMushafPageCard({
           (selectedAyah?.surah === ayah.surah && selectedAyah?.ayah === ayah.ayah) ||
           (playingAyah?.surah === ayah.surah && playingAyah?.ayah === ayah.ayah);
         const themeMeta = thematicColoringEnabled
-          ? getQuranThemeMeta(ayah.themeCategory, isNight)
+          ? getQuranThemeMeta(ayah.themeCategory, isNight, tInt, pBg)
           : null;
         return {
           key: `${ayah.surah}:${ayah.ayah}`,
@@ -368,7 +374,7 @@ export const SurahMushafPageCard = memo(function SurahMushafPageCard({
               (selectedAyah?.surah === ayah.surah && selectedAyah?.ayah === ayah.ayah) ||
               (playingAyah?.surah === ayah.surah && playingAyah?.ayah === ayah.ayah);
             const themeMeta = thematicColoringEnabled
-              ? getQuranThemeMeta(ayah.themeCategory, isNight)
+              ? getQuranThemeMeta(ayah.themeCategory, isNight, tInt, pBg)
               : null;
             return (
               <Text

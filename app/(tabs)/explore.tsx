@@ -160,7 +160,7 @@ export default function ExploreTab() {
             </Pressable>
             <View style={{ backgroundColor: theme.sageSoftBg }} className="flex-row items-center gap-1 rounded-full px-3 py-1">
               <Sparkles size={13} color={theme.sage} />
-              <Text style={{ color: theme.sage }} className="text-[11px] font-bold">أوفلاين بالكامل</Text>
+              <Text style={{ color: theme.sage }} className="text-[11px] font-bold">دون إنترنت</Text>
             </View>
           </View>
         </View>
@@ -332,7 +332,7 @@ export default function ExploreTab() {
           <Pressable onPress={() => { void shareAppReferralAsync(); }} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
             <View className="flex-1">
               <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">الدال على الخير كفاعله — شارك التطبيق</Text>
-              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">أرسل رابط تحميل «أفق التزكية» لمن تحب واجعله صدقة جاريةً لك في الخير</Text>
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">أرسل رابط تحميل «صحبة القرآن» لمن تحب واجعله صدقة جاريةً لك في الخير</Text>
             </View>
             <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Share2 size={20} color={theme.gold} /></View>
           </Pressable>

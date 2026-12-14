@@ -13,14 +13,14 @@ export function ProfileIdentityCard() {
   useEffect(() => { void getOrCreateDeviceId().then(setDeviceId).catch(() => {}); }, []);
   const shareDeviceId = async () => {
     if (!deviceId) return;
-    try { await Share.share({ message: deviceId, title: 'معرّف جهاز أفق التزكية' }); setCopiedNotice(true); setTimeout(() => setCopiedNotice(false), 2000); } catch {}
+    try { await Share.share({ message: deviceId, title: 'معرّف جهاز صحبة القرآن' }); setCopiedNotice(true); setTimeout(() => setCopiedNotice(false), 2000); } catch {}
   };
   return (
     <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 mb-3.5">
       <View className="flex-row-reverse items-center gap-3">
         <View style={{ backgroundColor: theme.sageSoftBg }} className="w-11 h-11 rounded-2xl items-center justify-center"><UserIcon size={22} color={theme.sage} /></View>
         <View className="flex-1">
-          <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">مستخدم أفق التزكية</Text>
+          <Text style={{ color: theme.textPrimary }} className="text-base font-black text-right">مستخدم صحبة القرآن</Text>
           <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right">يعمل محلياً 100% على جهازك • بدون حسابات أو تسجيل</Text>
         </View>
       </View>

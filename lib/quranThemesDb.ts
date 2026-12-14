@@ -1,5 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
+import { resolveThematicHighlightAlpha } from '@/data/waqfGlossary';
+import type { ThematicIntensityMode } from '@/types/quran';
 
 export type ThematicSchemeType = 'general_axes' | 'aysar_tafasir' | 'thematic_mushaf';
 
@@ -40,6 +42,10 @@ export interface QuranThemeRange {
   colorSlot: 0 | 1 | 2 | 3 | 4;
 }
 
+const SLOT_RGBS = ['94, 140, 114', '200, 164, 93', '107, 163, 190', '155, 130, 185', '194, 128, 108'] as const;
+export function resolveThematicSlotBg(slot: 0 | 1 | 2 | 3 | 4, isNight: boolean, intensity: ThematicIntensityMode = 'auto', paperBgHex = ''): string {
+  return `rgba(${SLOT_RGBS[slot] ?? SLOT_RGBS[0]}, ${resolveThematicHighlightAlpha(isNight, intensity, paperBgHex)})`;
+}
 export const THEMATIC_PASTEL_SLOTS: readonly { dayBg: string; nightBg: string; labelHex: string }[] = [
   { dayBg: 'rgba(94, 140, 114, 0.20)', nightBg: 'rgba(94, 140, 114, 0.22)', labelHex: '#4E7D63' },
   { dayBg: 'rgba(200, 164, 93, 0.20)', nightBg: 'rgba(200, 164, 93, 0.22)', labelHex: '#A6833A' },

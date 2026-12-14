@@ -35,6 +35,7 @@ class NafsiAdhanAlarmModule : Module() {
         "exactAlarmGranted" to (Build.VERSION.SDK_INT < 31 || (alm?.canScheduleExactAlarms() ?: false)),
         "batteryOptimizationIgnored" to (pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true),
         "fullScreenIntentGranted" to (Build.VERSION.SDK_INT < 34 || (nm?.canUseFullScreenIntent() ?: true)),
+        "overlayGranted" to (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)),
         "alarmVolume" to (am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 1),
         "alarmMaxVolume" to (am?.getStreamMaxVolume(AudioManager.STREAM_ALARM) ?: 1),
         "dndFilter" to (nm?.currentInterruptionFilter ?: 1)
@@ -131,6 +132,10 @@ class NafsiAdhanAlarmModule : Module() {
       if (Build.VERSION.SDK_INT >= 24) nb.setChronometerCountDown(true)
       nm.notify(44099, nb.build())
       true
+    }
+    AsyncFunction("openOverlaySettings") {
+      if (Build.VERSION.SDK_INT < 23) return@AsyncFunction true
+      runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
     }
     AsyncFunction("openFullScreenSettings") {
       if (Build.VERSION.SDK_INT < 34) return@AsyncFunction true

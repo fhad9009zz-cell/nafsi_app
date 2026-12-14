@@ -72,7 +72,7 @@ function RootNavigatorShell() {
     return (
       <View style={{ backgroundColor: theme.background }} className="flex-1 items-center justify-center px-6">
         <ActivityIndicator size="large" color={theme.sage} />
-        <Text style={{ color: theme.textSecondary }} className="mt-4 text-sm font-medium">جارٍ تهيئة «أفق التزكية» والمصحف المحلي...</Text>
+        <Text style={{ color: theme.textSecondary }} className="mt-4 text-sm font-medium">جارٍ تهيئة «صحبة القرآن» والمصحف المحلي...</Text>
       </View>
     );
   }

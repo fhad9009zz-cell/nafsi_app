@@ -1,7 +1,7 @@
 import { Canvas, Circle, Line } from '@shopify/react-native-skia';
 import React, { Component, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { useNafsiTheme } from '@/constants/theme';
+import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import type { MakhrajFocusId } from '@/data/tajweedJourneyData';
 
 const POINTS: { id: MakhrajFocusId; labelAr: string; cx: number; cy: number }[] = [

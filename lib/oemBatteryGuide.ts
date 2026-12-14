@@ -19,7 +19,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       restrictionCauseAr: 'كتم الأصوات داخل أنماط التركيز (Focus) أو تقييد إذن المنبّه في iOS 26+.',
       stepsAr: [
         'الإعدادات ← الإشعارات ← نفسي ← تفعيل السماح بالإشعارات والأصوات',
-        'الإعدادات ← التركيز (Focus) ← أضف «أفق التزكية» ضمن التطبيقات المستثناة',
+        'الإعدادات ← التركيز (Focus) ← أضف «صحبة القرآن» ضمن التطبيقات المستثناة',
         'على iOS 26+: فعّل إذن منبهات AlarmKit ليصدح الأذان حتى في الوضع الصامت',
       ],
     };
@@ -32,7 +32,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       restrictionCauseAr: 'إدراج التطبيق تلقائياً ضمن «التطبيقات النائمة» أو إعادة ضبط الاستثناء بعد تحديثات النظام.',
       stepsAr: [
         'الإعدادات ← التطبيقات ← نفسي ← البطارية ← اختر «غير مقيد»',
-        'الإعدادات ← البطارية ← حدود استخدام الخلفية ← أضف «أفق التزكية» إلى «تطبيقات لا تدخل السكون أبداً» (Never sleeping apps)',
+        'الإعدادات ← البطارية ← حدود استخدام الخلفية ← أضف «صحبة القرآن» إلى «تطبيقات لا تدخل السكون أبداً» (Never sleeping apps)',
       ],
     };
   }
@@ -54,7 +54,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'Huawei / Honor (EMUI / HarmonyOS)',
       restrictionCauseAr: 'نظام PowerGenie يراقب تكرار إيقاظ الجهاز ويجمّد التطبيقات غير المستثناة.',
       stepsAr: [
-        'الإعدادات ← البطارية ← تشغيل التطبيقات (App launch) ← ابحث عن «أفق التزكية»',
+        'الإعدادات ← البطارية ← تشغيل التطبيقات (App launch) ← ابحث عن «صحبة القرآن»',
         'أوقف «الإدارة تلقائياً» واختر «إدارة يدوياً»',
         'فعّل الثلاثة: التشغيل التلقائي + التشغيل الثانوي + العمل بالخلفية',
       ],
@@ -78,7 +78,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'vivo / iQOO (Funtouch / OriginOS)',
       restrictionCauseAr: 'منع العمل بالخلفية لحفظ الطاقة.',
       stepsAr: [
-        'الإعدادات ← التطبيقات ← تفعيل Autostart لتطبيق أفق التزكية',
+        'الإعدادات ← التطبيقات ← تفعيل Autostart لتطبيق صحبة القرآن',
         'البطارية ← إدارة استهلاك الطاقة بالخلفية ← اختر «السماح باستهلاك الطاقة المرتفع»',
       ],
     };
@@ -89,8 +89,8 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'Tecno / Infinix / itel (HiOS / XOS)',
       restrictionCauseAr: 'تجميد المنبهات عبر Phone Master حتى لو مُنحت استثناءات أندرويد القياسية.',
       stepsAr: [
-        'تطبيق Phone Master ← التشغيل التلقائي وApp Booster ← فعّل «أفق التزكية»',
-        'Power Marathon / Battery Lab ← أوقف تحسين السكون لتطبيق أفق التزكية',
+        'تطبيق Phone Master ← التشغيل التلقائي وApp Booster ← فعّل «صحبة القرآن»',
+        'Power Marathon / Battery Lab ← أوقف تحسين السكون لتطبيق صحبة القرآن',
       ],
     };
   }

@@ -17,7 +17,7 @@ export function BiometricLockGate({ children }: { children: React.ReactNode }) {
       const okHw = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
       if (!okHw || !enrolled) { setUnlocked(true); return; }
-      const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'التحقق لحماية خصوصيتك في «أفق التزكية»', fallbackLabel: 'استخدام رمز الجهاز', cancelLabel: 'إلغاء' });
+      const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'التحقق لحماية خصوصيتك في «صحبة القرآن»', fallbackLabel: 'استخدام رمز الجهاز', cancelLabel: 'إلغاء' });
       if (res.success) { setUnlocked(true); setStatusMsg(null); } else setStatusMsg('تعذر التحقق؛ أعد المحاولة لفتح التطبيق.');
     } catch { setUnlocked(true); }
   }, [biometricLockEnabled]);

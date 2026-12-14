@@ -4,6 +4,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <application>
     <receiver android:name="app.nafsi.adhan.NafsiAlarmReceiver" android:exported="false" />
     <receiver android:name="app.nafsi.adhan.NafsiBootReceiver" android:exported="true">
@@ -16,6 +17,6 @@
       </intent-filter>
     </receiver>
     <service android:name="app.nafsi.adhan.NafsiAdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-    <activity android:name="app.nafsi.adhan.NafsiAdhanAlertActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTask" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Material.NoActionBar" />
+    <activity android:name="app.nafsi.adhan.NafsiAdhanAlertActivity" android:exported="false" android:taskAffinity="" android:excludeFromRecents="true" android:launchMode="singleTask" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Material.NoActionBar" />
   </application>
 </manifest>

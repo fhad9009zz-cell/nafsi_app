@@ -1,6 +1,6 @@
 import { MAJALIS_EXTRA_QUESTIONS } from '@/data/majalisQuestionsExtra';
 export type QaSceneType = 'mihrab' | 'scroll' | 'crescent' | 'lantern' | 'balance' | 'shield';
-export type QaCategoryId = 'all' | 'debates_hikmah' | 'prophets_wits' | 'visual_riddles' | 'quran_aqeedah' | 'fiqh_seerah' | 'tajweed_waqf' | 'verify_hadith';
+export type QaCategoryId = 'all' | 'aqeedah_fiqh' | 'debates_hikmah' | 'prophets_wits' | 'visual_riddles' | 'quran_aqeedah' | 'fiqh_seerah' | 'tajweed_waqf' | 'verify_hadith';
 export type MajalisGameMode = 'quiz' | 'riddles' | 'verify';
 export type MajalisTier = 'beginner' | 'intermediate' | 'team';
 
@@ -25,14 +25,15 @@ export interface MajalisQuestionItem {
 }
 
 export const QA_CATEGORIES: readonly { id: QaCategoryId; titleAr: string; subtitleAr: string }[] = [
-  { id: 'all', titleAr: 'تحدي شامل متنوع', subtitleAr: 'مزيج متجدد من القرآن والفقه والتجويد والفحص' },
-  { id: 'debates_hikmah', titleAr: 'الردود الذكية والمناظرات', subtitleAr: 'رد الشبهات بالحجة القرآنية والعقلية (مراجع سعودية)' },
-  { id: 'prophets_wits', titleAr: 'فطنة الأنبياء والصحابة', subtitleAr: 'مواقف محنّكة وحلول ذكية موثقة في الدين' },
-  { id: 'visual_riddles', titleAr: 'الألغاز والمعادلات الرمزية', subtitleAr: 'استنتاج الأحكام من المعادلات البصرية الذكية' },
-  { id: 'quran_aqeedah', titleAr: 'القرآن والعقيدة (مبتدئ)', subtitleAr: 'السور والآيات وأصول التوحيد وأسماء الله' },
-  { id: 'fiqh_seerah', titleAr: 'الفقه والسيرة والألغاز (متوسط)', subtitleAr: 'أحكام العبادات والسفر والصيام والألغاز الرمزية' },
-  { id: 'tajweed_waqf', titleAr: 'التجويد والوقف (تطبيقي)', subtitleAr: 'المخارج والغنة والقلقلة والمدود والسكتات' },
-  { id: 'verify_hadith', titleAr: 'فحص المرويات والآثار (متقدم)', subtitleAr: 'تمييز الصحيح من الضعيف والموضوع على المنهج الموثق' },
+  { id: 'all', titleAr: 'مسابقة شاملة متنوعة', subtitleAr: 'جولة متوازنة من القرآن والسنة والعقيدة والفقه' },
+  { id: 'aqeedah_fiqh', titleAr: 'أصول العقيدة والتوحيد', subtitleAr: 'مسائل الإيمان والتوحيد على منهج السلف الصالح' },
+  { id: 'debates_hikmah', titleAr: 'رد الشبهات بالحجة والبيان', subtitleAr: 'معالجة الإشكالات العقدية بالأدلة الشرعية والعقلية' },
+  { id: 'prophets_wits', titleAr: 'من مواقف الأنبياء والصحابة', subtitleAr: 'دروس في الحكمة والاستنباط من السيرة والقصص الحق' },
+  { id: 'visual_riddles', titleAr: 'المسائل الاستنتاجية والألغاز الفقهية', subtitleAr: 'استنباط الأحكام الشرعية من القرائن الميسّرة' },
+  { id: 'quran_aqeedah', titleAr: 'علوم القرآن وأصول الإيمان', subtitleAr: 'مدارسة السور والآيات وأسماء الله الحسنى' },
+  { id: 'fiqh_seerah', titleAr: 'فقه العبادات والسيرة النبوية', subtitleAr: 'أحكام الطهارة والصلاة والصيام والسفر والسيرة' },
+  { id: 'tajweed_waqf', titleAr: 'أحكام التجويد والوقف والابتداء', subtitleAr: 'تطبيق عملي في المخارج والصفات والمدود والسكت' },
+  { id: 'verify_hadith', titleAr: 'نقد المرويات وتمييز الصحيح', subtitleAr: 'التفريق بين الثابت والضعيف وفق قواعد المحدّثين' },
 ];
 
 const MAJALIS_BASE_QUESTIONS: readonly MajalisQuestionItem[] = [
@@ -79,31 +80,31 @@ const MAJALIS_BASE_QUESTIONS: readonly MajalisQuestionItem[] = [
 ];
 
 const MAJALIS_SMART_QUESTIONS_2026: readonly MajalisQuestionItem[] = [
-  { id: 'smart_26', category: 'debates_hikmah', mode: 'quiz', tier: 'team', levelLabelAr: 'مناظرة ذكية', sceneType: 'shield',
+  { id: 'smart_26', category: 'debates_hikmah', mode: 'quiz', tier: 'team', levelLabelAr: 'بيان عقدي', sceneType: 'shield',
     promptAr: 'إذا سألك ملحد: «من خلق الله؟» فما الرد العقلي والقرآني المحكم؟',
     options: ['السؤال متناقض؛ لأن المخلوق حادث والله هو الأول الذي لا بداية له', 'نتوقف عن التفكير', 'لكل شيء خالق بلا نهاية', 'الطبيعة أوجدت نفسها'], correctIndex: 0,
     referenceAr: 'سورة الطور (٣٥) ومجموع الفتاوى لابن تيمية وفتاوى اللجنة الدائمة.' },
-  { id: 'smart_27', category: 'debates_hikmah', mode: 'quiz', tier: 'team', levelLabelAr: 'مناظرة ذكية', sceneType: 'balance',
+  { id: 'smart_27', category: 'debates_hikmah', mode: 'quiz', tier: 'team', levelLabelAr: 'بيان عقدي', sceneType: 'balance',
     promptAr: 'إذا قال مشكك: «لماذا لم يمنع الله الشر والألم في الدنيا؟» فما الجواب المؤصل؟',
     options: ['الدنيا دار ابتلاء وتمحيص، وفي الشر الجزئي حِكم بالغة كالتوبة والرفعة', 'الله لا يرى الشر', 'الألم بلا حكمة', 'الشر أقوى من الخير'], correctIndex: 0,
     referenceAr: 'سورة الملك (٢) وفتاوى الشيخ ابن عثيمين في الحكمة الإلهية.' },
   { id: 'smart_28', category: 'debates_hikmah', mode: 'quiz', tier: 'team', levelLabelAr: 'رد الشبهات', sceneType: 'shield',
-    promptAr: 'لو احتج عاصٍ بالقدر وقال: «الله كتب عليّ المعصية!»، فكيف تُفحمه عقلاً وشرعاً؟',
+    promptAr: 'لو احتج عاصٍ بالقدر وقال: «الله كتب عليّ المعصية!»، فما الجواب الشرعي والعقلي المنضبط؟',
     options: ['لا يعلم أحد ما قُدر له قبل العمل، وهو يختار في دنياه ما ينفعه بمحض إرادته', 'نصدقه ونترك النصح', 'القدر يجبر الإنسان كالريشة', 'العمل لا أثر له'], correctIndex: 0,
     referenceAr: 'العقيدة الواسطية وشرح ابن عثيمين: يُحتج بالقدر عند المصائب لا عند المعائب.' },
   { id: 'smart_29', category: 'prophets_wits', mode: 'quiz', tier: 'intermediate', levelLabelAr: 'حكمة الأنبياء', sceneType: 'crescent',
     promptAr: 'لماذا انتقل إبراهيم عليه السلام مع النمرود فوراً إلى «الإتيان بالشمس من المشرق»؟',
     options: ['لإفحام الخصم بحجة واضحة لا يقدر على تلبيسها ولا يملك لها جواباً', 'لأنه نسي حجته الأولى', 'لأن الشمس أكبر من الأرض', 'ليرضي القوم'], correctIndex: 0,
     referenceAr: 'سورة البقرة (٢٥٨) وتفسير ابن كثير والسعدي ﴿فَبُهِتَ الَّذِي كَفَرَ﴾.' },
-  { id: 'smart_30', category: 'prophets_wits', mode: 'quiz', tier: 'intermediate', levelLabelAr: 'تخطيط الأنبياء', sceneType: 'scroll',
+  { id: 'smart_30', category: 'prophets_wits', mode: 'quiz', tier: 'intermediate', levelLabelAr: 'حكمة نبوية', sceneType: 'scroll',
     promptAr: 'ما التدبير الاقتصادي الذكي الذي اقترحه يوسف عليه السلام لإنقاذ مصر من القحط؟',
     options: ['تخزين القمح في سنبله خلال ٧ سنوات خصبة والترشيد عند الحاجة', 'توزيع كل المحصول فوراً', 'إغلاق التجارة', 'ترك الزراعة'], correctIndex: 0,
     referenceAr: 'سورة يوسف (٤٧–٤٨) وتفسير السعدي.' },
-  { id: 'smart_31', category: 'prophets_wits', mode: 'quiz', tier: 'team', levelLabelAr: 'ذكاء الصحابيات', sceneType: 'mihrab',
+  { id: 'smart_31', category: 'prophets_wits', mode: 'quiz', tier: 'team', levelLabelAr: 'فقه الصحابة', sceneType: 'mihrab',
     promptAr: 'من الصحابية الجليلة التي أشارت على النبي ﷺ يوم الحديبية بأن يبدأ هو بالنحر والحلق؟',
     options: ['أم المؤمنين أم سلمة رضي الله عنها', 'عائشة رضي الله عنها', 'خديجة رضي الله عنها', 'أسماء بنت أبي بكر'], correctIndex: 0,
     referenceAr: 'صحيح البخاري (٢٧٣١).' },
-  { id: 'smart_32', category: 'fiqh_seerah', mode: 'quiz', tier: 'team', levelLabelAr: 'لغز فقهي محنّك', sceneType: 'balance',
+  { id: 'smart_32', category: 'fiqh_seerah', mode: 'quiz', tier: 'team', levelLabelAr: 'مسألة فقهية', sceneType: 'balance',
     promptAr: 'صلاة ركعتين يجلس فيها المصلي ٤ مرات ويتشهد ٤ تشهدات؛ متى تصح بهذه الصورة؟',
     options: ['من دخل في ركعة المغرب الثانية ففاتته الأولى وأتمّها قضاءً', 'صلاة الكسوف', 'صلاة الوتر', 'لا تصح أبداً'], correctIndex: 0,
     referenceAr: 'فقه المسبوق في صلاة المغرب (الملخص الفقهي للشيخ الفوزان).' },

@@ -20,7 +20,7 @@ const PROPHETS_TABS: { id: ProphetsTabId; label: string }[] = [
   { id: 'timeline', label: 'الأنبياء والرسل (25)' },
   { id: 'muhammad', label: 'النبي ﷺ وتحريم التجسيد' },
   { id: 'purification', label: 'الإسرائيليات والتنقية' },
-  { id: 'books', label: 'المتون والشروح الأوفلاين' },
+  { id: 'books', label: 'المتون والشروح المعتمدة' },
 ];
 
 export default function ProphetsAndHadithScreen() {

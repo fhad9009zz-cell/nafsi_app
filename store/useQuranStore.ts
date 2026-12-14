@@ -8,8 +8,10 @@ import type {
   QuranReciterId,
   QuranStoreState,
   SelectedTafsirSource,
+  CustomInkColorId,
   TajweedPaletteId,
   ThematicColorScheme,
+  ThematicIntensityMode,
 } from '@/types/quran';
 
 export const useQuranStore = create<QuranStoreState>()(
@@ -25,10 +27,13 @@ export const useQuranStore = create<QuranStoreState>()(
       mushafTheme: 'ivory_day',
       thematicColoringEnabled: false,
       thematicScheme: 'general_axes',
+      thematicIntensity: 'auto',
       tajweedEnabled: false,
       tajweedPalette: 'calm_nafsi',
       tajweedUnderlines: false,
+      customInkColor: 'auto',
       hasSeenTajweedNotice: false,
+      hasSeenThematicNotice: false,
       keepScreenAwake: true,
       reciterId: 'Alafasy_128kbps',
       tafsirSource: 'muyassar',
@@ -36,6 +41,9 @@ export const useQuranStore = create<QuranStoreState>()(
       hidePlayerBar: false,
       hideBottomNav: false,
       hideWaqfFooter: false,
+      immersiveShowZoom: true,
+      immersiveShowAudio: true,
+      immersiveShowPageNav: false,
 
       setLastPosition: (page, surah, ayah) => {
         set({
@@ -84,6 +92,7 @@ export const useQuranStore = create<QuranStoreState>()(
       setMushafTheme: (mode: MushafThemeMode) => set({ mushafTheme: mode }),
 
       setThematicScheme: (thematicScheme: ThematicColorScheme) => set({ thematicScheme }),
+      setThematicIntensity: (thematicIntensity: ThematicIntensityMode) => set({ thematicIntensity }),
 
       toggleThematicColoring: () => {
         set({
@@ -97,6 +106,7 @@ export const useQuranStore = create<QuranStoreState>()(
         });
       },
 
+      setCustomInkColor: (customInkColor: CustomInkColorId) => set({ customInkColor }),
       setTajweedPalette: (tajweedPalette: TajweedPaletteId) => {
         set({ tajweedPalette });
       },
@@ -106,6 +116,7 @@ export const useQuranStore = create<QuranStoreState>()(
       },
 
       acknowledgeTajweedNotice: () => set({ hasSeenTajweedNotice: true }),
+      acknowledgeThematicNotice: () => set({ hasSeenThematicNotice: true }),
 
       toggleKeepScreenAwake: () => {
         set({ keepScreenAwake: !get().keepScreenAwake });
@@ -120,6 +131,9 @@ export const useQuranStore = create<QuranStoreState>()(
       toggleHideBottomNav: () => set({ hideBottomNav: !get().hideBottomNav }),
       toggleHideWaqfFooter: () => set({ hideWaqfFooter: !get().hideWaqfFooter }),
       setAllReaderBarsHidden: (hidden: boolean) => set({ hideQuickTools: hidden, hidePlayerBar: hidden, hideBottomNav: hidden, hideWaqfFooter: hidden }),
+      toggleImmersiveShowZoom: () => set({ immersiveShowZoom: !get().immersiveShowZoom }),
+      toggleImmersiveShowAudio: () => set({ immersiveShowAudio: !get().immersiveShowAudio }),
+      toggleImmersiveShowPageNav: () => set({ immersiveShowPageNav: !get().immersiveShowPageNav }),
     }),
     {
       name: 'nafsi-quran-reader-v1',

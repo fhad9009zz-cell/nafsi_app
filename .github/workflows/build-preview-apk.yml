@@ -45,7 +45,7 @@ jobs:
       - name: Build C++ sequentially
         run: |
           cd android
-          ./gradlew :react-native-nitro-modules:externalNativeBuildRelease :react-native-worklets:externalNativeBuildRelease --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a
+          ./gradlew :react-native-worklets:externalNativeBuildRelease --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a
           ./gradlew :react-native-reanimated:externalNativeBuildRelease --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a
           ./gradlew :shopify_react-native-skia:externalNativeBuildRelease --no-daemon --max-workers=1 -PreactNativeArchitectures=arm64-v8a
       - name: Build APK
@@ -54,15 +54,15 @@ jobs:
         run: |
           APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           test -n "$APK"
-          cp "$APK" ufuq-tazkiyah-preview.apk
+          cp "$APK" suhbat-alquran-preview.apk
           S=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
-          if ! "$S" verify ufuq-tazkiyah-preview.apk >/dev/null 2>&1; then
+          if ! "$S" verify suhbat-alquran-preview.apk >/dev/null 2>&1; then
             keytool -genkeypair -v -keystore p.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            "$S" sign --ks p.keystore --ks-pass pass:android --key-pass pass:android ufuq-tazkiyah-preview.apk
+            "$S" sign --ks p.keystore --ks-pass pass:android --key-pass pass:android suhbat-alquran-preview.apk
           fi
-          ls -lh ufuq-tazkiyah-preview.apk
+          ls -lh suhbat-alquran-preview.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ufuq-tazkiyah-preview-apk
-          path: ufuq-tazkiyah-preview.apk
+          name: suhbat-alquran-preview-apk
+          path: suhbat-alquran-preview.apk
           retention-days: 14

@@ -11,6 +11,8 @@ import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 import { countCompletedPrayersInDay, usePrayerStreakStore } from '@/store/usePrayerStreakStore';
 
+const EMPTY_WINDOWS: readonly string[] = [];
+
 export function AchievementDashboardModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useNafsiTheme();
   const [wird, setWird] = useState<WirdDailySummary | null>(null);
@@ -20,7 +22,7 @@ export function AchievementDashboardModal({ visible, onClose }: { visible: boole
   const logsByDate = usePrayerStreakStore((s) => s.logsByDate);
   const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
   const longestStreak = usePrayerStreakStore((s) => s.longestStreakDays);
-  const completedWindows = useNafsiStore((s) => s.completedWindowsByDate[todayKey] ?? []);
+  const completedWindows = useNafsiStore((s) => s.completedWindowsByDate[todayKey]) ?? EMPTY_WINDOWS;
   const dailyDhikrCounts = useEncyclopediaStore((s) => s.dailyDhikrCounts);
   const totalTasbeeh = useDhikrStore((s) => s.totalTasbeehCount);
   const qaRounds = useMajalisStatsStore((s) => s.totalRounds);

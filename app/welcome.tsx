@@ -1,8 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, BellRing, BookOpen, CheckCircle2, Clock, Compass, HelpCircle, MapPin, ShieldCheck } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  ArrowLeft, BatteryCharging, BellRing, BookOpen, CheckCircle2, Clock,
+  Eye, HelpCircle, MapPin, ShieldCheck, Sparkles,
+} from 'lucide-react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -14,95 +17,141 @@ import { getCityPresetById } from '@/data/cities';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { rescheduleAdhanNotifications } from '@/lib/adhanNotifications';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
+import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
+function PermRow({ icon, title, sub, ok, actionLabel, onPress, theme }: {
+  icon: React.ReactNode; title: string; sub: string; ok: boolean; actionLabel: string; onPress: () => void; theme: ReturnType<typeof useNafsiTheme>;
+}) {
+  return (
+    <Pressable onPress={onPress} style={{ backgroundColor: ok ? theme.sageSoftBg : theme.surface, borderColor: ok ? theme.sage : theme.border }} className="rounded-2xl border p-3 flex-row-reverse items-center gap-2.5 active:opacity-85">
+      <View style={{ backgroundColor: ok ? theme.surface : theme.surfaceElevated }} className="w-9 h-9 rounded-xl items-center justify-center">{icon}</View>
+      <View className="flex-1 items-end">
+        <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">{title}</Text>
+        <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{ok ? 'تم التفعيل بنجاح ✓' : sub}</Text>
+      </View>
+      <View style={{ backgroundColor: ok ? theme.sage : theme.goldSoftBg, borderColor: ok ? theme.sage : theme.gold }} className="rounded-xl border px-2.5 py-1 flex-row items-center gap-1">
+        {ok ? <CheckCircle2 size={11} color="#FFF" /> : null}
+        <Text style={{ color: ok ? '#FFF' : theme.gold }} className="text-[10px] font-black">{ok ? 'مفعّل' : actionLabel}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const PILLAR_TILES = [
+  { icon: BookOpen, t: 'مصحف المدينة', d: '14 نمطاً وتلاوة متصلة' },
+  { icon: Clock, t: 'أذان ومواقيت', d: 'دقة الوقت والقضاء' },
+  { icon: ShieldCheck, t: 'محلي 100%', d: 'بلا حساب ولا إعلانات' },
+] as const;
+
+const FEATURE_GRID = [
+  { icon: BookOpen, t: 'المصحف والتدبر', d: 'تفسير، تجويد، وحفظ مريح بتخصيص كامل للألوان.' },
+  { icon: BellRing, t: 'أذان ذكي منضبط', d: 'ينبّهك لوقت الصلاة مع بطاقة فائدة تفاعلية.' },
+  { icon: Sparkles, t: 'أذكار وتسبيح', d: 'أذكار محققة وتمرين التسبيح بعقد الأنامل الـ 12.' },
+  { icon: HelpCircle, t: 'ميدان المعرفة', d: 'أسئلة رصينة في العقيدة والقرآن بمراجع سعودية.' },
+] as const;
+
 export default function WelcomeScreen() {
-  const theme = useNafsiTheme();
-  const { width: winW, height: winH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
-  const customCityLabel = useAppPrefsStore((s) => s.customCoords?.labelAr ?? '');
-  const locationMode = useAppPrefsStore((s) => s.locationMode);
-  const selectedCityId = useNafsiStore((s) => s.selectedCityId);
-  const setSelectedCityId = useNafsiStore((s) => s.setSelectedCityId);
-  const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, requestAllReadiness, openBatteryOptimizationSettings } = useAndroidAlarmReadiness();
-  const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [busy, setBusy] = useState(false);
-  const [cityModalOpen, setCityModalOpen] = useState(false);
-  const [locNotice, setLocNotice] = useState<string | null>(null);
+  const theme = useNafsiTheme(); const { width: winW, height: winH } = useWindowDimensions(); const insets = useSafeAreaInsets(); const router = useRouter();
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion); const customCityLabel = useAppPrefsStore((s) => s.customCoords?.labelAr ?? ''); const locationMode = useAppPrefsStore((s) => s.locationMode);
+  const selectedCityId = useNafsiStore((s) => s.selectedCityId); const setSelectedCityId = useNafsiStore((s) => s.setSelectedCityId);
+  const livePhase = useMemo(() => computePropheticDaySnapshot(selectedCityId, new Date()).atmospherePhase, [selectedCityId]);
+  const r = useAndroidAlarmReadiness();
+  const [step, setStep] = useState<0 | 1 | 2>(0); const [busy, setBusy] = useState(false);
+  const [wizardActive, setWizardActive] = useState(false); const [cityModalOpen, setCityModalOpen] = useState(false); const [locNotice, setLocNotice] = useState<string | null>(null);
   const activeCity = getCityPresetById(selectedCityId);
-  const cityLabel = locationMode === 'auto_once' && customCityLabel ? `${customCityLabel} (تلقائي)` : `${activeCity.nameAr} (${activeCity.countryAr})`;
+  const cityLabel = locationMode === 'auto_once' && customCityLabel ? customCityLabel : `${activeCity.nameAr} (${activeCity.countryAr})`;
+  const exactOk = Platform.OS === 'ios' ? (!r.alarmKitSupported || r.alarmKitAuthorized) : r.exactAlarmGranted;
   const tap = () => { if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
-  const finishToHome = () => { useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true }); router.replace('/(tabs)'); };
-
-  const handleRequestGps = async () => {
-    tap(); setBusy(true); setLocNotice(null);
-    try {
-      const res = await detectAndApplyAutoLocationAsync({ requestIfDenied: true });
-      if (res.ok) setLocNotice(`تم تحديد موقعك وطريقة الحساب: ${res.labelAr} ✓`);
-      else { setLocNotice('تم تفعيل الاختيار اليدوي — اختر مدينتك مباشرة.'); setCityModalOpen(true); }
-    } finally { setBusy(false); }
+  const finishToHome = () => { setWizardActive(false); useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true }); router.replace('/(tabs)'); };
+  const totalPerms = Platform.OS === 'android' ? 5 : 2;
+  const grantedPerms = [r.notificationsGranted, exactOk, ...(Platform.OS === 'android' ? [r.overlayGranted, r.batteryOptimizationIgnored, r.fullScreenIntentGranted] : [])].filter(Boolean).length;
+  const allPermsOk = grantedPerms === totalPerms;
+  const attemptedSettingsRef = React.useRef<Record<string, boolean>>({});
+  const advanceNextMissingPermission = async () => {
+    if (!r.notificationsGranted) { await r.requestNotificationsOnly(); }
+    if (!exactOk) { await r.requestExactAlarmOnly(); }
+    if (Platform.OS === 'android') {
+      if (!r.overlayGranted && !attemptedSettingsRef.current.overlay) { attemptedSettingsRef.current.overlay = true; await r.openOverlaySettings(); return; }
+      if (!r.batteryOptimizationIgnored && !attemptedSettingsRef.current.battery) { attemptedSettingsRef.current.battery = true; await r.openBatteryOptimizationSettings(); return; }
+      if (!r.fullScreenIntentGranted && !attemptedSettingsRef.current.fsi) { attemptedSettingsRef.current.fsi = true; await r.openFullScreenIntentSettings(); return; }
+    }
+    setWizardActive(false);
   };
-
-  const handleEnableAndStart = async () => {
+  useEffect(() => {
+    if (step !== 2) return;
+    if (allPermsOk) setWizardActive(false);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') setTimeout(() => { setWizardActive(false); void r.refreshReadiness(); }, 300);
+    });
+    return () => sub.remove();
+  }, [step, allPermsOk]);
+  const handleRequestCityAuto = async () => {
+    tap(); setBusy(true); setLocNotice(null);
+    try { const res = await detectAndApplyAutoLocationAsync({ requestIfDenied: true }); if (res.ok) setLocNotice(`تم اعتماد مدينتك: ${res.labelAr} ✓`); else { setLocNotice('اختر مدينتك يدوياً لحساب المواقيت بدقة.'); setCityModalOpen(true); } } finally { setBusy(false); }
+  };
+  const handleFinishAndSchedule = async () => {
     tap(); setBusy(true);
     try {
-      await requestAllReadiness().catch(() => {});
       const prefs = useAppPrefsStore.getState();
       prefs.updatePrefs({ adhanEnabled: true, preReminderEnabled: true, startupPermissionsDone: true });
-      await rescheduleAdhanNotifications({ cityId: useNafsiStore.getState().selectedCityId, muezzin: prefs.muezzin, adhanEnabled: true, preReminderEnabled: true, promptIfNeeded: true }).catch(() => {});
+      await rescheduleAdhanNotifications({ cityId: useNafsiStore.getState().selectedCityId, muezzin: prefs.muezzin, adhanEnabled: true, preReminderEnabled: true, promptIfNeeded: false }).catch(() => {});
     } finally { setBusy(false); finishToHome(); }
   };
 
   return (
-    <ErrorBoundary>
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={[StyleSheet.absoluteFill, { opacity: theme.isDark ? 0.34 : 0.2 }]} pointerEvents="none"><SkiaSafeBox width={winW || 390} height={winH || 800} phase="fajr_dawn" evolutionLevel={4} auraBoost={0.5} /></View>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingTop: 18, paddingBottom: Math.max(26, insets.bottom + 14), justifyContent: 'space-between' }} showsVerticalScrollIndicator={false}>
-          <View className="flex-row items-center justify-between">
-            <Pressable onPress={finishToHome} className="px-3.5 py-1.5 rounded-full" style={{ backgroundColor: theme.surfaceElevated }}><Text style={{ color: theme.textMuted }} className="text-xs font-bold">تخطي</Text></Pressable>
-            <View className="flex-row gap-1.5">{[0, 1, 2].map((i) => <View key={i} style={{ width: step === i ? 26 : 8, backgroundColor: step === i ? theme.gold : theme.border }} className="h-2 rounded-full" />)}</View>
-          </View>
-          {step === 0 ? (
-            <Animated.View entering={!reduceMotion ? FadeInDown.duration(420) : undefined} className="items-center gap-4 my-6">
-              <WelcomeEmblem color={theme.gold} bg={theme.sageSoftBg} reduceMotion={reduceMotion} />
-              <Text style={{ color: theme.textPrimary }} className="text-3xl font-black text-center">مرحباً بك في أفق التزكية</Text>
-              <Text style={{ color: theme.textSecondary }} className="text-sm text-center leading-7 px-2">ملاذك اليومي الساكن للقرآن الكريم بتلاوة متواصلة، وهَدي اليوم النبوي في وقته، والأذكار الموثقة، وأسئلة العلم والذكاء.</Text>
-              <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="w-full rounded-3xl border p-4 gap-1.5"><View className="flex-row-reverse items-center gap-2"><ShieldCheck size={16} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-xs font-black">أوفلاين 100% • ٠ إعلانات • ٠ تسجيل إجباري</Text></View><Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">تعمل جميع العبادات والمصحف محلياً على جهازك بخصوصية تامة وبحظر الميكروفون تماماً.</Text></View>
-            </Animated.View>
-          ) : step === 1 ? (
-            <Animated.View entering={!reduceMotion ? FadeInDown.duration(360) : undefined} className="gap-3 my-6">
-              <Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right mb-1">رفيقك في يومك وليلتك</Text>
-              {[{ icon: <BookOpen size={20} color={theme.gold} />, title: 'مصحف المدينة والتلاوة المتصلة', desc: 'قراءة مريحة بملء الشاشة، 16 قارئاً متصلاً بلا تقطع، 5 تفاسير، والتجويد والتحفيظ.' }, { icon: <Compass size={20} color={theme.sage} />, title: 'تبويب «نفسي» الحي وستريك السناب', desc: 'فقاعات زجاجية تنبثق في وقتها وتتلاشى عند الإتمام، ومنبثق دائري كامل للأذكار والورد.' }, { icon: <HelpCircle size={20} color={theme.sky} />, title: 'سؤال وجواب + أذان يوقظ النائم', desc: 'تحديات دينية محنّكة ومواقف الأنبياء 100% سعودية موثقة، وشاشة أذان تفاعلية متكاملة.' }].map((item) => (
-                <View key={item.title} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 flex-row-reverse items-center gap-3"><View style={{ backgroundColor: theme.surfaceElevated }} className="w-12 h-12 rounded-2xl items-center justify-center">{item.icon}</View><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">{item.title}</Text><Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">{item.desc}</Text></View></View>
-              ))}
-            </Animated.View>
-          ) : (
-            <Animated.View entering={!reduceMotion ? FadeInDown.duration(360) : undefined} className="gap-3 my-5">
-              <Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right">اضبط مدينتك والأذونات</Text>
-              <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2.5">
-                <View className="flex-row-reverse items-center gap-2.5"><MapPin size={18} color={theme.sage} /><View className="flex-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">المدينة: {cityLabel}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">لحساب المواقيت بدقة (تلقائي أو اختيار يدوي فوري)</Text></View></View>
-                <View className="flex-row-reverse gap-2"><Pressable onPress={() => { void handleRequestGps(); }} disabled={busy} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="flex-1 rounded-xl border py-2 items-center"><Text style={{ color: theme.sage }} className="text-[11px] font-bold">تحديد تلقائي</Text></Pressable><Pressable onPress={() => setCityModalOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-1 rounded-xl border py-2 items-center"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">اختيار يدوي</Text></Pressable></View>
-                {locNotice ? <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">{locNotice}</Text> : null}
-              </View>
-              <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2">
-                <View className="flex-row-reverse items-center justify-between"><View className="flex-row-reverse items-center gap-2"><BellRing size={16} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">إشعارات الأذان والأذكار</Text></View><Text style={{ color: notificationsGranted ? theme.sage : theme.gold }} className="text-[11px] font-black">{notificationsGranted ? 'مفعّل ✓' : 'سيُطلب'}</Text></View>
-                {Platform.OS === 'android' ? <><View className="flex-row-reverse items-center justify-between"><View className="flex-row-reverse items-center gap-2"><Clock size={16} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">دقة المنبّه (إيقاظ النائم)</Text></View><Text style={{ color: exactAlarmGranted ? theme.sage : theme.gold }} className="text-[11px] font-black">{exactAlarmGranted ? 'مفعّل ✓' : 'موصى به'}</Text></View><Pressable onPress={() => { void openBatteryOptimizationSettings(); }} style={{ backgroundColor: batteryOptimizationIgnored ? theme.sageSoftBg : theme.goldSoftBg }} className="rounded-xl py-2 px-3 flex-row-reverse items-center justify-between"><Text style={{ color: batteryOptimizationIgnored ? theme.sage : theme.gold }} className="text-[11px] font-bold">{batteryOptimizationIgnored ? 'استثناء البطارية جاهز ✓' : 'اضغط لاستثناء البطارية على سامسونج/أندرويد'}</Text><CheckCircle2 size={14} color={batteryOptimizationIgnored ? theme.sage : theme.gold} /></Pressable></> : null}
-              </View>
-            </Animated.View>
-          )}
-          <Animated.View entering={!reduceMotion ? FadeInUp.duration(360) : undefined}>
-            {step < 2 ? (
-              <Pressable onPress={() => { tap(); setStep((s) => (s === 0 ? 1 : 2)); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-4 flex-row items-center justify-center gap-2"><ArrowLeft size={16} color="#FFFFFF" /><Text className="text-white text-sm font-black">{step === 0 ? 'تعرّف على أفق التزكية' : 'التالي: ضبط المواقيت والأذونات'}</Text></Pressable>
-            ) : (
-              <Pressable onPress={() => { void handleEnableAndStart(); }} disabled={busy} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-4 flex-row items-center justify-center gap-2">{busy ? <ActivityIndicator size="small" color="#FFF" /> : null}<Text className="text-white text-sm font-black">تفعيل والبدء في أفق التزكية</Text></Pressable>
-            )}
+    <ErrorBoundary><SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
+      <View style={[StyleSheet.absoluteFill, { opacity: theme.isDark ? 0.36 : 0.24 }]} pointerEvents="none"><SkiaSafeBox width={winW || 390} height={winH || 800} phase={livePhase} evolutionLevel={3} auraBoost={0.48} /></View>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: Math.max(24, insets.bottom + 12), justifyContent: 'space-between' }} showsVerticalScrollIndicator={false}>
+        <View className="flex-row items-center justify-between"><Pressable onPress={finishToHome} className="px-3.5 py-1.5 rounded-full" style={{ backgroundColor: theme.surfaceElevated }}><Text style={{ color: theme.textMuted }} className="text-xs font-bold">تخطي</Text></Pressable><View className="flex-row gap-1.5">{[0, 1, 2].map((i) => <View key={i} style={{ width: step === i ? 28 : 8, backgroundColor: step === i ? theme.gold : theme.border }} className="h-2 rounded-full" />)}</View></View>
+        {step === 0 ? (
+          <Animated.View entering={!reduceMotion ? FadeInDown.duration(380) : undefined} className="items-center gap-4 my-4">
+            <Text style={{ color: theme.gold, fontFamily: 'UthmanicHafs' }} className="text-xl text-center">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</Text>
+            <WelcomeEmblem color={theme.gold} bg={theme.sageSoftBg} reduceMotion={reduceMotion} />
+            <View className="items-center gap-1"><Text style={{ color: theme.textPrimary }} className="text-3xl font-black text-center">صحبة القرآن</Text><Text style={{ color: theme.sage }} className="text-xs font-bold text-center">قرآنٌ يُتلى • أذانٌ يُوقظ • ذكرٌ يُطمئِن</Text></View>
+            <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="w-full rounded-3xl border p-3.5 flex-row-reverse justify-between gap-2">
+              {PILLAR_TILES.map((p) => { const Icon = p.icon; return (
+                <View key={p.t} className="flex-1 items-center gap-1.5"><View style={{ backgroundColor: theme.sageSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center"><Icon size={17} color={theme.sage} /></View><Text style={{ color: theme.textPrimary }} className="text-[11px] font-black text-center">{p.t}</Text><Text style={{ color: theme.textMuted }} className="text-[9px] text-center leading-4">{p.d}</Text></View>
+              ); })}
+            </View>
           </Animated.View>
-        </ScrollView>
-        <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { setSelectedCityId(id); useAppPrefsStore.getState().updatePrefs({ locationMode: 'manual_city', customCoords: null }); setCityModalOpen(false); setLocNotice('تم ضبط المدينة بنجاح ✓'); }} onClose={() => setCityModalOpen(false)} />
-      </SafeAreaView>
-    </ErrorBoundary>
+        ) : step === 1 ? (
+          <Animated.View entering={!reduceMotion ? FadeInDown.duration(340) : undefined} className="gap-3 my-4">
+            <View className="items-end gap-1"><Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right">رفيقك اليومي في طاعة الله</Text><Text style={{ color: theme.textMuted }} className="text-xs text-right">تجربة هادئة صُممت لتعينك على الورد والذكر والصلاة:</Text></View>
+            <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5">
+              {FEATURE_GRID.map((f, idx) => { const Icon = f.icon; const col = idx % 2 === 0 ? theme.sage : theme.gold; const bg = idx % 2 === 0 ? theme.sageSoftBg : theme.goldSoftBg; return (
+                <View key={f.t} style={{ backgroundColor: theme.surface, borderColor: theme.border, width: '48.5%' }} className="rounded-3xl border p-3.5 gap-2 items-end">
+                  <View style={{ backgroundColor: bg }} className="w-10 h-10 rounded-2xl items-center justify-center"><Icon size={18} color={col} /></View>
+                  <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">{f.t}</Text>
+                  <Text style={{ color: theme.textSecondary }} className="text-[10px] text-right leading-4">{f.d}</Text>
+                </View>
+              ); })}
+            </View>
+            <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-3 items-center"><Text style={{ color: theme.sage }} className="text-[11px] font-bold text-center">يعمل محلياً في جهازك — بلا إعلانات وبلا تسجيل دخول</Text></View>
+          </Animated.View>
+        ) : (
+          <Animated.View entering={!reduceMotion ? FadeInDown.duration(340) : undefined} className="gap-2.5 my-3">
+            <View className="flex-row-reverse items-center justify-between"><Text style={{ color: theme.textPrimary }} className="text-xl font-black text-right">المدينة وتفعيل الأذان</Text><View style={{ backgroundColor: allPermsOk ? theme.sageSoftBg : theme.goldSoftBg }} className="rounded-full px-3 py-1"><Text style={{ color: allPermsOk ? theme.sage : theme.gold }} className="text-[11px] font-black">{grantedPerms} / {totalPerms} مفعّل</Text></View></View>
+            <View style={{ backgroundColor: theme.surfaceElevated }} className="h-1.5 w-full rounded-full overflow-hidden"><View style={{ width: `${Math.round((grantedPerms / totalPerms) * 100)}%`, backgroundColor: allPermsOk ? theme.sage : theme.gold }} className="h-full rounded-full" /></View>
+            <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-3.5 gap-2">
+              <View className="flex-row-reverse items-center gap-2"><MapPin size={16} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-xs font-black flex-1 text-right">مدينة المواقيت: {cityLabel}</Text></View>
+              <View className="flex-row-reverse gap-2"><Pressable onPress={() => { void handleRequestCityAuto(); }} disabled={busy} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="flex-1 rounded-xl border py-2 items-center"><Text style={{ color: theme.sage }} className="text-[11px] font-bold">تحديد مدينتي تلقائياً</Text></Pressable><Pressable onPress={() => setCityModalOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-1 rounded-xl border py-2 items-center"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">اختيار مدينة يدوياً</Text></Pressable></View>
+              {locNotice ? <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">{locNotice}</Text> : null}
+            </View>
+            {!allPermsOk ? (<Pressable onPress={() => { tap(); setWizardActive(true); void advanceNextMissingPermission(); }} style={{ backgroundColor: theme.gold }} className="rounded-2xl py-3 px-4 flex-row-reverse items-center justify-center gap-2"><Sparkles size={15} color={theme.onGold} /><Text style={{ color: theme.onGold }} className="text-xs font-black">{wizardActive ? 'جارٍ إكمال التفعيل التلقائي...' : 'تفعيل الأذونات الناقصة بالتتابع'}</Text></Pressable>) : (<View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-2.5 items-center"><Text style={{ color: theme.sage }} className="text-xs font-black">تم تفعيل جميع الأذونات بنجاح ✓</Text></View>)}
+            <PermRow icon={<BellRing size={16} color={theme.gold} />} title="١. إذن التنبيهات والأذان" sub="لتنبيهات الصلوات والأذكار في وقتها" ok={r.notificationsGranted} actionLabel="تفعيل" onPress={() => { void r.requestNotificationsOnly(); }} theme={theme} />
+            <PermRow icon={<Clock size={16} color={theme.sage} />} title="٢. إذن المنبّه الدقيق" sub="يضمن صدح الأذان بالثانية المحددة" ok={exactOk} actionLabel="تفعيل" onPress={() => { void r.requestExactAlarmOnly(); }} theme={theme} />
+            {Platform.OS === 'android' ? <PermRow icon={<Eye size={16} color={theme.gold} />} title="٣. الظهور فوق التطبيقات" sub="لعرض نداء الأذان فوق أي تطبيق" ok={r.overlayGranted} actionLabel="تفعيل" onPress={() => { void r.openOverlaySettings(); }} theme={theme} /> : null}
+            {Platform.OS === 'android' ? <PermRow icon={<BatteryCharging size={16} color={theme.sage} />} title="٤. استثناء توفير البطارية" sub="يمنع تأخير الأذان في الخلفية" ok={r.batteryOptimizationIgnored} actionLabel="تفعيل" onPress={() => { void r.openBatteryOptimizationSettings(); }} theme={theme} /> : null}
+            {Platform.OS === 'android' ? <PermRow icon={<BellRing size={16} color={theme.gold} />} title="٥. ملء الشاشة عند القفل" sub="لإظهار نداء الأذان عند قفل الهاتف" ok={r.fullScreenIntentGranted} actionLabel="تفعيل" onPress={() => { void r.openFullScreenIntentSettings(); }} theme={theme} /> : null}
+          </Animated.View>
+        )}
+        <Animated.View entering={!reduceMotion ? FadeInUp.duration(340) : undefined} className="gap-2 pt-2">
+          {step < 2 ? (<Pressable onPress={() => { tap(); setStep((s) => (s === 0 ? 1 : 2)); }} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-4 flex-row items-center justify-center gap-2"><ArrowLeft size={16} color="#FFF" /><Text className="text-white text-sm font-black">{step === 0 ? 'اكتشف المزايا' : 'التالي: المدينة والأذان'}</Text></Pressable>) : (<Pressable onPress={() => { void handleFinishAndSchedule(); }} disabled={busy} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-4 flex-row items-center justify-center gap-2">{busy ? <ActivityIndicator size="small" color="#FFF" /> : null}<Text className="text-white text-sm font-black">ابدأ رحلتك مع صحبة القرآن</Text></Pressable>)}
+        </Animated.View>
+      </ScrollView>
+      <CitySelectorModal visible={cityModalOpen} selectedCityId={selectedCityId} onSelectCity={(id) => { setSelectedCityId(id); useAppPrefsStore.getState().updatePrefs({ locationMode: 'manual_city', customCoords: null }); setCityModalOpen(false); setLocNotice('تم ضبط المدينة المختارة بنجاح ✓'); }} onClose={() => setCityModalOpen(false)} />
+    </SafeAreaView></ErrorBoundary>
   );
 }
