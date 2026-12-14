@@ -72,7 +72,7 @@ export function NafsiMapAndEmergencyModal({ visible, tab, onChangeTab, onClose, 
                         </View>
                         <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right">{st.spec.actionAr}</Text>
                         <View className="flex-row-reverse items-center justify-between">
-                          <Pressable onPress={() => onShowEvidence({ titleAr: st.spec.titleAr, authenticText: st.spec.evidenceTextAr, whyEvidenceAr: st.spec.whyAr, sourceCitation: st.spec.sourceCitationAr, grade: st.spec.grade, disputeNote: st.spec.disputeNoteAr })}><Text style={{ color: theme.gold }} className="text-[10px] font-bold">لماذا + الدليل</Text></Pressable>
+                          <Pressable onPress={() => onShowEvidence({ titleAr: st.spec.titleAr, authenticText: st.spec.evidenceTextAr, whyEvidenceAr: st.spec.whyAr, sourceCitation: st.spec.sourceCitationAr, grade: st.spec.grade, disputeNote: st.spec.disputeNoteAr, howToStepsAr: st.spec.howToStepsAr })}><Text style={{ color: theme.gold }} className="text-[10px] font-bold">{st.spec.howToStepsAr?.length ? 'كيف أؤديها + الدليل' : 'لماذا + الدليل'}</Text></Pressable>
                           {!isDone ? <Pressable onPress={() => onCompleteStation(st.spec)} style={{ backgroundColor: theme.sageSoftBg }} className="rounded-lg px-2.5 py-1"><Text style={{ color: theme.sage }} className="text-[10px] font-bold">إتمام</Text></Pressable> : <CheckCircle2 size={14} color={theme.sage} />}
                         </View>
                       </View>

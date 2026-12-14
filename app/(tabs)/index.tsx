@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { CloudRain, MapPin } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CitySelectorModal } from '@/components/nafsi/CitySelectorModal';
@@ -18,7 +18,9 @@ import { NafsiSerenityStage, type SceneInteractionTarget } from '@/components/st
 import { useNafsiTheme } from '@/constants/theme';
 import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
 import { getCityPresetById } from '@/data/cities';
+import { getOrCreateDeviceId } from '@/lib/device';
 import { evaluateProactiveContext } from '@/lib/proactiveEngine';
+import { useUmmahPulse } from '@/lib/ummahPulse';
 import { getTaskCompletionPraiseAr } from '@/lib/propheticTimeEngine';
 import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
@@ -44,6 +46,8 @@ export default function NafsiHomeTab() {
   const customLon = useAppPrefsStore((s) => s.customCoords?.longitude ?? null);
   const customLabel = useAppPrefsStore((s) => s.customCoords?.labelAr ?? '');
   const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
+  const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
+  const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const isExcuseMode = useFastingStore((s) => s.excuseModeActive);
   const isQuranPlaying = useQuranAudioStore((s) => s.isPlaying);
   const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
@@ -67,6 +71,33 @@ export default function NafsiHomeTab() {
   const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
   const [wirdSummary, setWirdSummary] = useState<WirdDailySummary | null>(null);
   const [whisper, setWhisper] = useState<string | null>(null);
+  const [pulseDeviceId, setPulseDeviceId] = useState('');
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    let active = true;
+    void getOrCreateDeviceId().then((id) => {
+      if (active) setPulseDeviceId(id);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const ummahPulse = useUmmahPulse(pulseDeviceId, contributeUmmahPulse && Boolean(pulseDeviceId));
+
+  useEffect(() => {
+    if (reduceMotion || !ummahPulse.isLiveConnected) {
+      pulseAnim.setValue(1);
+      return undefined;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.35, duration: 900, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, ummahPulse.isLiveConnected, pulseAnim]);
 
   const proactive = useMemo(() => evaluateProactiveContext(new Date(tickMs)), [tickMs, selectedCityId, hijriDayOffset, isExcuseMode, locationMode, customLat, customLon]);
   const snapshot = proactive.daySnapshot;
@@ -178,7 +209,7 @@ export default function NafsiHomeTab() {
     return {
       id: act.spec.id, badgeAr: 'ينبثق لوقتك الآن', titleAr: act.spec.titleAr, bodyAr: act.spec.actionAr,
       countdownAr: evaluation.activeEndsInAr, accent: theme.gold,
-      evidence: { titleAr: act.spec.titleAr, authenticText: act.spec.evidenceTextAr, whyEvidenceAr: act.spec.whyAr, sourceCitation: act.spec.sourceCitationAr, grade: act.spec.grade, disputeNote: act.spec.disputeNoteAr },
+      evidence: { titleAr: act.spec.titleAr, authenticText: act.spec.evidenceTextAr, whyEvidenceAr: act.spec.whyAr, sourceCitation: act.spec.sourceCitationAr, grade: act.spec.grade, disputeNote: act.spec.disputeNoteAr, howToStepsAr: act.spec.howToStepsAr },
       onComplete: () => {
         const pk = stationIdToPrayerKey(act.spec.id); if (pk) togglePrayerLogged(dateKey, pk, true);
         if (act.spec.id === 'quran_wird') void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {});
@@ -195,10 +226,22 @@ export default function NafsiHomeTab() {
         <View style={StyleSheet.absoluteFill}><NafsiSerenityStage phase={snapshot.atmospherePhase} evolutionLevel={evo.level} auraBoost={evo.auraBoost} transitiveStarsCount={evo.transitiveStarsCount} latitude={lat} isQuranPlaying={isQuranPlaying} isDuaWindow={Boolean(snapshot.answerWindow || weather.isRaining)} sunnahDone={evaluation.completedStations.length > 0} dayProgressRatio={dayProgressRatio} isRaining={weather.isRaining} onSceneTap={(_t?: SceneInteractionTarget, msg?: string) => { if (msg) showToast(msg); }} /></View>
         <SafeAreaView style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']} pointerEvents="box-none">
           <View className="px-5 pt-2 gap-1.5" pointerEvents="box-none">
-            <View className="flex-row-reverse items-center justify-between">
-              <View className="flex-row-reverse items-center gap-2">
+            <View className="flex-row-reverse items-center justify-between flex-wrap gap-y-1.5">
+              <View className="flex-row-reverse items-center gap-2 flex-wrap">
                 <Pressable onPress={() => setHubModal({ open: true, sec: 'streak' })} style={{ backgroundColor: 'rgba(212,175,55,0.18)', borderColor: theme.gold }} className="rounded-full border px-2.5 py-1"><Text style={{ color: theme.gold }} className="text-xs font-black">🔥 {currentStreak}</Text></Pressable>
                 <Pressable onPress={() => setCityOpen(true)} className="flex-row-reverse items-center gap-1"><MapPin size={12} color={theme.gold} /><Text style={{ color: skyText }} className="text-xs font-black">{cityLabel}</Text></Pressable>
+                {contributeUmmahPulse && ummahPulse.isLiveConnected ? (
+                  <Pressable
+                    onPress={() => showToast(`نبض الأمة الحي: ${ummahPulse.activeCount === 1 ? 'أنت في صحبة الذكر الآن — استمر' : `${ummahPulse.activeCount} يذكرون الله الآن في نفس اللحظة`}`)}
+                    style={{ backgroundColor: 'rgba(46,160,107,0.18)', borderColor: 'rgba(46,160,107,0.5)' }}
+                    className="flex-row-reverse items-center gap-1.5 rounded-full border px-2 py-0.5"
+                  >
+                    <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#2EE59D', opacity: pulseAnim }} />
+                    <Text style={{ color: skyText }} className="text-[11px] font-black">
+                      {ummahPulse.activeCount === 1 ? '1 يذكر الآن' : `${ummahPulse.activeCount} يذكرون الآن`}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
               <Pressable onPress={() => setHubModal({ open: true, sec: 'ahwal' })} className="flex-row items-center gap-1.5">
                 {weather.isRaining ? <CloudRain size={12} color={theme.sky} /> : null}

@@ -3,9 +3,10 @@ import { BookOpen, Compass, Eye, HandHeart, Heart, Moon, ShieldCheck, Sparkles, 
 import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { AchievementDashboardModal } from '@/components/nafsi/AchievementDashboardModal';
+import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { NafsiQadaModalSection } from '@/components/nafsi/NafsiQadaModalSection';
 import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
-import { ABANDONED_SUNAN_QUICK, CONTEXTUAL_DAILY_ADHKAR, SCARY_DREAM_PROTOCOL } from '@/components/nafsi/propheticDayData';
+import { ABANDONED_SUNAN_QUICK, CONTEXTUAL_DAILY_ADHKAR, ISTIKHARA_GUIDE_SPEC, PROPHETIC_12_STATIONS, SCARY_DREAM_PROTOCOL } from '@/components/nafsi/propheticDayData';
 import type { NafsiThemePalette } from '@/constants/theme';
 import { formatTimeAr } from '@/lib/propheticTimeEngine';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
@@ -27,6 +28,7 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
 }) {
   const router = useRouter();
   const [dashOpen, setDashOpen] = React.useState(false);
+  const [guidePayload, setGuidePayload] = React.useState<EvidencePayload | null>(null);
   const [sec, setSec] = React.useState<'hub' | 'streak' | 'ahwal' | 'emergency'>(initialSection);
   React.useEffect(() => { if (visible) setSec(initialSection); }, [visible, initialSection]);
   const hijriOffset = useAppPrefsStore((s) => s.hijriDayOffset);
@@ -113,6 +115,29 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
               </>
             ) : sec === 'ahwal' ? (
               <>
+                <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2.5">
+                  <Text style={{ color: theme.gold }} className="text-xs font-black text-right">كيف صلّاها النبي ﷺ (شرح الصلوات والسنن)</Text>
+                  <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">اضغط على أي صلاة لمعرفة عدد الركعات، السور المأثورة، وأذكار الركوع والسجود والتسليم:</Text>
+                  <View className="flex-row-reverse flex-wrap gap-1.5">
+                    {PROPHETIC_12_STATIONS.filter((st) => st.howToStepsAr?.length && st.id !== 'wakeup' && st.id !== 'sleep').map((st) => (
+                      <Pressable
+                        key={st.id}
+                        onPress={() => setGuidePayload({ titleAr: st.titleAr, authenticText: st.evidenceTextAr, whyEvidenceAr: st.whyAr, sourceCitation: st.sourceCitationAr, grade: st.grade, disputeNote: st.disputeNoteAr, howToStepsAr: st.howToStepsAr })}
+                        style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
+                        className="rounded-xl border px-3 py-1.5"
+                      >
+                        <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">{st.titleAr}</Text>
+                      </Pressable>
+                    ))}
+                    <Pressable
+                      onPress={() => setGuidePayload(ISTIKHARA_GUIDE_SPEC)}
+                      style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                      className="rounded-xl border px-3 py-1.5"
+                    >
+                      <Text style={{ color: theme.sage }} className="text-[11px] font-black">صلاة الاستخارة</Text>
+                    </Pressable>
+                  </View>
+                </View>
                 <Text style={{ color: theme.sage }} className="text-xs font-black text-right">أذكار الأحوال اليومية:</Text>
                 {CONTEXTUAL_DAILY_ADHKAR.map((c) => <View key={c.id} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-1"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">{c.titleAr}</Text><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{c.textAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{c.noteAr}</Text></View>)}
                 <Text style={{ color: theme.sage }} className="text-xs font-black text-right pt-1">السنن المهجورة:</Text>
@@ -130,6 +155,7 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
         </View>
       </View>
       <AchievementDashboardModal visible={dashOpen} onClose={() => setDashOpen(false)} />
+      <EvidenceModal visible={Boolean(guidePayload)} payload={guidePayload} onClose={() => setGuidePayload(null)} />
     </Modal>
   );
 }

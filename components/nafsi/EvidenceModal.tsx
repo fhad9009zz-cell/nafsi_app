@@ -13,6 +13,7 @@ export interface EvidencePayload {
   sourceCitation: string;
   grade: HadithGrade;
   disputeNote?: string;
+  howToStepsAr?: readonly string[];
 }
 
 export function getGradeBadgeStyle(grade: HadithGrade): { labelAr: string; color: string; bg: string } {
@@ -31,6 +32,7 @@ export function EvidenceModal({ visible, payload, onClose }: { visible: boolean;
   const why = norm(payload.whyEvidenceAr);
   const src = norm(payload.sourceCitation);
   const disp = norm(payload.disputeNote);
+  const steps = payload.howToStepsAr?.filter(Boolean) ?? [];
   const showWhy = Boolean(why && why !== virtue && why !== src && why !== disp);
   const showDisp = Boolean(disp && disp !== src && disp !== why && disp !== virtue);
 
@@ -48,6 +50,18 @@ export function EvidenceModal({ visible, payload, onClose }: { visible: boolean;
               {payload.grade === 'sahih' ? <CheckCircle2 size={14} color={badge.color} /> : payload.grade === 'hasan_disputed' ? <Info size={14} color={badge.color} /> : <AlertTriangle size={14} color={badge.color} />}
             </View>
             <Text style={{ color: theme.textPrimary }} className="text-lg font-bold text-right">{payload.titleAr}</Text>
+
+            {steps.length > 0 ? (
+              <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-4 gap-2">
+                <View className="flex-row-reverse items-center gap-1.5">
+                  <CheckCircle2 size={14} color={theme.sage} />
+                  <Text style={{ color: theme.sage }} className="text-xs font-black">صفة الأداء على هدي النبي ﷺ (خطوة بخطوة):</Text>
+                </View>
+                {steps.map((step, i) => (
+                  <Text key={i} style={{ color: theme.textPrimary }} className="text-xs text-right leading-6 font-semibold">• {step}</Text>
+                ))}
+              </View>
+            ) : null}
 
             <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-4 gap-1.5">
               <Text style={{ color: theme.sage }} className="text-[11px] font-black text-right">الدليل من القرآن والسنة:</Text>
