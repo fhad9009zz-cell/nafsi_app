@@ -5,7 +5,10 @@ import { Platform, Pressable, ScrollView, Share, Switch, Text, View } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QASceneIllustration } from '@/components/qa/QASceneIllustration';
 import { buildSmartRound, getCategoryCount, type ShuffledQuestion } from '@/components/qa/qaHelpers';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Trophy, Award } from 'lucide-react-native';
 import { useNafsiTheme } from '@/constants/theme';
+import { fetchSaudiLiveGuidanceTipAsync, pickWeakestSaudiCategory, QA_BADGES_DEF } from '@/lib/saudiQaFeed';
 import { MAJALIS_QUESTIONS_BANK, QA_CATEGORIES, type QaCategoryId } from '@/data/majalisQuestionBank';
 import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
 
@@ -15,7 +18,14 @@ export default function QaTabScreen() {
   const totalQuestions = useMajalisStatsStore((s) => s.totalQuestions);
   const totalCorrect = useMajalisStatsStore((s) => s.totalCorrect);
   const bestStreak = useMajalisStatsStore((s) => s.bestStreak ?? 0);
+  const { questionId } = useLocalSearchParams<{ questionId?: string }>();
+  const router = useRouter();
   const seenIds = useMajalisStatsStore((s) => s.seenIds);
+  const unlockedBadges = useMajalisStatsStore((s) => s.unlockedBadges ?? []);
+  const categoryStats = useMajalisStatsStore((s) => s.categoryStats ?? {});
+  const todayQaCount = useMajalisStatsStore((s) => s.todayQuestionsCount ?? 0);
+  const [liveTip, setLiveTip] = useState<{ text: string; source: string } | null>(null);
+  const [showChallenges, setShowChallenges] = useState(false);
   const recordRoundResult = useMajalisStatsStore((s) => s.recordRoundResult);
   const resetSeen = useMajalisStatsStore((s) => s.resetSeen);
   const [screen, setScreen] = useState<'menu' | 'quiz' | 'result'>('menu');
@@ -38,6 +48,17 @@ export default function QaTabScreen() {
     const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000);
     return () => clearTimeout(t);
   }, [screen, timerEnabled, cur, picked, timeLeft]);
+  const weakest = React.useMemo(() => pickWeakestSaudiCategory(categoryStats), [categoryStats]);
+  useEffect(() => {
+    if (!questionId) return;
+    const found = MAJALIS_QUESTIONS_BANK.find((q) => q.id === questionId);
+    if (found) {
+      const list = buildSmartRound(found.category, 5, roundNonce + 1, seenIds ?? []);
+      const rest = list.filter((x) => x.item.id !== found.id).slice(0, 4);
+      setRoundQuestions([{ item: found, options: found.options, correctIndex: found.correctIndex }, ...rest]);
+      setCategory(found.category); setQIdx(0); setPicked(null); setTimeLeft(15); setCorrectCount(0); setStreak(0); setRoundBestStreak(0); setScreen('quiz');
+    }
+  }, [questionId]);
   const startRound = (cat: QaCategoryId) => {
     const nextNonce = roundNonce + 1;
     setCategory(cat); setRoundNonce(nextNonce);
@@ -52,7 +73,7 @@ export default function QaTabScreen() {
     if (ok) { setCorrectCount((c) => c + 1); const ns = streak + 1; setStreak(ns); if (ns > roundBestStreak) setRoundBestStreak(ns); } else setStreak(0);
   };
   const nextQuestion = () => {
-    if (qIdx + 1 >= roundQuestions.length) { recordRoundResult(roundQuestions.length, correctCount, roundBestStreak, roundQuestions.map((x) => x.item.id)); setScreen('result'); return; }
+    if (qIdx + 1 >= roundQuestions.length) { recordRoundResult(roundQuestions.length, correctCount, roundBestStreak, roundQuestions.map((x) => x.item.id), roundQuestions.map((x) => x.item.category)); setScreen('result'); return; }
     setQIdx((v) => v + 1); setPicked(null); setTimeLeft(15);
   };
   const shareChallenge = () => {
@@ -85,6 +106,31 @@ export default function QaTabScreen() {
               <View className="flex-row-reverse gap-1.5">{([5, 10, 15] as const).map((n) => <Pressable key={n} onPress={() => setQCount(n)} style={{ backgroundColor: qCount === n ? theme.sage : theme.surfaceElevated, borderColor: qCount === n ? theme.sage : theme.border }} className="rounded-xl border px-3 py-1"><Text style={{ color: qCount === n ? '#FFF' : theme.textPrimary }} className="text-xs font-black">{n}</Text></Pressable>)}</View>
             </View>
             {(seenIds?.length ?? 0) > 0 ? <Pressable onPress={resetSeen} className="self-end"><Text style={{ color: theme.gold }} className="text-[11px] font-bold">تصفير سجل الأسئلة ({seenIds.length})</Text></Pressable> : null}
+          </View>
+          <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2.5">
+            <View className="flex-row-reverse items-center justify-between">
+              <View className="flex-row-reverse items-center gap-1.5"><Trophy size={16} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-sm font-black">التحديات والأوسمة ({unlockedBadges.length}/{QA_BADGES_DEF.length})</Text></View>
+              <Pressable onPress={() => setShowChallenges((v) => !v)}><Text style={{ color: theme.gold }} className="text-xs font-bold">{showChallenges ? 'إخفاء ▴' : 'عرض التفاصيل ▾'}</Text></Pressable>
+            </View>
+            <Text style={{ color: theme.textMuted }} className="text-[11px] text-right">تحدي اليوم: {Math.min(todayQaCount, 10)} / 10 أسئلة • التغذية الذكية تقترح: {weakest.labelAr}</Text>
+            <View className="flex-row-reverse gap-2">
+              <Pressable onPress={() => startRound(weakest.cat)} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-2xl py-2 items-center"><Text className="text-white text-[11px] font-black">تحدي التغذية الذكية ({weakest.labelAr})</Text></Pressable>
+              <Pressable onPress={() => { void fetchSaudiLiveGuidanceTipAsync(weakest.labelAr).then(setLiveTip); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border px-3 py-2 items-center"><Text style={{ color: theme.gold }} className="text-[11px] font-black">تحديث من الدرر</Text></Pressable>
+            </View>
+            {liveTip ? <Text style={{ color: theme.sage }} className="text-[11px] text-right leading-5">{liveTip.source}: {liveTip.text}</Text> : null}
+            {showChallenges ? (
+              <View className="flex-row-reverse flex-wrap gap-2 pt-1">
+                {QA_BADGES_DEF.map((b) => {
+                  const has = unlockedBadges.includes(b.id);
+                  return (
+                    <View key={b.id} style={{ backgroundColor: has ? theme.goldSoftBg : theme.surfaceElevated, borderColor: has ? theme.gold : theme.border, width: '48.5%' }} className="rounded-2xl border p-2.5 gap-0.5">
+                      <View className="flex-row-reverse items-center gap-1"><Award size={12} color={has ? theme.gold : theme.textMuted} /><Text style={{ color: has ? theme.gold : theme.textPrimary }} className="text-[11px] font-black">{b.titleAr} {has ? '✓' : ''}</Text></View>
+                      <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{b.descAr}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
           </View>
           <View className="gap-2.5">
             {QA_CATEGORIES.map((c) => {

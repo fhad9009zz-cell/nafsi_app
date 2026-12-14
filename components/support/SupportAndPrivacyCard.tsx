@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Heart, Mail, MessageSquare, Share2, ShieldCheck } from 'lucide-react-native';
+import { Heart, Mail, MessageSquare, Share2, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { TIKTOK_OFFICIAL_URL } from '@/lib/supportDesk';
 import React from 'react';
 import { Linking, Pressable, Share, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
@@ -59,6 +60,13 @@ export function SupportAndPrivacyCard({ onSelectSuggestionMode }: Props) {
           <View className="flex-row items-center gap-2">
             <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">nafsicloud1@gmail.com</Text>
             <Mail size={15} color={theme.gold} />
+          </View>
+        </Pressable>
+        <Pressable onPress={() => { void Linking.openURL(TIKTOK_OFFICIAL_URL).catch(() => {}); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border px-3.5 py-2.5 flex-row items-center justify-between">
+          <Text style={{ color: theme.gold }} className="text-[11px] font-bold">فتح الحساب</Text>
+          <View className="flex-row items-center gap-2">
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">حساب تيك توك الرسمي (@12rgo4)</Text>
+            <Sparkles size={15} color={theme.gold} />
           </View>
         </Pressable>
         <Pressable onPress={() => router.push('/privacy' as never)} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border px-3.5 py-2.5 flex-row items-center justify-between">

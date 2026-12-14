@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { BookOpen, Compass, Eye, HandHeart, Heart, Moon, ShieldCheck, Sparkles, Users, X } from 'lucide-react-native';
 import React from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { AchievementDashboardModal } from '@/components/nafsi/AchievementDashboardModal';
 import { PrayerStreakBadge } from '@/components/nafsi/PrayerStreakBadge';
 import { PrayerStripCard } from '@/components/nafsi/PrayerStripCard';
 import { ABANDONED_SUNAN_QUICK, CONTEXTUAL_DAILY_ADHKAR, SCARY_DREAM_PROTOCOL } from '@/components/nafsi/propheticDayData';
@@ -27,6 +28,7 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
   theme: NafsiThemePalette; snapshot: PropheticDaySnapshot; onClose: () => void;
 }) {
   const router = useRouter();
+  const [dashOpen, setDashOpen] = React.useState(false);
   const [sec, setSec] = React.useState<'hub' | 'streak' | 'ahwal' | 'emergency'>(initialSection);
   React.useEffect(() => { if (visible) setSec(initialSection); }, [visible, initialSection]);
   const hijriOffset = useAppPrefsStore((s) => s.hijriDayOffset);
@@ -49,6 +51,7 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 38, gap: 12 }} showsVerticalScrollIndicator={false}>
             {sec === 'hub' ? (
               <>
+                <Pressable onPress={() => setDashOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3 flex-row-reverse items-center justify-between"><Text style={{ color: theme.gold }} className="text-xs font-black">فتح لوحة الأهداف وإحصائيات الإنجاز 2026 ↗</Text></Pressable>
                 <Text style={{ color: theme.gold }} className="text-xs font-black text-right">الشبكة الأم — كل أقسام أفق التزكية متصلة من هنا</Text>
                 <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5">
                   {MOTHER_HUB_NODES.map((n) => {
@@ -89,6 +92,7 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
           </ScrollView>
         </View>
       </View>
+      <AchievementDashboardModal visible={dashOpen} onClose={() => setDashOpen(false)} />
     </Modal>
   );
 }

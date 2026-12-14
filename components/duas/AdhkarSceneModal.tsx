@@ -5,6 +5,10 @@ import { CosmicDhikrScene } from '@/components/tasbih/CosmicDhikrScene';
 import { FingerTasbihHand } from '@/components/tasbih/FingerTasbihHand';
 import { useNafsiCardShapeClass, useNafsiTheme } from '@/constants/theme';
 import { getEncyclopediaSceneMeta, resolveCosmicSceneId } from '@/data/tasbihScenesData';
+import { useRouter } from 'expo-router';
+import { resolveFullDhikrText } from '@/lib/adhkarFullText';
+import { getAyahPageNumber } from '@/lib/quranDb';
+import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import type { DhikrEntry } from '@/types/adhkar';
 
@@ -19,6 +23,8 @@ export function AdhkarSceneModal({ item, currentCount, onIncrement, onClose }: A
   const theme = useNafsiTheme();
   const cardShape = useNafsiCardShapeClass();
   const { width } = useWindowDimensions();
+  const router = useRouter();
+  const [fullOpen, setFullOpen] = React.useState(false);
   const showPhalangesGuide = useAppPrefsStore((s) => s.showPhalangesGuide);
 
   if (!item) return null;
@@ -54,9 +60,18 @@ export function AdhkarSceneModal({ item, currentCount, onIncrement, onClose }: A
               </View>
             </Pressable>
 
-            <Text maxFontSizeMultiplier={1.35} style={{ color: theme.textPrimary }} className="text-sm leading-7 text-right font-bold">
-              {item.textDiacritized}
-            </Text>
+            {(() => {
+              const full = resolveFullDhikrText(item);
+              return (
+                <View className="gap-1.5">
+                  <Text maxFontSizeMultiplier={1.35} style={{ color: theme.textPrimary }} className="text-sm leading-7 text-right font-bold">{fullOpen && full ? full : item.textDiacritized}</Text>
+                  <View className="flex-row-reverse flex-wrap gap-2">
+                    {full ? <Pressable onPress={() => setFullOpen((v) => !v)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-xl border px-2.5 py-1"><Text style={{ color: theme.gold }} className="text-[10px] font-black">{fullOpen ? 'المختصر ▴' : 'النص الكامل ▾'}</Text></Pressable> : null}
+                    {item.quranRef ? <Pressable onPress={() => { const q = item.quranRef!; const pg = getAyahPageNumber(q.surah, q.ayah); const jmp = prepareQuranJumpAndReturn({ ...q, page: pg }, item.title, '/duas'); onClose(); router.push({ pathname: '/quran', params: jmp }); }} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-xl border px-2.5 py-1"><Text style={{ color: theme.sage }} className="text-[10px] font-black">افتح الآية في مصحف المدينة ↗</Text></Pressable> : null}
+                  </View>
+                </View>
+              );
+            })()}
 
             <View style={{ backgroundColor: theme.surfaceElevated }} className="h-2 w-full rounded-full overflow-hidden">
               <View style={{ width: `${pct}%`, backgroundColor: theme.sage }} className="h-full rounded-full" />

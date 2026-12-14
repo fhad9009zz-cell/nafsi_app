@@ -13,7 +13,7 @@ import { AdhanFullScreenOverlay } from '@/components/settings/AdhanFullScreenOve
 import { GlobalQuranAudioHost } from '@/components/quran/GlobalQuranAudioHost';
 import { BiometricLockGate } from '@/components/settings/BiometricLockGate';
 import { useNafsiTheme } from '@/constants/theme';
-import { initInteractiveNotificationListener, registerTaskInteractiveCategoriesAsync, rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
+import { initInteractiveNotificationListener, setNotificationNavigationHandler, registerTaskInteractiveCategoriesAsync, rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
 import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { startProactiveEngineLifecycle } from '@/lib/proactiveEngine';
@@ -52,6 +52,7 @@ function RootNavigatorShell() {
 
   useEffect(() => {
     const unsubscribeProactive = startProactiveEngineLifecycle();
+    setNotificationNavigationHandler((route, params) => { try { router.push({ pathname: route as never, ...(params ? { params } : {}) } as never); } catch {} });
     const unsubscribeNotifResp = initInteractiveNotificationListener();
     const dbWarmTimer = setTimeout(() => {
       void ensureQuranDatabaseReady();
@@ -62,6 +63,7 @@ function RootNavigatorShell() {
     return () => {
       clearTimeout(dbWarmTimer);
       unsubscribeProactive();
+      setNotificationNavigationHandler(null);
       unsubscribeNotifResp();
     };
   }, []);

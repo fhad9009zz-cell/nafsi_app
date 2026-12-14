@@ -1,6 +1,6 @@
 import { CheckCircle2, Sparkles, VolumeX, XCircle } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { BackHandler, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { QASceneIllustration } from '@/components/qa/QASceneIllustration';
@@ -16,10 +16,11 @@ export function AdhanFullScreenOverlay() {
   const [qNonce, setQNonce] = useState(1);
   const [picked, setPicked] = useState<number | null>(null);
   const tx = useSharedValue(0);
+  useEffect(() => { if (!payload) return; const sub = BackHandler.addEventListener("hardwareBackPress", () => { closeAndStop(); return true; }); return () => sub.remove(); }, [payload]);
   useEffect(() => subscribeAdhanOverlay((p) => { tx.value = 0; setPicked(null); if (p) setQNonce((v) => v + 1); setPayload(p); }), [tx]);
   const q = useMemo(() => buildSmartRound('all', 1, qNonce, [])[0], [qNonce]);
   const closeAndStop = () => { void stopActiveNativeAdhanAsync(); stopExternalAudioPreview(); dismissAdhanOverlay(); };
-  const pan = useMemo(() => Gesture.Pan().activeOffsetX([-20, 20]).onUpdate((e) => { tx.value = e.translationX; }).onEnd((e) => { if (Math.abs(e.translationX) > 105 || Math.abs(e.velocityX) > 650) { tx.value = withTiming(e.translationX > 0 ? 420 : -420, { duration: 180 }, () => runOnJS(closeAndStop)()); } else { tx.value = withSpring(0); } }), [tx]);
+  const pan = useMemo(() => Gesture.Pan().activeOffsetX([-18, 18]).failOffsetY([-22, 22]).onUpdate((e) => { tx.value = e.translationX; }).onEnd((e) => { if (Math.abs(e.translationX) > 95 || Math.abs(e.velocityX) > 550) { tx.value = withTiming(e.translationX > 0 ? 420 : -420, { duration: 170 }, (done) => { if (done) runOnJS(closeAndStop)(); }); } else { tx.value = withSpring(0); } }), [tx]);
   const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }], opacity: Math.max(0.25, 1 - Math.abs(tx.value) / 360) }));
   if (!payload) return null;
   return (

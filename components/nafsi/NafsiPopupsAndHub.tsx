@@ -5,6 +5,9 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import type { NafsiThemePalette } from '@/constants/theme';
 import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
+import { resolveFullDhikrText } from '@/lib/adhkarFullText';
+import { getAyahPageNumber } from '@/lib/quranDb';
+import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import type { WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
@@ -39,6 +42,7 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
     return list.length > 0 ? list : all.filter((d) => d.period === 'MORNING');
   }, [period]);
 
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const doneCount = items.filter((d) => (dailyDhikrCounts[d.id] ?? 0) >= d.repeatCount).length;
 
   return (
@@ -64,7 +68,27 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
                     </View>
                     <Pressable onPress={() => onShowEvidence({ titleAr: d.title, authenticText: d.proofTextAr ?? d.textDiacritized, virtueAr: d.virtueNote, whyEvidenceAr: d.gradeDetails, sourceCitation: d.sourceRef, grade: mapGrade(d.grade) })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1 flex-row-reverse items-center gap-1"><ShieldCheck size={12} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[10px] font-bold">الدليل</Text></Pressable>
                   </View>
-                  <Text style={{ color: theme.textPrimary }} className="text-base leading-8 text-right font-semibold">{d.textDiacritized}</Text>
+                  {(() => {
+                    const fullText = resolveFullDhikrText(d);
+                    const isOpen = Boolean(expandedMap[d.id]);
+                    return (
+                      <View className="gap-2">
+                        <Text style={{ color: theme.textPrimary }} className="text-base leading-8 text-right font-semibold">{isOpen && fullText ? fullText : d.textDiacritized}</Text>
+                        <View className="flex-row-reverse flex-wrap items-center gap-2">
+                          {fullText ? (
+                            <Pressable onPress={() => setExpandedMap((m) => ({ ...m, [d.id]: !m[d.id] }))} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-xl border px-3 py-1">
+                              <Text style={{ color: theme.gold }} className="text-[11px] font-black">{isOpen ? 'عرض المختصر ▴' : 'عرض النص الكامل ▾'}</Text>
+                            </Pressable>
+                          ) : null}
+                          {d.quranRef ? (
+                            <Pressable onPress={() => { const q = d.quranRef!; const pg = getAyahPageNumber(q.surah, q.ayah); const jmp = prepareQuranJumpAndReturn({ ...q, page: pg }, d.title, '/duas'); onClose(); router.push({ pathname: '/quran', params: jmp }); }} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-xl border px-3 py-1 flex-row-reverse items-center gap-1">
+                              <BookOpen size={12} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-[11px] font-black">موضع الآية في المصحف ↗</Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })()}
                   <View className="flex-row-reverse items-center gap-2 pt-1">
                     <Pressable onPress={() => { incrementDhikrProgress(d.id, d.repeatCount); incrementTotalTasbeeh(1); }} style={{ backgroundColor: done ? theme.sage : theme.gold }} className="flex-1 rounded-2xl py-2.5 items-center"><Text style={{ color: done ? '#FFF' : theme.onGold }} className="text-xs font-black">{done ? `✓ اكتمل (${d.repeatCount}/${d.repeatCount})` : `قرأتُه (${cur} / ${d.repeatCount})`}</Text></Pressable>
                     {!done && d.repeatCount > 1 ? <Pressable onPress={() => { completeDhikrImmediately(d.id, d.repeatCount); incrementTotalTasbeeh(Math.max(1, d.repeatCount - cur)); }} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl px-3.5 py-2.5"><Text style={{ color: theme.sage }} className="text-xs font-bold">إتمام الكل</Text></Pressable> : null}

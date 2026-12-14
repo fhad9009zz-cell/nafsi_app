@@ -67,7 +67,7 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
     albumTitle: 'تطبيق أفق التزكية — القرآن الكريم',
   };
   try {
-    if (!rt.lockScreenOn || activeLockPlayerId !== player.id) {
+    if (!rt.lockScreenOn) {
       player.setActiveForLockScreen(true, meta, {
         showSeekForward: true, showSeekBackward: true,
         seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10,

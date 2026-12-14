@@ -10,8 +10,8 @@ import { stopExternalAudioPreview, useQuranAudioStore } from '@/store/useQuranAu
 import type { QuranReciterId } from '@/types/quran';
 
 export function useDualQuranAudioEngine() {
-  const player0 = useAudioPlayer(null, { updateInterval: 50 });
-  const player1 = useAudioPlayer(null, { updateInterval: 50 });
+  const player0 = useAudioPlayer(null, { updateInterval: 50, keepAudioSessionActive: true, preferredForwardBufferDuration: 20 });
+  const player1 = useAudioPlayer(null, { updateInterval: 50, keepAudioSessionActive: true, preferredForwardBufferDuration: 20 });
   const status0 = useAudioPlayerStatus(player0);
   const status1 = useAudioPlayerStatus(player1);
   const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
@@ -28,7 +28,7 @@ export function useDualQuranAudioEngine() {
   useEffect(() => {
     if (Platform.OS !== 'web') {
       if (Platform.OS === 'android') LogBox.ignoreLogs(['Failed to activate lock screen', 'Failed to start the expo-audio']);
-      void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO, interruptionMode: 'doNotMix' }).catch(() => {});
+      void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO, interruptionMode: 'doNotMixPersistent' }).catch(() => {});
     }
     const s0 = player0.addListener('playbackStatusUpdate', (st) => onStatusEventRef.current(0, st));
     const s1 = player1.addListener('playbackStatusUpdate', (st) => onStatusEventRef.current(1, st));
@@ -124,6 +124,14 @@ export function useDualQuranAudioEngine() {
     const stState = (st as { playbackState?: string }).playbackState;
     const didFinish = Boolean((st as { didJustFinish?: boolean }).didJustFinish) || stState === 'ended';
     const atTrueEnd = !st.playing && !st.isBuffering && st.duration > 0.2 && st.currentTime >= st.duration - 0.08;
+    if (rt.bundle?.isTimed && !rt.isEveryAyahFallback && state.mode === 'continuous' && state.gapStyle === 'gapless' && st.playing && st.duration > 0) {
+      const pos = st.currentTime + 0.08; let hit = rt.bundle.timings[0];
+      for (const tm of rt.bundle.timings) { if (tm.startSec <= pos) hit = tm; else break; }
+      if (hit && hit.ayah !== state.activeAyah?.ayah) {
+        const nextObj = rt.surahAyahs.find((a) => a.ayah === hit.ayah);
+        if (nextObj) { rt.expectedStartSec = hit.startSec; rt.expectedEndSec = hit.endSec; rt.playSeq += 1; state.syncHostState({ activeAyah: nextObj }); updateAudioLockScreen(rt, slot === 0 ? player0 : player1, nextObj, state.reciterId); }
+      }
+    }
     if (!rt.bundle || !rt.bundle.isTimed || rt.isEveryAyahFallback) {
       if (st.playing && st.duration > 0.12 && st.currentTime < st.duration - 0.08) { rt.hasEnteredRange = true; rt.wasPlaying = true; }
       if (rt.wasPlaying && rt.hasEnteredRange && (didFinish || atTrueEnd) && rt.completedPlaySeq !== rt.playSeq) {

@@ -8,6 +8,7 @@ import android.database.ContentObserver
 import android.media.*
 import android.os.*
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 
 class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
@@ -25,6 +26,7 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
   private var audioManager: AudioManager? = null
   private var focusReq: AudioFocusRequest? = null
   private var volObserver: ContentObserver? = null
+  private var volReceiver: BroadcastReceiver? = null
   private var fadeHandler: Handler? = null
   private var targetAudioVol = 1.0f
   private var initAlarmVol = -1
@@ -64,6 +66,7 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
       .setDeleteIntent(stopPi).setContentIntent(uiPi)
       .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi)
 
+    if (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()) nb.setFullScreenIntent(uiPi, true)
     val notif = nb.build()
     if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     else startForeground(NOTIF_ID, notif)
@@ -111,6 +114,15 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
       }
     }
     volObserver = obs; contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, obs)
+    val vr = object : BroadcastReceiver() {
+      override fun onReceive(c: Context?, i: Intent?) {
+        val prev = i?.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1) ?: -1
+        val cur = i?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1) ?: -1
+        if (prev >= 0 && cur >= 0 && cur < prev) stopSelfAndCloseUi()
+      }
+    }
+    volReceiver = vr
+    runCatching { ContextCompat.registerReceiver(this, vr, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED) }
   }
 
   private fun stopSelfAndCloseUi() {
@@ -123,6 +135,7 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
 
   private fun releaseAudio() {
     fadeHandler?.removeCallbacksAndMessages(null); fadeHandler = null
+    volReceiver?.let { runCatching { unregisterReceiver(it) } }; volReceiver = null
     volObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }; volObserver = null
     runCatching { player?.stop() }; runCatching { player?.release() }; player = null
     if (Build.VERSION.SDK_INT >= 26) focusReq?.let { runCatching { audioManager?.abandonAudioFocusRequest(it) } }

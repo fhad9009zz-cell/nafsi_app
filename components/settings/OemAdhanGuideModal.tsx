@@ -58,6 +58,7 @@ export function OemAdhanGuideModal({ visible, onClose }: Props) {
               <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right mb-1">الفحص الآلي لـ 4 عناصر في جهازك</Text>
               <DiagRow label="1. إذن التنبيهات" ok={r.notificationsGranted} statusText={r.notificationsGranted ? 'مفعّل ✓' : 'مغلق'} onFix={() => { void r.requestAllReadiness(); }} />
               <DiagRow label={Platform.OS === 'ios' ? '2. إذن منبّه AlarmKit' : '2. إذن المنبّه الدقيق'} ok={exactOrKitOk} statusText={exactOrKitOk ? 'جاهز ✓' : 'يحتاج تفعيلاً'} onFix={() => { void r.requestAllReadiness(); }} />
+              {Platform.OS === 'android' ? <DiagRow label="إذن الأذان ملء الشاشة" ok={r.fullScreenIntentGranted} statusText={r.fullScreenIntentGranted ? 'مفعّل ✓' : 'مغلق'} onFix={() => { void r.openFullScreenIntentSettings(); }} /> : null}
               {Platform.OS === 'android' ? <DiagRow label="3. استثناء توفير البطارية" ok={r.batteryOptimizationIgnored} statusText={r.batteryOptimizationIgnored ? 'غير مقيّد ✓' : 'مقيّد'} onFix={() => { void r.openBatteryOptimizationSettings(); }} /> : null}
               <DiagRow label="4. صوت المنبّه وعدم الإزعاج" ok={alarmVolOk} statusText={r.alarmVolume === 0 ? 'صوت المنبّه صامت!' : r.dndFilter > 1 ? 'عدم الإزعاج مفعّل' : `جاهز (${r.alarmVolume}/${r.alarmMaxVolume}) ✓`} />
               {(!r.notificationsGranted || !exactOrKitOk) ? (

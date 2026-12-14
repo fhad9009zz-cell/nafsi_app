@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "scheme": "nafsi",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0B0F14",
+    "backgroundColor": "#FAF6EC",
     "ios": {
       "bundleIdentifier": "app.nafsi.serenity",
       "buildNumber": "1",
@@ -22,10 +22,10 @@
     "android": {
       "package": "app.nafsi.serenity",
       "versionCode": 1,
-      "backgroundColor": "#0B0F14",
+      "backgroundColor": "#FAF6EC",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#050914"
+        "backgroundColor": "#FAF6EC"
       },
       "permissions": [
         "POST_NOTIFICATIONS",
@@ -42,8 +42,7 @@
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.USE_EXACT_ALARM",
-        "android.permission.USE_FULL_SCREEN_INTENT"
+        "android.permission.USE_EXACT_ALARM"
       ]
     },
     "web": {
@@ -57,7 +56,8 @@
       [
         "expo-audio",
         {
-          "enableBackgroundPlayback": true
+          "enableBackgroundPlayback": true,
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -108,9 +108,10 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#050914"
+          "backgroundColor": "#FAF6EC"
         }
-      ]
+      ],
+      "./plugins/withNafsiAudioKeepAlive.js"
     ],
     "experiments": {
       "typedRoutes": true

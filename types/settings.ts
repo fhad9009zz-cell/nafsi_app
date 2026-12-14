@@ -25,7 +25,7 @@ export interface AppPrefsState {
   hijriDayOffset: number;
   preReminderMinutes: PreReminderMinutes; iqamahReminderMinutes: IqamahReminderMinutes;
   nafilahReminders: NafilahRemindersMap; quietDuringPrayer: boolean;
-  quranLineHeightMultiplier: number; dailyWirdTargetPages: number;
+  quranLineHeightMultiplier: number; dailyWirdTargetPages: number; dailyTasbeehGoal: number; dailyQaGoal: number;
   hapticOnEachTasbih: boolean; hapticOnMilestone: boolean; rotateAfterPrayerFormulas: boolean;
   showPhalangesGuide: boolean; biometricLockEnabled: boolean; discreetHideCounters: boolean; contributeUmmahPulse: boolean;
   appThemeId: AppThemeId; cardShapePreset: CardShapePreset; syncMushafWithAppTheme: boolean; graphicsQuality: GraphicsQuality;

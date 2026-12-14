@@ -6,6 +6,7 @@ export const CHANNEL_GENERATION = 'v5';
 export const PRE_REMINDER_CHANNEL_ID = `nafsi_pre_reminder_${CHANNEL_GENERATION}`;
 export const IQAMAH_CHANNEL_ID = `nafsi_iqamah_${CHANNEL_GENERATION}`;
 export const NAFILAH_CHANNEL_ID = `nafsi_nafilah_${CHANNEL_GENERATION}`;
+export const QA_CHANNEL_ID = `nafsi_smart_qa_${CHANNEL_GENERATION}`;
 
 export const MUEZZIN_CHANNEL_MAP: Record<MuezzinChoice, {
   channelId: string; soundFile: string; rawName: string; iosSoundFile: string; labelAr: string;
@@ -37,6 +38,7 @@ export async function ensureAdhanPermissionsAndChannel(muezzin: MuezzinChoice, p
         const alarmAttrs = { usage: Notifications.AndroidAudioUsage.ALARM, contentType: Notifications.AndroidAudioContentType.SONIFICATION };
       await Notifications.setNotificationChannelAsync(PRE_REMINDER_CHANNEL_ID, { name: 'تذكير ما قبل الصلاة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
         await Notifications.setNotificationChannelAsync(IQAMAH_CHANNEL_ID, { name: 'تنبيه الإقامة', importance: Notifications.AndroidImportance.HIGH, sound: chime, lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
+        await Notifications.setNotificationChannelAsync(QA_CHANNEL_ID, { name: 'تحدي السؤال الذكي مع الصلوات', importance: Notifications.AndroidImportance.HIGH, sound: chime, vibrationPattern: [0, 180, 120, 180], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
         await Notifications.setNotificationChannelAsync(NAFILAH_CHANNEL_ID, { name: 'تذكير المهام والنوافل والأذكار', importance: Notifications.AndroidImportance.HIGH, sound: chime, vibrationPattern: [0, 220, 140, 220], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC, enableVibrate: true, audioAttributes: alarmAttrs });
       } catch {}
     }

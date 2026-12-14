@@ -22,6 +22,7 @@ import {
   DUA_ETIQUETTE_GUIDE,
   WARNING_OBSERVER_ITEMS,
 } from '@/data/warningObserver';
+import { resolveFullDhikrText } from '@/lib/adhkarFullText';
 import { toLegacyHadithGrade } from '@/lib/arabicNormalize';
 import { getAyahPageNumber } from '@/lib/quranDb';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
@@ -257,6 +258,8 @@ function AnimatedAdhkarCard({
   const opacity = useSharedValue(1);
   const scale = useSharedValue(1);
   const done = cur >= item.repeatCount;
+  const [showFull, setShowFull] = useState(false);
+  const fullDhikr = useMemo(() => resolveFullDhikrText(item), [item]);
 
   useEffect(() => {
     if (isFading && !reduceMotion) {
@@ -297,8 +300,13 @@ function AnimatedAdhkarCard({
       </View>
 
       <Text style={{ color: theme.textPrimary }} className="text-sm leading-7 text-right font-semibold mb-1.5">
-        {item.textDiacritized}
+        {showFull && fullDhikr ? fullDhikr : item.textDiacritized}
       </Text>
+      {fullDhikr ? (
+        <Pressable onPress={() => setShowFull((v) => !v)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="self-end rounded-xl border px-2.5 py-1 mb-1">
+          <Text style={{ color: theme.gold }} className="text-[10px] font-black">{showFull ? 'إخفاء النص الكامل ▴' : 'عرض النص الكامل للذكر ▾'}</Text>
+        </Pressable>
+      ) : null}
 
       {item.virtueNote ? (
         <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">
@@ -435,7 +443,7 @@ export function AdhkarDailySection({ onOpenEvidence }: { onOpenEvidence: (payloa
                   <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2.5 py-0.5"><Text style={{ color: theme.sage }} className="text-[10px] font-black">أُنجز ({item.repeatCount}×)</Text></View>
                 </View>
               </View>
-              <Text style={{ color: theme.textSecondary }} className="text-xs leading-6 text-right">{item.textDiacritized}</Text>
+              <Text style={{ color: theme.textSecondary }} className="text-xs leading-6 text-right">{resolveFullDhikrText(item) ?? item.textDiacritized}</Text>
             </View>
           ))}
         </View>

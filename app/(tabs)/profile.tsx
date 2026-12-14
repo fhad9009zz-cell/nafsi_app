@@ -3,6 +3,7 @@ import { Bell, BookOpen, Sparkles, ChevronLeft, Database, Headphones, Palette, S
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AchievementDashboardModal } from '@/components/nafsi/AchievementDashboardModal';
 import { BackupAccountSheet } from '@/components/settings/BackupAccountSheet';
 import { PrayerSettingsSheet } from '@/components/settings/PrayerSettingsSheet';
 import { ProfileAdhanCard } from '@/components/settings/ProfileAdhanCard';
@@ -46,6 +47,7 @@ export default function ProfileTab() {
   const theme = useNafsiTheme();
   const router = useRouter();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [dashOpen, setDashOpen] = useState(false);
   const selectedCityId = useNafsiStore((s) => s.selectedCityId);
   const lastPage = useQuranStore((s) => s.lastPage);
   const fontSize = useQuranStore((s) => s.fontSize);
@@ -65,6 +67,7 @@ export default function ProfileTab() {
         <ProfileAdhanCard onOpenAdvanced={() => setActiveSheet('prayer')} />
 
         <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border overflow-hidden mb-3.5">
+          <SettingsRow icon={<Sparkles size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="لوحة متابعة الأهداف والإنجاز" valueText="التقارير الأسبوعية، أهداف التسبيح والعلم" onPress={() => setDashOpen(true)} />
           <SettingsRow icon={<Palette size={17} color={theme.gold} />} softBg={theme.goldSoftBg} accent={theme.gold} title="أنماط الألوان والمظهر" valueText={theme.labelAr} onPress={() => setActiveSheet('theme')} />
           <SettingsRow icon={<Bell size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المواقيت والأذان التلقائي" valueText={cityLabel} onPress={() => setActiveSheet('prayer')} />
           <SettingsRow icon={<BookOpen size={17} color={theme.sage} />} softBg={theme.sageSoftBg} accent={theme.sage} title="المصحف والتفاسير الخمسة" valueText={`${fontSize}px • ${TAFSIR_LABELS[tafsirSource]}`} onPress={() => setActiveSheet('quran')} />
@@ -85,6 +88,7 @@ export default function ProfileTab() {
       <QuranSettingsSheet visible={activeSheet === 'quran'} onClose={() => setActiveSheet(null)} />
       <TazkiyahPrivacySheet visible={activeSheet === 'tazkiyah'} onClose={() => setActiveSheet(null)} />
       <BackupAccountSheet visible={activeSheet === 'backup'} onClose={() => setActiveSheet(null)} />
+      <AchievementDashboardModal visible={dashOpen} onClose={() => setDashOpen(false)} />
       <ThemeAppearanceSheet visible={activeSheet === 'theme'} onClose={() => setActiveSheet(null)} />
     </SafeAreaView>
   );

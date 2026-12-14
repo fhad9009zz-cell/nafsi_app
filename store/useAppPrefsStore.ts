@@ -23,7 +23,7 @@ const DEFAULT_VALUES = {
   hijriDayOffset: 0,
   preReminderMinutes: 5 as const, iqamahReminderMinutes: 0 as const,
   nafilahReminders: DEFAULT_NAFILAH, quietDuringPrayer: false,
-  quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4,
+  quranLineHeightMultiplier: 1.85, dailyWirdTargetPages: 4, dailyTasbeehGoal: 100, dailyQaGoal: 5,
   hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
   showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
   appThemeId: 'ivory_sage' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: true,

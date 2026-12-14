@@ -20,6 +20,10 @@ class NafsiAdhanAlertActivity : Activity() {
     QaItem("ما الحكمة في محو (رسول الله) يوم الحديبية؟", listOf("الخوف", "تغليب المصلحة العظمى للصلح", "الشك"), 1, "صحيح البخاري 2698"),
     QaItem("ما حكم صلاة الضحى؟", listOf("تجزئ عن صدقة 360 مفصلاً", "واجبة", "مكروهة"), 0, "صحيح مسلم 720")
   )
+  private var downX = 0f
+  private var downY = 0f
+  private var swiping = false
+  private var cardViewRef: View? = null
   private fun stopAndClose() { NafsiAdhanService.stopNow(this); finish() }
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -30,8 +34,7 @@ class NafsiAdhanAlertActivity : Activity() {
     val body = intent?.getStringExtra("body") ?: "حيّ على الصلاة — ردد الأذان ثم اسأل الله الوسيلة"
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Color.parseColor("#091411")); setPadding(44, 44, 44, 44); setOnClickListener { stopAndClose() } }
     val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(44, 48, 44, 44); background = GradientDrawable().apply { setColor(Color.parseColor("#12231E")); cornerRadius = 48f; setStroke(3, Color.parseColor("#D4AF37")) } }
-    var downX = 0f
-    card.setOnTouchListener { v, ev -> when (ev.actionMasked) { MotionEvent.ACTION_DOWN -> { downX = ev.rawX; false }; MotionEvent.ACTION_MOVE -> { val dx = ev.rawX - downX; v.translationX = dx; v.alpha = (1f - abs(dx) / 700f).coerceIn(0.25f, 1f); abs(dx) > 18f }; MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { val dx = ev.rawX - downX; if (abs(dx) > 160f) { stopAndClose(); true } else { v.animate().translationX(0f).alpha(1f).setDuration(160).start(); false } }; else -> false } }
+    cardViewRef = card
     card.addView(TextView(this).apply { text = "أفق التزكية — نداء الصلاة"; setTextColor(Color.parseColor("#D4AF37")); textSize = 14f; gravity = Gravity.CENTER })
     card.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 24f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 8) })
     card.addView(TextView(this).apply { text = body; setTextColor(Color.parseColor("#C7D3CE")); textSize = 14f; gravity = Gravity.CENTER; setPadding(0, 0, 0, 24) })
@@ -46,6 +49,26 @@ class NafsiAdhanAlertActivity : Activity() {
     card.addView(TextView(this).apply { text = "اسحب يميناً أو يساراً أو اضغط الخلفية للإغلاق السريع"; setTextColor(Color.parseColor("#8FA39B")); textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 18, 0, 0) })
     root.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)); setContentView(root)
     if (Build.VERSION.SDK_INT >= 33) registerReceiver(closeReceiver, IntentFilter(NafsiAlarmStore.ACTION_CLOSE_UI), Context.RECEIVER_NOT_EXPORTED) else @Suppress("DEPRECATION") registerReceiver(closeReceiver, IntentFilter(NafsiAlarmStore.ACTION_CLOSE_UI))
+  }
+  override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    when (ev.actionMasked) {
+      MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; swiping = false }
+      MotionEvent.ACTION_MOVE -> {
+        val dx = ev.rawX - downX; val dy = ev.rawY - downY
+        if (!swiping && abs(dx) > 28f && abs(dx) > abs(dy) * 1.3f) swiping = true
+        if (swiping) { cardViewRef?.translationX = dx; cardViewRef?.alpha = (1f - abs(dx) / 680f).coerceIn(0.25f, 1f); return true }
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        if (swiping) {
+          val dx = ev.rawX - downX
+          if (abs(dx) > 130f) stopAndClose()
+          else cardViewRef?.animate()?.translationX(0f)?.alpha(1f)?.setDuration(160)?.start()
+          swiping = false
+          return true
+        }
+      }
+    }
+    return super.dispatchTouchEvent(ev)
   }
   override fun dispatchKeyEvent(event: KeyEvent): Boolean { if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_MUTE)) { stopAndClose(); return true }; return super.dispatchKeyEvent(event) }
   override fun onDestroy() { runCatching { unregisterReceiver(closeReceiver) }; super.onDestroy() }
