@@ -31,7 +31,7 @@ module.exports = function withNafsi16KbAndRelease(config) {
       contents = contents.replace(/useLegacyPackaging\s*=\s*true/g, 'useLegacyPackaging = false');
     }
     cfg.modResults.contents = contents;
-    return config;
+    return cfg;
   });
 
   return config;
