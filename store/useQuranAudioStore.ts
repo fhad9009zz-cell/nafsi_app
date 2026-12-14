@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getAyahNeighbor } from '@/lib/quranDb';
 import type { QuranAyahRecord, QuranReciterId } from '@/types/quran';
 
 export type PlaybackMode = 'continuous' | 'single_ayah' | 'hifz_loop';
@@ -69,6 +70,7 @@ interface QuranAudioState {
 }
 
 let cmdSeq = 1;
+let pendingSkipRef: { surah: number; ayah: number } | null = null;
 let externalAudioStopper: (() => void) | null = null;
 export function registerExternalAudioStopper(fn: (() => void) | null): void { externalAudioStopper = fn; }
 export function stopExternalAudioPreview(): void { try { externalAudioStopper?.(); } catch {} }
@@ -190,10 +192,18 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
   },
 
   skipAyah: (direction) => {
-    const { isActive, activeAyah } = get();
+    const { isActive, activeAyah, reciterId, mode } = get();
     if (!isActive || !activeAyah) return;
-    cmdSeq += 1;
-    set({ command: { nonce: cmdSeq, action: 'skip', skipDelta: direction } });
+    const base = pendingSkipRef ?? { surah: activeAyah.surah, ayah: activeAyah.ayah };
+    set({ isLoading: true, errorMsg: null });
+    void getAyahNeighbor(base.surah, base.ayah, direction).then((neighbor) => {
+      const latest = get();
+      if (!neighbor || !latest.isActive) { pendingSkipRef = null; return; }
+      pendingSkipRef = { surah: neighbor.surah, ayah: neighbor.ayah };
+      if (mode === 'single_ayah') latest.playSingleAyah(neighbor, reciterId);
+      else latest.startContinuousFrom(neighbor, reciterId);
+      setTimeout(() => { pendingSkipRef = null; }, 350);
+    }).catch(() => { pendingSkipRef = null; set({ isLoading: false }); });
   },
 
   stopAudio: () => {

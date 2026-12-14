@@ -535,6 +535,8 @@ export default function QuranMushafScreen() {
         </Pressable>
       )}
 
+      {!immersiveHidden ? (
+        <>
       {wirdBounds ? (
         <View style={{ backgroundColor: currentPage >= wirdBounds.max || wirdDoneToast ? accentSage : paperSurface, borderColor: accentGold }} className="mx-3.5 mt-2 rounded-2xl border px-3.5 py-2 flex-row-reverse items-center justify-between gap-2">
           <Text style={{ color: currentPage >= wirdBounds.max || wirdDoneToast ? '#FFFFFF' : inkColor }} className="text-[11px] font-bold flex-1 text-right">{currentPage >= wirdBounds.max || wirdDoneToast ? `ما شاء الله! أتممت وردك (ص ${wirdBounds.min}–${wirdBounds.max}) ✓` : `وضع الورد اليومي فقط: ص ${wirdBounds.min} – ص ${wirdBounds.max}`}</Text>
@@ -673,6 +675,9 @@ export default function QuranMushafScreen() {
             </View>
           ) : null}
         </View>
+      ) : null}
+
+        </>
       ) : null}
 
       {useVirtualSurahMushaf ? (

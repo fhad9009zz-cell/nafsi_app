@@ -67,7 +67,7 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
     albumTitle: 'تطبيق أفق التزكية — القرآن الكريم',
   };
   try {
-    if (!rt.lockScreenOn) {
+    if (!rt.lockScreenOn || activeLockPlayerId !== player.id) {
       player.setActiveForLockScreen(true, meta, {
         showSeekForward: true, showSeekBackward: true,
         seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10,
@@ -108,11 +108,8 @@ export async function prepareStandbyAyah(params: {
       void prefetchAyahAudioAsync(reciterId, surah + 1, target - surahAyahCount).catch(() => {});
     }
   }
+  await prefetchAyahAudioAsync(reciterId, surah, nextAyah).catch(() => {});
   const cached = await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah);
-  if (!cached) void prefetchAyahAudioAsync(reciterId, surah, nextAyah).catch(() => {});
-  if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
-  const uri = cached ?? getEveryAyahUrl(reciterId, surah, nextAyah);
-  if (!uri || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
-  try { standbyPlayer.pause(); standbyPlayer.replace({ uri }); } catch {}
-  rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri };
+  if (!cached || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
+  try { standbyPlayer.pause(); standbyPlayer.replace({ uri: cached }); rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri: cached }; } catch {}
 }

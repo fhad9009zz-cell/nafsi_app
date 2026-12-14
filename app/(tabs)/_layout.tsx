@@ -26,7 +26,8 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: theme.background },
         tabBarActiveTintColor: theme.tabActive, tabBarInactiveTintColor: theme.tabInactive,
         tabBarAllowFontScaling: false,
-        tabBarStyle: { backgroundColor: theme.tabBarBg, borderTopColor: theme.tabBarBorder, borderTopWidth: 1, height: 64 + bottomPad, paddingBottom: bottomPad, paddingTop: 6, paddingHorizontal: 4 },
+        tabBarStyle: { backgroundColor: theme.tabBarBg, borderTopColor: theme.tabBarBorder, borderTopWidth: 1, height: 64 + bottomPad, paddingBottom: bottomPad, paddingTop: 7,
+          paddingHorizontal: 6 },
         tabBarItemStyle: { paddingVertical: 2, justifyContent: 'center' },
         tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
       }}
