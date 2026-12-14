@@ -7,12 +7,23 @@ function upsertGradleProp(props, key, value) {
 }
 
 module.exports = function withNafsi16KbAndRelease(config) {
+  const profile = process.env.EAS_BUILD_PROFILE || '';
+  const archs =
+    profile === 'apk' || profile === 'preview'
+      ? 'arm64-v8a'
+      : 'armeabi-v7a,arm64-v8a';
+
   config = withGradleProperties(config, (cfg) => {
     upsertGradleProp(cfg.modResults, 'android.compileSdkVersion', '37');
     upsertGradleProp(cfg.modResults, 'android.targetSdkVersion', '36');
     upsertGradleProp(cfg.modResults, 'android.enableMinifyInReleaseBuilds', 'true');
     upsertGradleProp(cfg.modResults, 'android.enableShrinkResourcesInReleaseBuilds', 'true');
     upsertGradleProp(cfg.modResults, 'expo.useLegacyPackaging', 'false');
+    upsertGradleProp(cfg.modResults, 'reactNativeArchitectures', archs);
+    upsertGradleProp(cfg.modResults, 'org.gradle.jvmargs', '-Xmx2048m -XX:MaxMetaspaceSize=512m');
+    upsertGradleProp(cfg.modResults, 'org.gradle.parallel', 'false');
+    upsertGradleProp(cfg.modResults, 'org.gradle.workers.max', '1');
+    upsertGradleProp(cfg.modResults, 'kotlin.daemon.jvm.options', '-Xmx1024m');
     return cfg;
   });
 

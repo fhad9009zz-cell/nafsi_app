@@ -8,14 +8,20 @@
       "android": {
         "buildType": "apk"
       },
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "CMAKE_BUILD_PARALLEL_LEVEL": "1"
+      }
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "CMAKE_BUILD_PARALLEL_LEVEL": "1"
+      }
     },
     "production": {
       "android": {
@@ -24,7 +30,10 @@
       "ios": {
         "distribution": "store"
       },
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "CMAKE_BUILD_PARALLEL_LEVEL": "1"
+      }
     }
   }
 }
