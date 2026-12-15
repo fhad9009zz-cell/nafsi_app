@@ -1,7 +1,7 @@
 import { CheckCircle2, Sparkles, VolumeX, XCircle } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QASceneIllustration } from '@/components/qa/QASceneIllustration';
@@ -25,7 +25,7 @@ export function AdhanFullScreenOverlay() {
   const cardStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }], opacity: Math.max(0.25, 1 - Math.abs(tx.value) / 360) }));
   if (!payload) return null;
   return (
-    <Modal visible animationType="fade" statusBarTranslucent onRequestClose={closeAndStop}>
+    <Modal visible animationType="fade" statusBarTranslucent onRequestClose={closeAndStop}><GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
         <GestureDetector gesture={pan}>
           <Animated.View style={[{ flex: 1 }, cardStyle]}>
@@ -47,6 +47,6 @@ export function AdhanFullScreenOverlay() {
           </Animated.View>
         </GestureDetector>
       </SafeAreaView>
-    </Modal>
+    </GestureHandlerRootView></Modal>
   );
 }
