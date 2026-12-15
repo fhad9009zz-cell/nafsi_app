@@ -40,7 +40,7 @@ export default function DreamsAndNightmaresScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
       <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3.5 border-b">
-        <Pressable onPress={() => router.back()} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center">
+        <Pressable onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)' as never); }} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center">
           <ArrowRight size={18} color={theme.textPrimary} />
         </Pressable>
         <View className="flex-row items-center justify-center gap-2 flex-1">

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { QASceneIllustration } from '@/components/qa/QASceneIllustration';
 import { buildSmartRound } from '@/components/qa/qaHelpers';
 import { useNafsiTheme } from '@/constants/theme';
@@ -25,18 +26,27 @@ export function AdhanFullScreenOverlay() {
   if (!payload) return null;
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={closeAndStop}>
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[{ flex: 1, backgroundColor: theme.background }, cardStyle]}>
-          <Pressable onPress={closeAndStop} style={{ flex: 1 }}><ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20, gap: 14 }}>
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border-2 p-5 gap-3">
-              <View className="items-center gap-1"><Sparkles size={26} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-black">{payload.muezzinLabel}</Text><Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-center">{payload.title}</Text><Text style={{ color: theme.textSecondary }} className="text-xs text-center leading-5">{payload.body}</Text></View>
-              <QASceneIllustration type={q?.item.sceneType ?? 'mihrab'} caption="تحدّي الأذان المعرفي (اسحب يميناً أو يساراً أو اضغط الخلفية للإخفاء)" />
-              {q ? (<View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-2"><Text style={{ color: theme.gold }} className="text-[11px] font-black text-right">سؤال عشوائي • {q.item.levelLabelAr}</Text><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right leading-6">{q.item.promptAr}</Text>{q.options.map((opt, idx) => { const ok = idx === q.correctIndex; const pk = idx === picked; return <Pressable key={opt} onPress={() => { if (picked === null) setPicked(idx); }} style={{ backgroundColor: picked === null ? theme.surface : ok ? theme.sageSoftBg : pk ? theme.coralSoftBg : theme.surface, borderColor: picked === null ? theme.border : ok ? theme.sage : pk ? theme.coral : theme.border }} className="rounded-xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2"><Text style={{ color: theme.textPrimary }} className="flex-1 text-xs font-bold text-right">{opt}</Text>{picked !== null && ok ? <CheckCircle2 size={15} color={theme.sage} /> : picked !== null && pk ? <XCircle size={15} color={theme.coral} /> : null}</Pressable>; })}{picked !== null ? <Text style={{ color: theme.sage }} className="text-[11px] text-right leading-5">{q.item.referenceAr}</Text> : null}</View>) : null}
-              <Pressable onPress={closeAndStop} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3.5 flex-row items-center justify-center gap-2"><VolumeX size={16} color="#FFF" /><Text className="text-white text-sm font-black">إيقاف الأذان والإغلاق</Text></Pressable>
-            </Pressable>
-          </ScrollView></Pressable>
-        </Animated.View>
-      </GestureDetector>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
+        <GestureDetector gesture={pan}>
+          <Animated.View style={[{ flex: 1 }, cardStyle]}>
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingVertical: 14 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Pressable onPress={closeAndStop} style={{ flexGrow: 1, minHeight: 16 }} />
+              <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border-2 p-5 gap-3">
+                <View className="items-center gap-1"><Sparkles size={26} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-black">{payload.muezzinLabel}</Text><Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-center">{payload.title}</Text><Text style={{ color: theme.textSecondary }} className="text-xs text-center leading-5">{payload.body}</Text></View>
+                <QASceneIllustration type={q?.item.sceneType ?? 'mihrab'} caption="تحدّي الأذان المعرفي (اسحب يميناً أو يساراً أو اضغط الخلفية للإخفاء)" />
+                {q ? (<View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-2"><Text style={{ color: theme.gold }} className="text-[11px] font-black text-right">سؤال عشوائي • {q.item.levelLabelAr}</Text><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right leading-6">{q.item.promptAr}</Text>{q.options.map((opt, idx) => { const ok = idx === q.correctIndex; const pk = idx === picked; return <Pressable key={opt} onPress={() => { if (picked === null) setPicked(idx); }} style={{ backgroundColor: picked === null ? theme.surface : ok ? theme.sageSoftBg : pk ? theme.coralSoftBg : theme.surface, borderColor: picked === null ? theme.border : ok ? theme.sage : pk ? theme.coral : theme.border }} className="rounded-xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2"><Text style={{ color: theme.textPrimary }} className="flex-1 text-xs font-bold text-right">{opt}</Text>{picked !== null && ok ? <CheckCircle2 size={15} color={theme.sage} /> : picked !== null && pk ? <XCircle size={15} color={theme.coral} /> : null}</Pressable>; })}{picked !== null ? <Text style={{ color: theme.sage }} className="text-[11px] text-right leading-5">{q.item.referenceAr}</Text> : null}</View>) : null}
+                <Pressable onPress={closeAndStop} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3.5 flex-row items-center justify-center gap-2"><VolumeX size={16} color="#FFF" /><Text className="text-white text-sm font-black">إيقاف الأذان والإغلاق</Text></Pressable>
+              </View>
+              <Pressable onPress={closeAndStop} style={{ flexGrow: 1, minHeight: 16 }} />
+            </ScrollView>
+          </Animated.View>
+        </GestureDetector>
+      </SafeAreaView>
     </Modal>
   );
 }

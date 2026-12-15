@@ -17,8 +17,21 @@ import type { QuranReciterId } from '@/types/quran';
 
 const BUNDLED_SURAH_SET = new Set([1, 67, 109, 112, 113, 114]);
 
+function getReadableTextOnAccent(hex: string, fallback: '#FFFFFF' | '#101413'): '#FFFFFF' | '#101413' {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (full.length < 6) return fallback;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback;
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness < 145 ? '#FFFFFF' : '#101413';
+}
+
 export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void }) {
   const theme = useNafsiTheme();
+  const onGoldText = getReadableTextOnAccent(theme.gold, theme.onGold as '#FFFFFF' | '#101413');
   const storedReciter = useQuranStore((s) => s.reciterId);
   const setStoredReciter = useQuranStore((s) => s.setReciterId);
   const switchReciterLive = useQuranAudioStore((s) => s.switchReciterLive);
@@ -94,7 +107,7 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
 
       <View className="flex-row-reverse gap-1.5">
         {([{ id: 'surahs', t: 'السور (114)' }, { id: 'juz', t: 'الأجزاء (30)' }, { id: 'packs', t: 'باقات سريعة' }] as const).map((x) => (
-          <Pressable key={x.id} onPress={() => setSubTab(x.id)} style={{ backgroundColor: subTab === x.id ? theme.gold : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: subTab === x.id ? '#101413' : theme.textPrimary }} className="text-[11px] font-black">{x.t}</Text></Pressable>
+          <Pressable key={x.id} onPress={() => setSubTab(x.id)} style={{ backgroundColor: subTab === x.id ? theme.gold : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: subTab === x.id ? onGoldText : theme.textPrimary }} className="text-[11px] font-black">{x.t}</Text></Pressable>
         ))}
       </View>
 
@@ -109,8 +122,8 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
             return (
               <View key={s.number} style={{ backgroundColor: full ? theme.sageSoftBg : theme.surfaceElevated, borderColor: full ? theme.sage : theme.border }} className="rounded-2xl border p-3 flex-row items-center justify-between gap-2">
                 <Pressable disabled={busyLabel !== null} onPress={() => void runSurah(s.number, s.name)} style={{ backgroundColor: full ? theme.sage : theme.gold }} className="rounded-xl px-3 py-1.5 flex-row items-center gap-1">
-                  {full ? <CheckCircle2 size={12} color="#FFF" /> : <Download size={12} color="#101413" />}
-                  <Text style={{ color: full ? '#FFF' : '#101413' }} className="text-[11px] font-black">{full ? 'محمّلة ✓' : doneCount > 0 ? `استكمال (${doneCount}/${s.ayahCount})` : 'تنزيل'}</Text>
+                  {full ? <CheckCircle2 size={12} color="#FFF" /> : <Download size={12} color={onGoldText} />}
+                  <Text style={{ color: full ? '#FFF' : onGoldText }} className="text-[11px] font-black">{full ? 'محمّلة ✓' : doneCount > 0 ? `استكمال (${doneCount}/${s.ayahCount})` : 'تنزيل'}</Text>
                 </Pressable>
                 <View className="items-end flex-1">
                   <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">{s.number}. {s.name}</Text>
@@ -127,8 +140,8 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
             return (
               <View key={juz} style={{ backgroundColor: allDone ? theme.sageSoftBg : theme.surfaceElevated, borderColor: allDone ? theme.sage : theme.border }} className="rounded-2xl border p-3 flex-row items-center justify-between">
                 <Pressable disabled={busyLabel !== null} onPress={() => void runBatch(jSurahs, `الجزء ${juz}`)} style={{ backgroundColor: allDone ? theme.sage : theme.gold }} className="rounded-xl px-3 py-1.5 flex-row items-center gap-1">
-                  {allDone ? <CheckCircle2 size={12} color="#FFF" /> : <Download size={12} color="#101413" />}
-                  <Text style={{ color: allDone ? '#FFF' : '#101413' }} className="text-[11px] font-black">{allDone ? 'مكتمل ✓' : 'تنزيل الجزء'}</Text>
+                  {allDone ? <CheckCircle2 size={12} color="#FFF" /> : <Download size={12} color={onGoldText} />}
+                  <Text style={{ color: allDone ? '#FFF' : onGoldText }} className="text-[11px] font-black">{allDone ? 'مكتمل ✓' : 'تنزيل الجزء'}</Text>
                 </Pressable>
                 <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">الجزء {juz} ({jSurahs.length} سورة)</Text>
               </View>
@@ -156,7 +169,7 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
         title={confirmKind === 'delete' ? 'حذف محفوظات هذا القارئ' : 'تنزيل المصحف كاملاً (6236 آية)'}
         message={confirmKind === 'delete' ? 'سيتم حذف التلاوات المحمّلة لهذا القارئ فقط لتوفير المساحة، دون المساس بباقي القراء.' : 'يتطلب تنزيل المصحف كاملاً بصوت القارئ المختار نحو 500–900 MB عبر Wi-Fi ويمكنك الإيقاف والاستكمال بأي وقت.'}
         confirmLabel={confirmKind === 'delete' ? 'حذف' : 'بدء التنزيل'}
-        tone={confirmKind === 'delete' ? 'coral' : 'gold'} iconKind={confirmKind === 'delete' ? 'trash' : 'download'} colors={theme}
+        tone={confirmKind === 'delete' ? 'coral' : (onGoldText === '#FFFFFF' ? 'sage' : 'gold')} iconKind={confirmKind === 'delete' ? 'trash' : 'download'} colors={theme}
         onCancel={() => setConfirmKind(null)}
         onConfirm={() => { const k = confirmKind; setConfirmKind(null); if (k === 'delete') void clearReciterOfflineCacheAsync(dlReciter).then(() => { setProgressText('تم مسح محفوظات القارئ بنجاح.'); void refreshStats(dlReciter); }); else void runBatch(Array.from({ length: 114 }, (_, i) => i + 1), 'المصحف كاملاً'); }}
       />

@@ -128,7 +128,7 @@ export default function FingerTasbihScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
       <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-2 border-b">
-        <Pressable onPress={() => router.back()} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center">
+        <Pressable onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)' as never); }} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center">
           <ArrowRight size={17} color={theme.textPrimary} />
         </Pressable>
         <View className="items-center">

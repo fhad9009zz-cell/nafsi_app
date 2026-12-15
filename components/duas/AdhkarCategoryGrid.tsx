@@ -106,7 +106,7 @@ export function AdhkarCategoryGrid({ onSelectGroup }: { onSelectGroup: (id: stri
 
       {filterMode === 'occasional' || filterMode === 'all' ? (
         <View className="mb-2">
-          <Text style={{ color: theme.gold }} className="text-xs font-black text-right px-1 mb-2">الأذكار الأذكار العارضة والمناسبات اليومية (المسجد والمنزل والطعام والسفر):</Text>
+          <Text style={{ color: theme.gold }} className="text-xs font-black text-right px-1 mb-2">الأذكار العارضة والمناسبات اليومية (المسجد والمنزل والطعام والسفر):</Text>
           {renderGridRows(occasionalGroups)}
         </View>
       ) : null}

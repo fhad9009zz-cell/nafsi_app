@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BookOpen, CheckCircle2, Clock, Compass, HelpCircle, RotateCcw, ShieldCheck, Sparkles, XCircle } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { QaLibraryBrowserView, QaProgressDashboardView } from '@/components/majalis/QaProgressAndLibraryView';
@@ -17,7 +17,8 @@ function shuffleOpts(q: MajalisQuestionItem, seed: number): MajalisQuestionItem 
 }
 
 export default function QaTabScreen() {
-  const theme = useNafsiTheme(); const router = useRouter(); const params = useLocalSearchParams<{ questionId?: string }>(); const handledQRef = React.useRef<string | null>(null);
+  const theme = useNafsiTheme(); const router = useRouter(); const params = useLocalSearchParams<{ questionId?: string }>(); const handledQRef = useRef<string | null>(null);
+  const loadingRoundRef = useRef(false);
   const totalRounds = useMajalisStatsStore((s) => s.totalRounds);
   const totalQuestions = useMajalisStatsStore((s) => s.totalQuestions);
   const totalCorrect = useMajalisStatsStore((s) => s.totalCorrect);
@@ -30,14 +31,17 @@ export default function QaTabScreen() {
   const [onlineEnabled, setOnlineEnabled] = useState(true);
   const [loadingOnline, setLoadingOnline] = useState(false);
   const [roundNonce, setRoundNonce] = useState(0);
-  useEffect(() => { if (!params.questionId || handledQRef.current === params.questionId) return; const found = MAJALIS_QUESTIONS_BANK.find((q) => q.id === params.questionId); if (found) { handledQRef.current = params.questionId; const rest = MAJALIS_QUESTIONS_BANK.filter((q) => q.id !== found.id).slice(0, 7); setTab('play'); setRoundQuestions([found, ...rest]); setQIdx(0); setPicked(null); setTimeLeft(timerSec || 20); setCorrectCount(0); setScreen('quiz'); } }, [params.questionId]);
   const [roundQuestions, setRoundQuestions] = useState<MajalisQuestionItem[]>([]);
   const [qIdx, setQIdx] = useState(0); const [picked, setPicked] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState(12); const [correctCount, setCorrectCount] = useState(0);
+  const [curStreak, setCurStreak] = useState(0); const [bestStreakInRound, setBestStreakInRound] = useState(0);
+  useEffect(() => { if (!params.questionId || handledQRef.current === params.questionId) return; const found = MAJALIS_QUESTIONS_BANK.find((q) => q.id === params.questionId); if (found) { handledQRef.current = params.questionId; const rest = MAJALIS_QUESTIONS_BANK.filter((q) => q.id !== found.id).slice(0, 7); setTab('play'); setRoundQuestions([found, ...rest]); setQIdx(0); setPicked(null); setTimeLeft(timerSec || 20); setCorrectCount(0); setCurStreak(0); setBestStreakInRound(0); setScreen('quiz'); } }, [params.questionId]);
   const curQ = roundQuestions[qIdx];
   const pct = totalQuestions > 0 ? ((totalCorrect / totalQuestions) * 100).toFixed(0) : '0';
-  useEffect(() => { if (tab !== 'play' || screen !== 'quiz' || timerSec === 0 || !curQ || picked !== null) return; if (timeLeft <= 0) { setPicked(-1); return; } const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000); return () => clearTimeout(t); }, [tab, screen, timerSec, curQ, picked, timeLeft]);
+  useEffect(() => { if (tab !== 'play' || screen !== 'quiz' || timerSec === 0 || !curQ || picked !== null) return; if (timeLeft <= 0) { setPicked(-1); setCurStreak(0); return; } const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000); return () => clearTimeout(t); }, [tab, screen, timerSec, curQ, picked, timeLeft]);
   const startRound = async (cat: QaCategoryId) => {
+    if (loadingRoundRef.current || loadingOnline) return;
+    loadingRoundRef.current = true;
     const nextNonce = roundNonce + 1; setCategory(cat); setRoundNonce(nextNonce); setLoadingOnline(true);
     try {
       const pool = cat === 'all' ? MAJALIS_QUESTIONS_BANK : MAJALIS_QUESTIONS_BANK.filter((q) => q.category === cat);
@@ -45,13 +49,33 @@ export default function QaTabScreen() {
       const base = Array.from({ length: Math.min(qLimit, pool.length) }, (_, i) => shuffleOpts(pool[(off + i) % pool.length], nextNonce + i));
       const dyn = await fetchDynamicQuestionsAsync(nextNonce, onlineEnabled, cat);
       const merged = dyn.items.length > 0 ? [...dyn.items, ...base].slice(0, qLimit) : base;
-      setRoundQuestions(merged); setQIdx(0); setPicked(null); setTimeLeft(timerSec || 20); setCorrectCount(0); setScreen('quiz');
-    } finally { setLoadingOnline(false); }
+      setRoundQuestions(merged); setQIdx(0); setPicked(null); setTimeLeft(timerSec || 20); setCorrectCount(0); setCurStreak(0); setBestStreakInRound(0); setScreen('quiz');
+    } finally { loadingRoundRef.current = false; setLoadingOnline(false); }
   };
-  const chooseOption = (idx: number) => { if (picked !== null || !curQ) return; setPicked(idx); if (idx === curQ.correctIndex) setCorrectCount((c) => c + 1); };
-  const nextQuestion = () => { if (qIdx + 1 >= roundQuestions.length) { recordRoundResult(roundQuestions.length, correctCount); setScreen('result'); return; } setQIdx((v) => v + 1); setPicked(null); setTimeLeft(timerSec || 20); };
+  const chooseOption = (idx: number) => {
+    if (picked !== null || !curQ) return;
+    setPicked(idx);
+    if (idx === curQ.correctIndex) {
+      const nextStreak = curStreak + 1;
+      setCurStreak(nextStreak);
+      setBestStreakInRound((prev) => Math.max(prev, nextStreak));
+      setCorrectCount((c) => c + 1);
+    } else {
+      setCurStreak(0);
+    }
+  };
+  const nextQuestion = () => {
+    if (qIdx + 1 >= roundQuestions.length) {
+      const questionIds = roundQuestions.map((q) => q.id);
+      const categories = roundQuestions.map((q) => q.category);
+      recordRoundResult(roundQuestions.length, correctCount, bestStreakInRound, questionIds, categories);
+      setScreen('result');
+      return;
+    }
+    setQIdx((v) => v + 1); setPicked(null); setTimeLeft(timerSec || 20);
+  };
   const renderCatCard = (c: (typeof QA_CATEGORIES)[number], highlight: boolean) => (
-    <Pressable key={c.id} onPress={() => { void startRound(c.id); }} style={{ backgroundColor: theme.surface, borderColor: highlight ? theme.gold : theme.border }} className="rounded-3xl border p-4 flex-row-reverse items-center justify-between gap-3 active:opacity-85">
+    <Pressable key={c.id} disabled={loadingOnline} onPress={() => { void startRound(c.id); }} style={{ backgroundColor: theme.surface, borderColor: highlight ? theme.gold : theme.border, opacity: loadingOnline ? 0.65 : 1 }} className="rounded-3xl border p-4 flex-row-reverse items-center justify-between gap-3 active:opacity-85">
       <View className="flex-1 items-end gap-0.5"><Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">{c.titleAr}</Text><Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-4">{c.subtitleAr}</Text></View>
       <View style={{ backgroundColor: highlight ? theme.goldSoftBg : theme.sageSoftBg }} className="rounded-2xl px-3 py-2 flex-row items-center gap-1"><Sparkles size={13} color={highlight ? theme.gold : theme.sage} /><Text style={{ color: highlight ? theme.gold : theme.sage }} className="text-xs font-black">ابدأ</Text></View>
     </Pressable>
@@ -61,7 +85,7 @@ export default function QaTabScreen() {
       {screen === 'menu' ? (<View className="px-4 pt-3 pb-2 gap-3"><View className="flex-row-reverse items-center justify-between"><View className="items-end flex-1"><Text style={{ color: theme.textPrimary }} className="text-2xl font-black text-right">سؤال وجواب</Text><Text style={{ color: theme.textMuted }} className="text-[11px] text-right">مدارسة القرآن الكريم والعقيدة والفقه والأثر</Text></View><View style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="w-11 h-11 rounded-2xl border items-center justify-center"><HelpCircle size={22} color={theme.gold} /></View></View><View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="flex-row-reverse rounded-2xl border p-1 gap-1">{([{ id: 'play', t: 'المسابقة العلمية' }, { id: 'progress', t: 'الأوسمة والإنجاز' }, { id: 'library', t: 'المكتبة السعودية' }] as const).map((x) => (<Pressable key={x.id} onPress={() => setTab(x.id)} style={{ backgroundColor: tab === x.id ? theme.sage : 'transparent' }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: tab === x.id ? theme.onSage : theme.textSecondary }} className="text-xs font-black">{x.t}</Text></Pressable>))}</View></View>) : null}
       {screen === 'menu' && tab === 'progress' ? <QaProgressDashboardView /> : screen === 'menu' && tab === 'library' ? <QaLibraryBrowserView /> : screen === 'menu' ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 34, gap: 11 }} showsVerticalScrollIndicator={false}>
-          <Pressable onPress={() => { void startRound('all'); }} style={{ backgroundColor: theme.sage }} className="rounded-3xl p-4 flex-row-reverse items-center justify-between gap-3"><View className="flex-1 items-end gap-0.5"><Text style={{ color: theme.onSage }} className="text-base font-black text-right">ابدأ تحدياً سريعاً الآن</Text><Text style={{ color: theme.onSage, opacity: 0.85 }} className="text-[11px] text-right">جولة متكاملة في القرآن والسنة والعقيدة والفقه ({totalRounds} جولة • %{pct} إتقان)</Text></View><View style={{ backgroundColor: 'rgba(255,255,255,0.18)' }} className="rounded-2xl px-3.5 py-2 flex-row items-center gap-1">{loadingOnline ? <ActivityIndicator size="small" color={theme.onSage} /> : <Sparkles size={14} color={theme.onSage} />}<Text style={{ color: theme.onSage }} className="text-xs font-black">انطلق</Text></View></Pressable>
+          <Pressable disabled={loadingOnline} onPress={() => { void startRound('all'); }} style={{ backgroundColor: theme.sage, opacity: loadingOnline ? 0.75 : 1 }} className="rounded-3xl p-4 flex-row-reverse items-center justify-between gap-3"><View className="flex-1 items-end gap-0.5"><Text style={{ color: theme.onSage }} className="text-base font-black text-right">ابدأ تحدياً سريعاً الآن</Text><Text style={{ color: theme.onSage, opacity: 0.85 }} className="text-[11px] text-right">جولة متكاملة في القرآن والسنة والعقيدة والفقه ({totalRounds} جولة • %{pct} إتقان)</Text></View><View style={{ backgroundColor: 'rgba(255,255,255,0.18)' }} className="rounded-2xl px-3.5 py-2 flex-row items-center gap-1">{loadingOnline ? <ActivityIndicator size="small" color={theme.onSage} /> : <Sparkles size={14} color={theme.onSage} />}<Text style={{ color: theme.onSage }} className="text-xs font-black">انطلق</Text></View></Pressable>
           <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-2.5">
             <View className="flex-row-reverse items-center justify-between"><View className="flex-row-reverse items-center gap-1.5"><Clock size={14} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">المؤقت:</Text></View><View className="flex-row-reverse gap-1.5">{([{ v: 12, l: '١٢ث' }, { v: 20, l: '٢٠ث' }, { v: 0, l: 'بلا مؤقت' }] as const).map((tm) => (<Pressable key={tm.v} onPress={() => setTimerSec(tm.v)} style={{ backgroundColor: timerSec === tm.v ? theme.gold : theme.surfaceElevated }} className="rounded-xl px-2.5 py-1"><Text style={{ color: timerSec === tm.v ? theme.onGold : theme.textPrimary }} className="text-[11px] font-black">{tm.l}</Text></Pressable>))}</View></View>
             <View style={{ borderTopColor: theme.border }} className="flex-row-reverse items-center justify-between pt-2 border-t"><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">عدد الأسئلة:</Text><View className="flex-row-reverse gap-1.5">{([8, 12, 20] as const).map((n) => (<Pressable key={n} onPress={() => setQLimit(n)} style={{ backgroundColor: qLimit === n ? theme.sage : theme.surfaceElevated }} className="rounded-xl px-2.5 py-1"><Text style={{ color: qLimit === n ? theme.onSage : theme.textPrimary }} className="text-[11px] font-black">{n}</Text></Pressable>))}</View></View>
@@ -82,7 +106,7 @@ export default function QaTabScreen() {
           {picked !== null ? (<View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.sage }} className="rounded-2xl border p-4 gap-2.5"><View className="flex-row-reverse items-center justify-between"><View className="flex-row-reverse items-center gap-1.5"><ShieldCheck size={15} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-xs font-black">التأصيل السعودي والدليل:</Text></View><Pressable onPress={() => router.push({ pathname: '/verify', params: { q: curQ.promptAr.slice(0, 40) } } as never)} className="flex-row-reverse items-center gap-1"><Compass size={12} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[10px] font-bold">المكتبات السعودية</Text></Pressable></View><Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">{curQ.referenceAr}</Text><Pressable onPress={nextQuestion} style={{ backgroundColor: theme.sage }} className="rounded-2xl py-3 items-center"><Text style={{ color: theme.onSage }} className="text-xs font-black">{qIdx + 1 >= roundQuestions.length ? 'عرض النتيجة والأوسمة' : 'السؤال التالي'}</Text></Pressable></View>) : null}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 18, gap: 12, flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}><View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 items-center gap-3"><BookOpen size={36} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xl font-black">اكتملت الجولة بحمد الله</Text><Text style={{ color: theme.sage }} className="text-2xl font-black">{correctCount} / {roundQuestions.length} إجابات صحيحة</Text><View className="flex-row-reverse gap-2 w-full pt-2"><Pressable onPress={() => { void startRound(category); }} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-2xl py-3 flex-row items-center justify-center gap-1.5"><RotateCcw size={14} color={theme.onSage} /><Text style={{ color: theme.onSage }} className="text-xs font-black">جولة جديدة</Text></Pressable><Pressable onPress={() => { setScreen('menu'); setTab('progress'); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-1 rounded-2xl border py-3 items-center"><Text style={{ color: theme.gold }} className="text-xs font-black">الأوسمة والإنجاز</Text></Pressable></View></View></ScrollView>
+        <ScrollView contentContainerStyle={{ padding: 18, gap: 12, flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}><View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 items-center gap-3"><BookOpen size={36} color={theme.gold} /><Text style={{ color: theme.textPrimary }} className="text-xl font-black">اكتملت الجولة بحمد الله</Text><Text style={{ color: theme.sage }} className="text-2xl font-black">{correctCount} / {roundQuestions.length} إجابات صحيحة</Text><View className="flex-row-reverse gap-2 w-full pt-2"><Pressable disabled={loadingOnline} onPress={() => { void startRound(category); }} style={{ backgroundColor: theme.sage, opacity: loadingOnline ? 0.65 : 1 }} className="flex-1 rounded-2xl py-3 flex-row items-center justify-center gap-1.5">{loadingOnline ? <ActivityIndicator size="small" color={theme.onSage} /> : <RotateCcw size={14} color={theme.onSage} />}<Text style={{ color: theme.onSage }} className="text-xs font-black">جولة جديدة</Text></Pressable><Pressable onPress={() => { setScreen('menu'); setTab('progress'); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="flex-1 rounded-2xl border py-3 items-center"><Text style={{ color: theme.gold }} className="text-xs font-black">الأوسمة والإنجاز</Text></Pressable></View></View></ScrollView>
       )}
     </SafeAreaView>
   );

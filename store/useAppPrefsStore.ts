@@ -3,6 +3,7 @@ import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { NAFSI_DARK_PALETTE, NAFSI_LIGHT_PALETTE, NAFSI_THEME_PRESETS, type AppThemeId } from '@/constants/themePalettes';
+import { getRecommendedDefaultGraphicsQuality } from '@/lib/deviceCapability';
 import { useQuranStore } from '@/store/useQuranStore';
 import type { HighLatitudeRulePreset } from '@/types/phase2';
 import type { AppPrefsState, ManualPrayerOffsets, MuezzinChoice, NafilahRemindersMap } from '@/types/settings';
@@ -27,7 +28,7 @@ const DEFAULT_VALUES = {
   hapticOnEachTasbih: true, hapticOnMilestone: true, rotateAfterPrayerFormulas: true,
   showPhalangesGuide: true, biometricLockEnabled: false, discreetHideCounters: false, contributeUmmahPulse: true,
   appThemeId: 'ivory_sage' as AppThemeId, cardShapePreset: 'modern_soft' as const, syncMushafWithAppTheme: false,
-  graphicsQuality: 'high_3d' as const, reduceMotion: false, startupScreen: 'nafsi_scene' as const, startupPermissionsDone: false,
+  graphicsQuality: getRecommendedDefaultGraphicsQuality(), reduceMotion: false, startupScreen: 'nafsi_scene' as const, startupPermissionsDone: false,
 };
 
 export const useAppPrefsStore = create<AppPrefsState>()(
@@ -57,7 +58,7 @@ export const useAppPrefsStore = create<AppPrefsState>()(
           if (palette) useQuranStore.getState().setMushafTheme(palette.recommendedMushafTheme);
         }
       },
-      resetPrefsToDefaults: () => set({ ...DEFAULT_VALUES }),
+      resetPrefsToDefaults: () => set({ ...DEFAULT_VALUES, graphicsQuality: getRecommendedDefaultGraphicsQuality() }),
     }),
     {
       name: 'nafsi-app-prefs-v3',

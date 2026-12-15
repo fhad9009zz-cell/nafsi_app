@@ -191,7 +191,7 @@ export default function DuasEncyclopediaPortalScreen() {
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-1.5">
             <Pressable
-              onPress={() => router.back()}
+              onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)' as never); }}
               style={{ backgroundColor: theme.surfaceElevated }}
               className="w-9 h-9 rounded-full items-center justify-center"
             >

@@ -51,7 +51,7 @@ export default function SadaqahGuideScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
       <View style={{ borderBottomColor: theme.border }} className="flex-row-reverse items-center justify-between px-4 py-3 border-b">
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/explore'))} style={{ backgroundColor: theme.surfaceElevated }} className="h-10 w-10 rounded-2xl items-center justify-center">
           <ArrowRight size={20} color={theme.textPrimary} />

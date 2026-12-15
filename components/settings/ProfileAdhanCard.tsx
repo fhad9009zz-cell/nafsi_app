@@ -1,7 +1,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Bell, MapPin, Play, ShieldAlert, ShieldCheck, Square, Volume2 } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { useNafsiTheme } from '@/constants/theme';
@@ -48,7 +48,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setMuezzin = useAppPrefsStore((s) => s.setMuezzin);
   const adhanVolume = useAppPrefsStore((s) => s.adhanVolume);
   const setAdhanVolume = useAppPrefsStore((s) => s.setAdhanVolume);
-  const reschedTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reschedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (reschedTimerRef.current) clearTimeout(reschedTimerRef.current); }, []);
   const updateAdhanVolumeLive = (val: number) => {
     const clamped = Math.max(0.1, Math.min(1, Number(val.toFixed(1))));
@@ -66,10 +66,35 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, overlayGranted, fullScreenIntentGranted, openOverlaySettings, openFullScreenIntentSettings } = useAndroidAlarmReadiness();
   const adhanReady = notificationsGranted && exactAlarmGranted && batteryOptimizationIgnored && overlayGranted && fullScreenIntentGranted;
   const previewPlayer = useAudioPlayer(null);
-  const isPreviewPlaying = useAudioPlayerStatus(previewPlayer).playing;
+  const previewStatus = useAudioPlayerStatus(previewPlayer);
+  const isPreviewPlaying = previewStatus.playing;
+  const loadedMuezzinRef = useRef<MuezzinChoice | null>(null);
+  const pendingPreviewPlayRef = useRef(false);
 
-  const stopPreviewSafely = useCallback(() => { try { previewPlayer.pause(); } catch { /* ignore */ } }, [previewPlayer]);
+  const stopPreviewSafely = useCallback(() => {
+    pendingPreviewPlayRef.current = false;
+    try { previewPlayer.pause(); } catch { /* ignore */ }
+  }, [previewPlayer]);
+
   useEffect(() => { try { previewPlayer.volume = adhanVolume; } catch {} }, [adhanVolume, previewPlayer]);
+
+  useEffect(() => {
+    if (!pendingPreviewPlayRef.current || !previewStatus.isLoaded) return;
+    pendingPreviewPlayRef.current = false;
+    void (async () => {
+      try {
+        if (previewStatus.currentTime > 0.05) {
+          await previewPlayer.seekTo(0).catch(() => {});
+        }
+        previewPlayer.volume = adhanVolume;
+        previewPlayer.play();
+      } catch {
+        loadedMuezzinRef.current = null;
+        setStatusMsg('تعذر تشغيل المعاينة.');
+      }
+    })();
+  }, [previewStatus.isLoaded, previewStatus.currentTime, adhanVolume, previewPlayer]);
+
   useStopPreviewOnBackground(stopPreviewSafely);
   useEffect(() => {
     registerExternalAudioStopper(stopPreviewSafely);
@@ -89,20 +114,42 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
 
   const handleSelectMuezzin = (choice: MuezzinChoice) => {
     if (isPreviewPlaying) stopPreviewSafely();
+    pendingPreviewPlayRef.current = false;
+    if (loadedMuezzinRef.current !== choice) loadedMuezzinRef.current = null;
     setMuezzin(choice);
     if (adhanEnabled) void syncSchedule(adhanEnabled, choice);
   };
 
   const handlePreviewAudio = async () => {
     try {
+      setStatusMsg(null);
       if (isPreviewPlaying) { stopPreviewSafely(); return; }
       useQuranAudioStore.getState().stopAudio();
       await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: 'doNotMix' }).catch(() => {});
+      if (loadedMuezzinRef.current === muezzin && previewStatus.isLoaded) {
+        if (previewStatus.currentTime > 0.05) {
+          await previewPlayer.seekTo(0).catch(() => {});
+        }
+        previewPlayer.volume = adhanVolume;
+        previewPlayer.play();
+        return;
+      }
+      loadedMuezzinRef.current = muezzin;
+      pendingPreviewPlayRef.current = true;
       previewPlayer.replace(ADHAN_ASSETS[muezzin]);
       previewPlayer.volume = adhanVolume;
-      await previewPlayer.seekTo(0);
-      previewPlayer.play();
-    } catch { setStatusMsg('تعذر تشغيل المعاينة.'); }
+      if (previewPlayer.isLoaded) {
+        pendingPreviewPlayRef.current = false;
+        if (previewPlayer.currentTime > 0.05) {
+          await previewPlayer.seekTo(0).catch(() => {});
+        }
+        previewPlayer.play();
+      }
+    } catch {
+      pendingPreviewPlayRef.current = false;
+      loadedMuezzinRef.current = null;
+      setStatusMsg('تعذر تشغيل المعاينة.');
+    }
   };
 
   return (

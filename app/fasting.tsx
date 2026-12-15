@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import { ArrowRight, Calendar, Check, CheckCircle2, Minus, Plus, ShieldCheck } from 'lucide-react-native';
 import moment from 'moment-hijri';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExcuseAndFiqhCard } from '@/components/fasting/ExcuseAndFiqhCard';
 import { useNafsiTheme } from '@/constants/theme';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { useFastingStore } from '@/store/useFastingStore';
+import { shiftPrayerDateKey, usePrayerStreakStore } from '@/store/usePrayerStreakStore';
 
 const WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] as const;
 const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'] as const;
@@ -15,8 +16,54 @@ const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع ا�
 export default function FastingPlannerScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
-  const { qadaOwedCount, qadaCompletedCount, fastedDates, adjustQadaOwed, logQadaDayFasted, toggleSunnahFastDay } = useFastingStore();
+  const { qadaOwedCount, qadaCompletedCount, fastedDates, excuseModeActive, excuseStartDateKey, adjustQadaOwed, logQadaDayFasted, toggleSunnahFastDay } = useFastingStore();
+  const excuseDates = usePrayerStreakStore((s) => s.excuseDates);
+  const setExcuseDay = usePrayerStreakStore((s) => s.setExcuseDay);
+  const recomputePrayerStreak = usePrayerStreakStore((s) => s.recomputePrayerStreak);
   const todayKey = formatGregorianDateKey(new Date());
+
+  const prevExcuseActiveRef = useRef(excuseModeActive);
+  const lastExcuseStartRef = useRef<string | null>(excuseStartDateKey);
+
+  useEffect(() => {
+    let changed = false;
+    if (excuseModeActive) {
+      const startKey = excuseStartDateKey ?? lastExcuseStartRef.current ?? todayKey;
+      lastExcuseStartRef.current = startKey;
+      let cursor = startKey;
+      for (let i = 0; i < 20 && cursor <= todayKey; i += 1) {
+        if (!excuseDates[cursor]) {
+          setExcuseDay(cursor, true);
+          changed = true;
+        }
+        cursor = shiftPrayerDateKey(cursor, 1);
+      }
+      if (!excuseDates[todayKey]) {
+        setExcuseDay(todayKey, true);
+        changed = true;
+      }
+      if (changed) recomputePrayerStreak(todayKey);
+    } else if (prevExcuseActiveRef.current) {
+      const startKey = lastExcuseStartRef.current;
+      if (startKey) {
+        let cursor = startKey;
+        for (let i = 0; i < 20 && cursor < todayKey; i += 1) {
+          if (!excuseDates[cursor]) {
+            setExcuseDay(cursor, true);
+            changed = true;
+          }
+          cursor = shiftPrayerDateKey(cursor, 1);
+        }
+      }
+      if (excuseDates[todayKey]) {
+        setExcuseDay(todayKey, false);
+        changed = true;
+      }
+      lastExcuseStartRef.current = null;
+      if (changed) recomputePrayerStreak(todayKey);
+    }
+    prevExcuseActiveRef.current = excuseModeActive;
+  }, [excuseModeActive, excuseStartDateKey, todayKey, excuseDates, setExcuseDay, recomputePrayerStreak]);
 
   const ramadanInfo = useMemo(() => {
     const now = moment();
@@ -48,7 +95,7 @@ export default function FastingPlannerScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
       <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3 border-b">
-        <Pressable onPress={() => router.back()} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center"><ArrowRight size={18} color={theme.textPrimary} /></Pressable>
+        <Pressable onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)/explore'); }} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center"><ArrowRight size={18} color={theme.textPrimary} /></Pressable>
         <View className="items-end"><Text style={{ color: theme.textPrimary }} className="text-base font-black">مفكرة الصيام والقضاء ورمضان</Text><Text style={{ color: theme.sage }} className="text-[11px] font-bold">ضبط الفرض والقضاء وصيام السنة</Text></View>
       </View>
 

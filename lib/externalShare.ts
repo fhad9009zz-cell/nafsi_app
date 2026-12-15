@@ -1,13 +1,13 @@
 import { Linking, Platform, Share } from 'react-native';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
-const ANDROID_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.nafsi.serenity';
-// يُضاف معرّف App Store الرقمي في المرحلة 20 عند إنشاء سجل التطبيق على App Store Connect
+const OFFICIAL_APP_PAGE_URL = 'https://suhbat-alquran.github.io/support.html';
+// يُضاف معرّف App Store الرقمي عند نشر التطبيق وتفعيله على App Store Connect
 const IOS_APP_STORE_URL = '';
 
 export function getStoreShareUrl(): string {
   if (Platform.OS === 'ios' && IOS_APP_STORE_URL) return IOS_APP_STORE_URL;
-  return ANDROID_PLAY_STORE_URL;
+  return OFFICIAL_APP_PAGE_URL;
 }
 
 export interface ExternalShareResult {

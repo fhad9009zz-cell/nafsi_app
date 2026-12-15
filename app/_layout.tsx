@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, type Theme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, I18nManager, Platform, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, I18nManager, Platform, Text, View, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -13,7 +13,8 @@ import { AdhanFullScreenOverlay } from '@/components/settings/AdhanFullScreenOve
 import { GlobalQuranAudioHost } from '@/components/quran/GlobalQuranAudioHost';
 import { BiometricLockGate } from '@/components/settings/BiometricLockGate';
 import { useNafsiTheme } from '@/constants/theme';
-import { initInteractiveNotificationListener, setNotificationNavigationHandler, registerTaskInteractiveCategoriesAsync, rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
+import { markSilentRescheduleRecentlyTriggered, runSingleFlightSilentReschedule } from '@/hooks/useAndroidAlarmReadiness';
+import { initInteractiveNotificationListener, setNotificationNavigationHandler, registerTaskInteractiveCategoriesAsync } from '@/lib/adhanNotifications';
 import { syncAutoLocationIfPermittedAsync } from '@/lib/autoLocation';
 import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { startProactiveEngineLifecycle } from '@/lib/proactiveEngine';
@@ -38,7 +39,8 @@ function RootNavigatorShell() {
   const [fontsLoaded, fontError] = useFonts({ UthmanicHafs: require('../assets/fonts/UthmanicHafs.ttf') });
   const [prefsReady, setPrefsReady] = useState(() => useAppPrefsStore.persist.hasHydrated() && usePrayerStreakStore.persist.hasHydrated() && useNafsiStore.persist.hasHydrated());
   const startupPermissionsDone = useAppPrefsStore((s) => s.startupPermissionsDone);
-  const welcomeRedirectedRef = React.useRef(false);
+  const welcomeRedirectedRef = useRef(false);
+  const didWarmStartupRef = useRef(false);
 
   useEffect(() => {
     const check = () => { if (useAppPrefsStore.persist.hasHydrated() && usePrayerStreakStore.persist.hasHydrated() && useNafsiStore.persist.hasHydrated()) setPrefsReady(true); };
@@ -60,19 +62,35 @@ function RootNavigatorShell() {
     const unsubscribeProactive = startProactiveEngineLifecycle();
     setNotificationNavigationHandler((route, params) => { try { router.push({ pathname: route as never, ...(params ? { params } : {}) } as never); } catch {} });
     const unsubscribeNotifResp = initInteractiveNotificationListener();
-    const dbWarmTimer = setTimeout(() => {
-      void ensureQuranDatabaseReady().catch(() => {});
-      void syncAutoLocationIfPermittedAsync().catch(() => {});
-      void registerTaskInteractiveCategoriesAsync().catch(() => {});
-      void rescheduleIfPermittedSilentAsync().catch(() => {});
-    }, 120);
+    let lastAppState = (AppState.currentState ?? 'active') as AppStateStatus;
+    const appStateSub = Platform.OS !== 'web' ? AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && lastAppState !== 'active') {
+        // startProactiveEngineLifecycle already runs a single reschedule on resume; record cooldown to prevent overlap
+        markSilentRescheduleRecentlyTriggered();
+      }
+      lastAppState = nextState;
+    }) : null;
     return () => {
-      clearTimeout(dbWarmTimer);
+      appStateSub?.remove();
       unsubscribeProactive();
       setNotificationNavigationHandler(null);
       unsubscribeNotifResp();
     };
   }, []);
+
+  useEffect(() => {
+    if (!prefsReady || didWarmStartupRef.current) return;
+    didWarmStartupRef.current = true;
+    const dbWarmTimer = setTimeout(() => {
+      void ensureQuranDatabaseReady().catch(() => {});
+      void syncAutoLocationIfPermittedAsync().catch(() => {});
+      void registerTaskInteractiveCategoriesAsync().catch(() => {});
+      void runSingleFlightSilentReschedule(false).catch(() => {});
+    }, 120);
+    return () => {
+      clearTimeout(dbWarmTimer);
+    };
+  }, [prefsReady]);
 
   if (!prefsReady || (!fontsLoaded && !fontError)) {
     return (

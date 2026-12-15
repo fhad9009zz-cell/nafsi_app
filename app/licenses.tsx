@@ -28,7 +28,7 @@ export default function LicensesScreen() {
           <Text style={{ color: theme.textPrimary }} className="text-base font-black">الحقوق والتراخيص والمصادر</Text>
           <ShieldCheck size={18} color={theme.sage} />
         </View>
-        <Pressable onPress={() => router.back()} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center">
+        <Pressable onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/(tabs)' as never); }} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center">
           <ArrowRight size={18} color={theme.textPrimary} />
         </Pressable>
       </View>

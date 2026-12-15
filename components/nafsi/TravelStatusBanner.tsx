@@ -1,8 +1,11 @@
-import { Compass } from 'lucide-react-native';
+import { Compass, MapPin } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNafsiTheme } from '@/constants/theme';
+import { getCityPresetById } from '@/data/cities';
 import { evaluateTravelStatus, type TravelStayIntent } from '@/lib/travelFiqh';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
 import { useTravelStore } from '@/store/useTravelStore';
 
 const INTENT_BTNS: { id: TravelStayIntent; label: string }[] = [
@@ -16,9 +19,30 @@ export function TravelStatusBanner() {
   const lastDistanceKm = useTravelStore((s) => s.lastDistanceKm);
   const stayIntent = useTravelStore((s) => s.stayIntent);
   const setStayIntent = useTravelStore((s) => s.setStayIntent);
+  const setHomeCoords = useTravelStore((s) => s.setHomeCoords);
+  const locationMode = useAppPrefsStore((s) => s.locationMode);
+  const customCoords = useAppPrefsStore((s) => s.customCoords);
+  const selectedCityId = useNafsiStore((s) => s.selectedCityId);
   const evalRes = useMemo(() => evaluateTravelStatus(lastDistanceKm, stayIntent), [lastDistanceKm, stayIntent]);
 
   if (!evalRes.isTravelDistanceReached) return null;
+
+  const handleUpdateHomeCity = () => {
+    if (locationMode === 'auto_once' && customCoords) {
+      setHomeCoords({
+        latitude: customCoords.latitude,
+        longitude: customCoords.longitude,
+        labelAr: customCoords.labelAr,
+      });
+      return;
+    }
+    const city = getCityPresetById(selectedCityId);
+    setHomeCoords({
+      latitude: city.latitude,
+      longitude: city.longitude,
+      labelAr: city.nameAr,
+    });
+  };
 
   return (
     <View style={{ backgroundColor: theme.isDark ? 'rgba(14, 19, 25, 0.90)' : 'rgba(251, 248, 241, 0.94)', borderColor: theme.sky }} className="rounded-2xl border p-3 gap-2">
@@ -27,6 +51,14 @@ export function TravelStatusBanner() {
           <Compass size={14} color={theme.sky} />
           <Text style={{ color: theme.sky }} className="text-xs font-black text-right">{evalRes.titleAr} ({lastDistanceKm} كم)</Text>
         </View>
+        <Pressable
+          onPress={handleUpdateHomeCity}
+          style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+          className="rounded-xl border px-2 py-1 flex-row-reverse items-center gap-1 shrink-0"
+        >
+          <MapPin size={10} color={theme.gold} />
+          <Text style={{ color: theme.gold }} className="text-[10px] font-black">تحديث مدينة الإقامة</Text>
+        </Pressable>
       </View>
       <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-4">{evalRes.summaryAr}</Text>
       <View className="flex-row-reverse flex-wrap gap-1.5">

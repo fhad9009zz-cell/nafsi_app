@@ -16,7 +16,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها.",
         "NSLocationWhenInUseUsageDescription": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة بدقة.",
-        "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري."
+        "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري.",
+        "NSAlarmKitUsageDescription": "يُستخدم لتنبيهك بمواقيت الصلاة والأذان في وقتها الدقيق."
       }
     },
     "android": {
@@ -38,7 +39,8 @@
         "ACCESS_COARSE_LOCATION",
         "USE_BIOMETRIC",
         "USE_FINGERPRINT",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.USE_FULL_SCREEN_INTENT"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -58,7 +60,8 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": true,
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       [
@@ -112,7 +115,8 @@
           "backgroundColor": "#F7F3E9"
         }
       ],
-      "./plugins/withNafsiAudioKeepAlive.js"
+      "./plugins/withNafsiAudioKeepAlive.js",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

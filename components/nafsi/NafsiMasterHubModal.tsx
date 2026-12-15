@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { BookOpen, Compass, Eye, HandHeart, Heart, Moon, ShieldCheck, Sparkles, Users, X } from 'lucide-react-native';
-import React, { useMemo } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { AchievementDashboardModal } from '@/components/nafsi/AchievementDashboardModal';
 import { EvidenceModal, type EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import { NafsiQadaModalSection } from '@/components/nafsi/NafsiQadaModalSection';
@@ -27,10 +27,95 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
   theme: NafsiThemePalette; snapshot: PropheticDaySnapshot; onClose: () => void;
 }) {
   const router = useRouter();
-  const [dashOpen, setDashOpen] = React.useState(false);
-  const [guidePayload, setGuidePayload] = React.useState<EvidencePayload | null>(null);
-  const [sec, setSec] = React.useState<'hub' | 'streak' | 'ahwal' | 'emergency'>(initialSection);
-  React.useEffect(() => { if (visible) setSec(initialSection); }, [visible, initialSection]);
+  const [dashOpen, setDashOpen] = useState(false);
+  const [guidePayload, setGuidePayload] = useState<EvidencePayload | null>(null);
+  const [hubSuspended, setHubSuspended] = useState(false);
+  const [sec, setSec] = useState<'hub' | 'streak' | 'ahwal' | 'emergency'>(initialSection);
+  const mountedRef = useRef(true);
+  const focusedRef = useRef(true);
+  const modalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+      return () => {
+        focusedRef.current = false;
+      };
+    }, [])
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (modalTimerRef.current) clearTimeout(modalTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (visible) {
+      setSec(initialSection);
+    } else {
+      if (modalTimerRef.current) {
+        clearTimeout(modalTimerRef.current);
+        modalTimerRef.current = null;
+      }
+      setDashOpen(false);
+      setGuidePayload(null);
+      setHubSuspended(false);
+    }
+  }, [visible, initialSection]);
+
+  const scheduleStep = (delayMs: number, fn: () => void) => {
+    if (modalTimerRef.current) clearTimeout(modalTimerRef.current);
+    if (delayMs <= 0) {
+      fn();
+      return;
+    }
+    modalTimerRef.current = setTimeout(() => {
+      modalTimerRef.current = null;
+      if (mountedRef.current) fn();
+    }, delayMs);
+  };
+
+  const handleOpenDash = () => {
+    setHubSuspended(true);
+    scheduleStep(Platform.OS === 'ios' ? 340 : 20, () => {
+      setDashOpen(true);
+    });
+  };
+
+  const handleCloseDash = () => {
+    setDashOpen(false);
+    scheduleStep(Platform.OS === 'ios' ? 340 : 20, () => {
+      if (!focusedRef.current) {
+        setHubSuspended(false);
+        onClose();
+        return;
+      }
+      setHubSuspended(false);
+    });
+  };
+
+  const handleOpenGuide = (payload: EvidencePayload) => {
+    setHubSuspended(true);
+    scheduleStep(Platform.OS === 'ios' ? 340 : 20, () => {
+      setGuidePayload(payload);
+    });
+  };
+
+  const handleCloseGuide = () => {
+    setGuidePayload(null);
+    scheduleStep(Platform.OS === 'ios' ? 340 : 20, () => {
+      if (!focusedRef.current) {
+        setHubSuspended(false);
+        onClose();
+        return;
+      }
+      setHubSuspended(false);
+    });
+  };
+
   const hijriOffset = useAppPrefsStore((s) => s.hijriDayOffset);
   const setHijri = (v: number) => useAppPrefsStore.getState().updatePrefs({ hijriDayOffset: v });
   const isExcuseMode = useFastingStore((s) => s.excuseModeActive);
@@ -57,107 +142,109 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
   const todayRec = logsByDate[snapshot.gregorianDateKey];
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 bg-black/70 justify-end pt-10">
-        <View style={{ backgroundColor: theme.background, borderTopColor: theme.gold }} className="max-h-[90%] rounded-t-3xl border-t overflow-hidden">
-          <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3 border-b">
-            <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center"><X size={17} color={theme.textPrimary} /></Pressable>
-            <View className="flex-row-reverse gap-1">
-              {([{ id: 'hub', t: 'بوابة الأقسام' }, { id: 'streak', t: `الصلوات والقضاء (${pendingQada.length})` }, { id: 'ahwal', t: 'الأحوال والسنن' }, { id: 'emergency', t: 'أفزعتني رؤيا' }] as const).map((x) => (
-                <Pressable key={x.id} onPress={() => setSec(x.id)} style={{ backgroundColor: sec === x.id ? (x.id === 'emergency' ? theme.coral : theme.sage) : theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5">
-                  <Text style={{ color: sec === x.id ? '#FFF' : theme.textPrimary }} className="text-[10px] font-black">{x.t}</Text>
-                </Pressable>
-              ))}
+    <>
+      <Modal visible={visible && !hubSuspended && !dashOpen && !guidePayload} transparent animationType="slide" onRequestClose={onClose}>
+        <View className="flex-1 bg-black/70 justify-end pt-10">
+          <View style={{ backgroundColor: theme.background, borderTopColor: theme.gold }} className="max-h-[90%] rounded-t-3xl border-t overflow-hidden">
+            <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3 border-b">
+              <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center"><X size={17} color={theme.textPrimary} /></Pressable>
+              <View className="flex-row-reverse gap-1">
+                {([{ id: 'hub', t: 'بوابة الأقسام' }, { id: 'streak', t: `الصلوات والقضاء (${pendingQada.length})` }, { id: 'ahwal', t: 'الأحوال والسنن' }, { id: 'emergency', t: 'أفزعتني رؤيا' }] as const).map((x) => (
+                  <Pressable key={x.id} onPress={() => setSec(x.id)} style={{ backgroundColor: sec === x.id ? (x.id === 'emergency' ? theme.coral : theme.sage) : theme.surfaceElevated }} className="rounded-xl px-2.5 py-1.5">
+                    <Text style={{ color: sec === x.id ? '#FFF' : theme.textPrimary }} className="text-[10px] font-black">{x.t}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 38, gap: 12 }} showsVerticalScrollIndicator={false}>
-            {sec === 'hub' ? (
-              <>
-                <Pressable onPress={() => setDashOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3 flex-row-reverse items-center justify-between"><Text style={{ color: theme.gold }} className="text-xs font-black">فتح لوحة الأهداف وإحصائيات الإنجاز ↗</Text></Pressable>
-                <Text style={{ color: theme.gold }} className="text-xs font-black text-right">بوابة الأقسام — كل أقسام صحبة القرآن بين يديك</Text>
-                <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5">
-                  {MOTHER_HUB_NODES.map((n) => {
-                    const Icon = n.icon; const col = n.tone === 'gold' ? theme.gold : n.tone === 'sky' ? theme.sky : theme.sage;
-                    return (
-                      <Pressable key={n.route} onPress={() => { onClose(); router.push(n.route as never); }} style={{ backgroundColor: theme.surface, borderColor: theme.border, width: '48.5%' }} className="rounded-3xl border p-3.5 flex-row-reverse items-center gap-2.5">
-                        <View style={{ backgroundColor: theme.surfaceElevated }} className="w-10 h-10 rounded-full items-center justify-center"><Icon size={17} color={col} /></View>
-                        <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right flex-1">{n.label}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </>
-            ) : sec === 'streak' ? (
-              <>
-                <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-3.5 flex-row-reverse justify-around">
-                  <View className="items-center"><Text style={{ color: theme.gold }} className="text-base font-black">🔥 {currentStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">تتابع حالي</Text></View>
-                  <View className="items-center"><Text style={{ color: theme.sage }} className="text-base font-black">⏱️ {onTimeStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">بالوقت</Text></View>
-                  <View className="items-center"><Text style={{ color: theme.textPrimary }} className="text-base font-black">{longestStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">الأطول</Text></View>
-                  <View className="items-center"><Text style={{ color: theme.coral }} className="text-base font-black">{totalQadaDone}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">مقضية</Text></View>
-                </View>
-                <PrayerStripCard snapshot={snapshot} />
-                <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2">
-                  <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">سجل صلوات اليوم الـ ٥ (الأداء والقضاء)</Text>
-                  {FIVE_PRAYER_KEYS.map((k) => {
-                    const done = Boolean(todayRec?.prayers?.[k]); const wasOnTime = todayRec?.onTime?.[k] !== false;
-                    const started = nowMs >= startMap[k]; const ended = nowMs >= endMap[k];
-                    return (
-                      <View key={k} style={{ backgroundColor: done ? theme.sageSoftBg : ended ? theme.coralSoftBg : theme.surfaceElevated, borderColor: done ? theme.sage : ended ? theme.coral : theme.border }} className="rounded-2xl border px-3 py-2.5 flex-row-reverse items-center justify-between gap-2">
-                        <View className="items-end"><Text style={{ color: theme.textPrimary }} className="text-xs font-black">{PRAYER_LABELS_AR[k]} • {formatTimeAr(new Date(startMap[k]))}</Text><Text style={{ color: done ? theme.sage : ended ? theme.coral : theme.textMuted }} className="text-[10px] font-bold">{done ? (wasOnTime ? 'أُدِّيت في وقتها ✓' : 'قُضيت بعد الوقت ✓') : ended ? 'خرج وقتها — في خانة القضاء' : started ? 'وقتها الآن — هل صليت؟' : 'لم يدخل وقتها بعد'}</Text></View>
-                        {done ? <Pressable onPress={() => markPrayerLogged(snapshot.gregorianDateKey, k, false, false)} className="px-2 py-1"><Text style={{ color: theme.textMuted }} className="text-[10px]">تراجع</Text></Pressable>
-                          : ended ? <Pressable onPress={() => markPrayerQadaCompleted(snapshot.gregorianDateKey, k)} style={{ backgroundColor: theme.coral }} className="rounded-xl px-3 py-1.5"><Text className="text-white text-[10px] font-black">قضيتُها ✓</Text></Pressable>
-                          : started ? <Pressable onPress={() => markPrayerLogged(snapshot.gregorianDateKey, k, true, true)} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3 py-1.5"><Text className="text-white text-[10px] font-black">صليت ✓</Text></Pressable>
-                          : <Text style={{ color: theme.textMuted }} className="text-[10px]">قادمة</Text>}
-                      </View>
-                    );
-                  })}
-                </View>
-                <NafsiQadaModalSection theme={theme} pendingQada={pendingQada} onCloseParent={onClose} />
-                <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">تعديل رؤية الهلال (±١ يوم)</Text><View className="flex-row-reverse gap-1.5">{[-1, 0, 1].map((v) => <Pressable key={v} onPress={() => setHijri(v)} style={{ backgroundColor: hijriOffset === v ? theme.sage : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: hijriOffset === v ? '#FFF' : theme.textPrimary }} className="text-xs font-bold">{v === 0 ? 'أم القرى' : v > 0 ? `+${v}` : `${v}`}</Text></Pressable>)}</View></View>
-              </>
-            ) : sec === 'ahwal' ? (
-              <>
-                <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2.5">
-                  <Text style={{ color: theme.gold }} className="text-xs font-black text-right">كيف صلّاها النبي ﷺ (شرح الصلوات والسنن)</Text>
-                  <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">اضغط على أي صلاة لمعرفة عدد الركعات، السور المأثورة، وأذكار الركوع والسجود والتسليم:</Text>
-                  <View className="flex-row-reverse flex-wrap gap-1.5">
-                    {PROPHETIC_12_STATIONS.filter((st) => st.howToStepsAr?.length && st.id !== 'wakeup' && st.id !== 'sleep').map((st) => (
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 38, gap: 12 }} showsVerticalScrollIndicator={false}>
+              {sec === 'hub' ? (
+                <>
+                  <Pressable onPress={handleOpenDash} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3 flex-row-reverse items-center justify-between"><Text style={{ color: theme.gold }} className="text-xs font-black">فتح لوحة الأهداف وإحصائيات الإنجاز ↗</Text></Pressable>
+                  <Text style={{ color: theme.gold }} className="text-xs font-black text-right">بوابة الأقسام — كل أقسام صحبة القرآن بين يديك</Text>
+                  <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5">
+                    {MOTHER_HUB_NODES.map((n) => {
+                      const Icon = n.icon; const col = n.tone === 'gold' ? theme.gold : n.tone === 'sky' ? theme.sky : theme.sage;
+                      return (
+                        <Pressable key={n.route} onPress={() => { onClose(); router.push(n.route as never); }} style={{ backgroundColor: theme.surface, borderColor: theme.border, width: '48.5%' }} className="rounded-3xl border p-3.5 flex-row-reverse items-center gap-2.5">
+                          <View style={{ backgroundColor: theme.surfaceElevated }} className="w-10 h-10 rounded-full items-center justify-center"><Icon size={17} color={col} /></View>
+                          <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right flex-1">{n.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : sec === 'streak' ? (
+                <>
+                  <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-3.5 flex-row-reverse justify-around">
+                    <View className="items-center"><Text style={{ color: theme.gold }} className="text-base font-black">🔥 {currentStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">تتابع حالي</Text></View>
+                    <View className="items-center"><Text style={{ color: theme.sage }} className="text-base font-black">⏱️ {onTimeStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">بالوقت</Text></View>
+                    <View className="items-center"><Text style={{ color: theme.textPrimary }} className="text-base font-black">{longestStreak}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">الأطول</Text></View>
+                    <View className="items-center"><Text style={{ color: theme.coral }} className="text-base font-black">{totalQadaDone}</Text><Text style={{ color: theme.textMuted }} className="text-[10px]">مقضية</Text></View>
+                  </View>
+                  <PrayerStripCard snapshot={snapshot} />
+                  <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2">
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">سجل صلوات اليوم الـ ٥ (الأداء والقضاء)</Text>
+                    {FIVE_PRAYER_KEYS.map((k) => {
+                      const done = Boolean(todayRec?.prayers?.[k]); const wasOnTime = todayRec?.onTime?.[k] !== false;
+                      const started = nowMs >= startMap[k]; const ended = nowMs >= endMap[k];
+                      return (
+                        <View key={k} style={{ backgroundColor: done ? theme.sageSoftBg : ended ? theme.coralSoftBg : theme.surfaceElevated, borderColor: done ? theme.sage : ended ? theme.coral : theme.border }} className="rounded-2xl border px-3 py-2.5 flex-row-reverse items-center justify-between gap-2">
+                          <View className="items-end"><Text style={{ color: theme.textPrimary }} className="text-xs font-black">{PRAYER_LABELS_AR[k]} • {formatTimeAr(new Date(startMap[k]))}</Text><Text style={{ color: done ? theme.sage : ended ? theme.coral : theme.textMuted }} className="text-[10px] font-bold">{done ? (wasOnTime ? 'أُدِّيت في وقتها ✓' : 'قُضيت بعد الوقت ✓') : ended ? 'خرج وقتها — في خانة القضاء' : started ? 'وقتها الآن — هل صليت؟' : 'لم يدخل وقتها بعد'}</Text></View>
+                          {done ? <Pressable onPress={() => markPrayerLogged(snapshot.gregorianDateKey, k, false, false)} className="px-2 py-1"><Text style={{ color: theme.textMuted }} className="text-[10px]">تراجع</Text></Pressable>
+                            : ended ? <Pressable onPress={() => markPrayerQadaCompleted(snapshot.gregorianDateKey, k)} style={{ backgroundColor: theme.coral }} className="rounded-xl px-3 py-1.5"><Text className="text-white text-[10px] font-black">قضيتُها ✓</Text></Pressable>
+                            : started ? <Pressable onPress={() => markPrayerLogged(snapshot.gregorianDateKey, k, true, true)} style={{ backgroundColor: theme.sage }} className="rounded-xl px-3 py-1.5"><Text className="text-white text-[10px] font-black">صليت ✓</Text></Pressable>
+                            : <Text style={{ color: theme.textMuted }} className="text-[10px]">قادمة</Text>}
+                        </View>
+                      );
+                    })}
+                  </View>
+                  <NafsiQadaModalSection theme={theme} pendingQada={pendingQada} onCloseParent={onClose} />
+                  <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">تعديل رؤية الهلال (±١ يوم)</Text><View className="flex-row-reverse gap-1.5">{[-1, 0, 1].map((v) => <Pressable key={v} onPress={() => setHijri(v)} style={{ backgroundColor: hijriOffset === v ? theme.sage : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: hijriOffset === v ? '#FFF' : theme.textPrimary }} className="text-xs font-bold">{v === 0 ? 'أم القرى' : v > 0 ? `+${v}` : `${v}`}</Text></Pressable>)}</View></View>
+                </>
+              ) : sec === 'ahwal' ? (
+                <>
+                  <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 gap-2.5">
+                    <Text style={{ color: theme.gold }} className="text-xs font-black text-right">كيف صلّاها النبي ﷺ (شرح الصلوات والسنن)</Text>
+                    <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">اضغط على أي صلاة لمعرفة عدد الركعات، السور المأثورة، وأذكار الركوع والسجود والتسليم:</Text>
+                    <View className="flex-row-reverse flex-wrap gap-1.5">
+                      {PROPHETIC_12_STATIONS.filter((st) => st.howToStepsAr?.length && st.id !== 'wakeup' && st.id !== 'sleep').map((st) => (
+                        <Pressable
+                          key={st.id}
+                          onPress={() => handleOpenGuide({ titleAr: st.titleAr, authenticText: st.evidenceTextAr, whyEvidenceAr: st.whyAr, sourceCitation: st.sourceCitationAr, grade: st.grade, disputeNote: st.disputeNoteAr, howToStepsAr: st.howToStepsAr })}
+                          style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
+                          className="rounded-xl border px-3 py-1.5"
+                        >
+                          <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">{st.titleAr}</Text>
+                        </Pressable>
+                      ))}
                       <Pressable
-                        key={st.id}
-                        onPress={() => setGuidePayload({ titleAr: st.titleAr, authenticText: st.evidenceTextAr, whyEvidenceAr: st.whyAr, sourceCitation: st.sourceCitationAr, grade: st.grade, disputeNote: st.disputeNoteAr, howToStepsAr: st.howToStepsAr })}
-                        style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
+                        onPress={() => handleOpenGuide(ISTIKHARA_GUIDE_SPEC)}
+                        style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
                         className="rounded-xl border px-3 py-1.5"
                       >
-                        <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold">{st.titleAr}</Text>
+                        <Text style={{ color: theme.sage }} className="text-[11px] font-black">صلاة الاستخارة</Text>
                       </Pressable>
-                    ))}
-                    <Pressable
-                      onPress={() => setGuidePayload(ISTIKHARA_GUIDE_SPEC)}
-                      style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
-                      className="rounded-xl border px-3 py-1.5"
-                    >
-                      <Text style={{ color: theme.sage }} className="text-[11px] font-black">صلاة الاستخارة</Text>
-                    </Pressable>
+                    </View>
                   </View>
+                  <Text style={{ color: theme.sage }} className="text-xs font-black text-right">أذكار الأحوال اليومية:</Text>
+                  {CONTEXTUAL_DAILY_ADHKAR.map((c) => <View key={c.id} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-1"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">{c.titleAr}</Text><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{c.textAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{c.noteAr}</Text></View>)}
+                  <Text style={{ color: theme.sage }} className="text-xs font-black text-right pt-1">السنن المهجورة:</Text>
+                  {ABANDONED_SUNAN_QUICK.map((s) => <View key={s.title} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3 gap-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">{s.title}</Text><Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">{s.body}</Text></View>)}
+                </>
+              ) : (
+                <View style={{ backgroundColor: theme.surface, borderColor: theme.coral }} className="rounded-3xl border p-4 gap-3">
+                  <Text style={{ color: theme.coral }} className="text-sm font-black text-right">{SCARY_DREAM_PROTOCOL.titleAr}</Text>
+                  {SCARY_DREAM_PROTOCOL.steps.map((st) => <Text key={st} style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{st}</Text>)}
+                  <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 gap-1"><Text style={{ color: theme.sage }} className="text-[11px] font-black text-right">ذكر من تعارّ من الليل:</Text><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{SCARY_DREAM_PROTOCOL.taarNightDhikr}</Text></View>
+                  <Pressable onPress={() => { onClose(); router.push({ pathname: '/dreams', params: { tab: 'emergency', emergency: '1' } } as never); }} style={{ backgroundColor: theme.coral }} className="rounded-2xl py-3 items-center"><Text className="text-white text-xs font-black">فتح قسم الرؤى والأحلام الكامل</Text></Pressable>
                 </View>
-                <Text style={{ color: theme.sage }} className="text-xs font-black text-right">أذكار الأحوال اليومية:</Text>
-                {CONTEXTUAL_DAILY_ADHKAR.map((c) => <View key={c.id} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3.5 gap-1"><Text style={{ color: theme.gold }} className="text-xs font-black text-right">{c.titleAr}</Text><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{c.textAr}</Text><Text style={{ color: theme.textMuted }} className="text-[10px] text-right">{c.noteAr}</Text></View>)}
-                <Text style={{ color: theme.sage }} className="text-xs font-black text-right pt-1">السنن المهجورة:</Text>
-                {ABANDONED_SUNAN_QUICK.map((s) => <View key={s.title} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-2xl border p-3 gap-1"><Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">{s.title}</Text><Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">{s.body}</Text></View>)}
-              </>
-            ) : (
-              <View style={{ backgroundColor: theme.surface, borderColor: theme.coral }} className="rounded-3xl border p-4 gap-3">
-                <Text style={{ color: theme.coral }} className="text-sm font-black text-right">{SCARY_DREAM_PROTOCOL.titleAr}</Text>
-                {SCARY_DREAM_PROTOCOL.steps.map((st) => <Text key={st} style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{st}</Text>)}
-                <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 gap-1"><Text style={{ color: theme.sage }} className="text-[11px] font-black text-right">ذكر من تعارّ من الليل:</Text><Text style={{ color: theme.textPrimary }} className="text-xs text-right leading-6">{SCARY_DREAM_PROTOCOL.taarNightDhikr}</Text></View>
-                <Pressable onPress={() => { onClose(); router.push({ pathname: '/dreams', params: { tab: 'emergency', emergency: '1' } } as never); }} style={{ backgroundColor: theme.coral }} className="rounded-2xl py-3 items-center"><Text className="text-white text-xs font-black">فتح قسم الرؤى والأحلام الكامل</Text></Pressable>
-              </View>
-            )}
-          </ScrollView>
+              )}
+            </ScrollView>
+          </View>
         </View>
-      </View>
-      <AchievementDashboardModal visible={dashOpen} onClose={() => setDashOpen(false)} />
-      <EvidenceModal visible={Boolean(guidePayload)} payload={guidePayload} onClose={() => setGuidePayload(null)} />
-    </Modal>
+      </Modal>
+      <AchievementDashboardModal visible={dashOpen} onClose={handleCloseDash} />
+      <EvidenceModal visible={Boolean(guidePayload)} payload={guidePayload} onClose={handleCloseGuide} />
+    </>
   );
 }

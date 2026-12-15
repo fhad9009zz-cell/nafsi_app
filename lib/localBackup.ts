@@ -1,24 +1,39 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import type { NafsiBackupPayload } from '@/lib/localBackupTypes';
-import { useAppPrefsStore } from '@/store/useAppPrefsStore';
-import { useDhikrStore } from '@/store/useDhikrStore';
-import { useNafsiStore } from '@/store/useNafsiStore';
-import { useFastingStore } from '@/store/useFastingStore';
-import { usePrayerStreakStore, type DailyPrayerLogRecord } from '@/store/usePrayerStreakStore';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { resetPrayerPromptDbSync } from '@/lib/prayerPromptDb';
+import type { NafsiBackupPayload as BaseNafsiBackupPayload } from '@/lib/localBackupTypes';
+import { resetPrayerPromptDbSync, savePrayerLogSync } from '@/lib/prayerPromptDb';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 import { resetWirdPlannerToFreshAsync } from '@/lib/quranPlannerDb';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useDhikrStore } from '@/store/useDhikrStore';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
-import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
+import { useFastingStore } from '@/store/useFastingStore';
+import { useMajalisStatsStore, type CategoryStat } from '@/store/useMajalisStatsStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
+import { FIVE_PRAYER_KEYS, usePrayerStreakStore, type DailyPrayerLogRecord } from '@/store/usePrayerStreakStore';
 import { useQuranStore } from '@/store/useQuranStore';
 import { useTravelStore } from '@/store/useTravelStore';
 import type { AppPrefsState } from '@/types/settings';
 
-export type { NafsiBackupPayload };
+export interface MajalisStatsBackupSlice {
+  totalRounds: number;
+  totalQuestions: number;
+  totalCorrect: number;
+  bestStreak: number;
+  seenIds: string[];
+  categoryStats: Record<string, CategoryStat>;
+  unlockedBadges: string[];
+  todayDateKey: string;
+  todayQuestionsCount: number;
+  todayBestPct: number;
+}
+
+export interface NafsiBackupPayload extends BaseNafsiBackupPayload {
+  majalisStats?: MajalisStatsBackupSlice;
+}
 
 const ENCRYPTED_MAGIC = 'nafsi-backup-v1';
 
@@ -34,6 +49,7 @@ function buildPayload(): NafsiBackupPayload {
   const d = useDhikrStore.getState();
   const n = useNafsiStore.getState();
   const f = useFastingStore.getState();
+  const m = useMajalisStatsStore.getState();
   const ps = usePrayerStreakStore.getState();
   return {
     schemaVersion: 3,
@@ -54,6 +70,18 @@ function buildPayload(): NafsiBackupPayload {
       shareGoodCount: n.shareGoodCount, muhasabahCount: n.muhasabahCount,
     },
     fasting: { qadaOwedCount: f.qadaOwedCount, qadaCompletedCount: f.qadaCompletedCount, fastedDates: f.fastedDates, excuseModeActive: f.excuseModeActive, excuseStartDateKey: f.excuseStartDateKey, excuseLoggedDates: f.excuseLoggedDates },
+    majalisStats: {
+      totalRounds: m.totalRounds,
+      totalQuestions: m.totalQuestions,
+      totalCorrect: m.totalCorrect,
+      bestStreak: m.bestStreak,
+      seenIds: m.seenIds,
+      categoryStats: m.categoryStats,
+      unlockedBadges: m.unlockedBadges,
+      todayDateKey: m.todayDateKey,
+      todayQuestionsCount: m.todayQuestionsCount,
+      todayBestPct: m.todayBestPct,
+    },
     prayerStreaks: { logsByDate: ps.logsByDate, excuseDates: ps.excuseDates, longestStreakDays: ps.longestStreakDays },
     prefs: {
       appThemeId: p.appThemeId, muezzin: p.muezzin, adhanEnabled: p.adhanEnabled,
@@ -124,17 +152,26 @@ export async function importLocalBackupAsync(passphrase?: string): Promise<Nafsi
   const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
   if (picked.canceled || !picked.assets?.[0]?.uri) return null;
   const content = await new File(picked.assets[0].uri).text();
-  const rawObj = JSON.parse(content) as Partial<NafsiBackupPayload & EncryptedEnvelope>;
+  let rawObj: Partial<NafsiBackupPayload & EncryptedEnvelope>;
+  try {
+    rawObj = JSON.parse(content) as Partial<NafsiBackupPayload & EncryptedEnvelope>;
+  } catch {
+    throw new Error('الملف المختار غير صالح أو لا يطابق صيغة النسخة الاحتياطية.');
+  }
 
   let parsed: Partial<NafsiBackupPayload>;
   if (rawObj.format === ENCRYPTED_MAGIC && rawObj.saltB64 && rawObj.payloadB64) {
     if (!passphrase || passphrase.trim().length < 6) {
       throw new Error('هذه النسخة مشفرة؛ أدخل كلمة مرور فك التشفير أولاً.');
     }
-    const key = await deriveBackupKey(passphrase, b64ToBytes(rawObj.saltB64));
-    const sealed = Crypto.AESSealedData.fromCombined(rawObj.payloadB64);
-    const plain = await Crypto.aesDecryptAsync(sealed, key);
-    parsed = JSON.parse(new TextDecoder().decode(plain).replace(/\0+$/, '')) as Partial<NafsiBackupPayload>;
+    try {
+      const key = await deriveBackupKey(passphrase, b64ToBytes(rawObj.saltB64));
+      const sealed = Crypto.AESSealedData.fromCombined(rawObj.payloadB64);
+      const plain = await Crypto.aesDecryptAsync(sealed, key);
+      parsed = JSON.parse(new TextDecoder().decode(plain).replace(/\0+$/, '')) as Partial<NafsiBackupPayload>;
+    } catch {
+      throw new Error('كلمة مرور فك التشفير غير صحيحة أو الملف تالف.');
+    }
   } else {
     parsed = rawObj;
   }
@@ -145,9 +182,45 @@ export async function importLocalBackupAsync(passphrase?: string): Promise<Nafsi
   useQuranStore.setState({ ...parsed.quran });
   useDhikrStore.setState({ ...parsed.dhikr });
   useNafsiStore.setState({ ...parsed.nafsi });
-  if (parsed.fasting) useFastingStore.setState({ ...parsed.fasting });
+  if (parsed.fasting) {
+    useFastingStore.setState({
+      qadaOwedCount: Number(parsed.fasting.qadaOwedCount) || 0,
+      qadaCompletedCount: Number(parsed.fasting.qadaCompletedCount) || 0,
+      fastedDates: parsed.fasting.fastedDates ?? {},
+      excuseModeActive: Boolean(parsed.fasting.excuseModeActive),
+      excuseStartDateKey: parsed.fasting.excuseStartDateKey ?? null,
+      excuseLoggedDates: parsed.fasting.excuseLoggedDates ?? {},
+    });
+  }
+  if (parsed.majalisStats) {
+    useMajalisStatsStore.setState({
+      totalRounds: Number(parsed.majalisStats.totalRounds) || 0,
+      totalQuestions: Number(parsed.majalisStats.totalQuestions) || 0,
+      totalCorrect: Number(parsed.majalisStats.totalCorrect) || 0,
+      bestStreak: Number(parsed.majalisStats.bestStreak) || 0,
+      seenIds: Array.isArray(parsed.majalisStats.seenIds) ? parsed.majalisStats.seenIds : [],
+      categoryStats: parsed.majalisStats.categoryStats ?? {},
+      unlockedBadges: Array.isArray(parsed.majalisStats.unlockedBadges) ? parsed.majalisStats.unlockedBadges : [],
+      todayDateKey: parsed.majalisStats.todayDateKey || formatGregorianDateKey(new Date()),
+      todayQuestionsCount: Number(parsed.majalisStats.todayQuestionsCount) || 0,
+      todayBestPct: Number(parsed.majalisStats.todayBestPct) || 0,
+    });
+  }
   if (parsed.prayerStreaks) {
-    usePrayerStreakStore.setState({ logsByDate: (parsed.prayerStreaks.logsByDate ?? {}) as Record<string, DailyPrayerLogRecord>, excuseDates: parsed.prayerStreaks.excuseDates ?? {}, longestStreakDays: parsed.prayerStreaks.longestStreakDays ?? 0 });
+    const restoredLogs = (parsed.prayerStreaks.logsByDate ?? {}) as Record<string, DailyPrayerLogRecord>;
+    usePrayerStreakStore.setState({
+      logsByDate: restoredLogs,
+      excuseDates: parsed.prayerStreaks.excuseDates ?? {},
+      longestStreakDays: parsed.prayerStreaks.longestStreakDays ?? 0,
+    });
+    for (const [dateKey, rec] of Object.entries(restoredLogs)) {
+      if (!rec?.prayers) continue;
+      for (const pKey of FIVE_PRAYER_KEYS) {
+        if (rec.prayers[pKey]) {
+          savePrayerLogSync(dateKey, pKey, true, rec.onTime?.[pKey] !== false);
+        }
+      }
+    }
     usePrayerStreakStore.getState().recomputePrayerStreak();
   }
   useAppPrefsStore.getState().updatePrefs(parsed.prefs as Partial<AppPrefsState>);

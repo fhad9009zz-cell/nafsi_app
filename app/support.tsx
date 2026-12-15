@@ -51,7 +51,7 @@ export default function SupportTab() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'bottom', 'left', 'right']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
         <View className="flex-row items-center justify-between mb-4">
           <View style={{ backgroundColor: theme.goldSoftBg }} className="flex-row items-center gap-1 rounded-full px-3 py-1"><Lock size={12} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[11px] font-bold">بلا حساب أو إيميل</Text></View>

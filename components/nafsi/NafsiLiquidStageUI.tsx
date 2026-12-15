@@ -12,8 +12,8 @@ import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { PRAYER_LABELS_AR, type DailyPrayerKey, type PendingQadaEntry } from '@/store/usePrayerStreakStore';
 import type { DhikrPeriod } from '@/types/adhkar';
 
-function DisappearingPrayerQuestion({ label, glassBg, borderCol, textCol, accentSage, reduceMotion, onCommitSync, onDone, onLater, onShowGuide }: {
-  label: string; glassBg: string; borderCol: string; textCol: string; accentSage: string; reduceMotion: boolean;
+function DisappearingPrayerQuestion({ label, glassBg, borderCol, textCol, secondaryBtnBg, accentSage, reduceMotion, onCommitSync, onDone, onLater, onShowGuide }: {
+  label: string; glassBg: string; borderCol: string; textCol: string; secondaryBtnBg: string; accentSage: string; reduceMotion: boolean;
   onCommitSync?: (kind: 'yes' | 'later') => void; onDone: () => void; onLater: () => void; onShowGuide?: () => void;
 }) {
   const op = useSharedValue(1); const sc = useSharedValue(1); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -35,8 +35,8 @@ function DisappearingPrayerQuestion({ label, glassBg, borderCol, textCol, accent
       </View>
       <View className="flex-row-reverse items-center gap-1.5">
         <Pressable onPress={() => runFade('yes', onDone)} style={{ backgroundColor: accentSage }} className="rounded-full px-3.5 py-2 flex-row-reverse items-center gap-1"><Check size={12} color="#FFF" /><Text className="text-white text-xs font-black">نعم، صليت ✓</Text></Pressable>
-        <Pressable onPress={() => runFade('later', onLater)} style={{ backgroundColor: "rgba(255,255,255,0.10)" }} className="rounded-full px-2.5 py-2"><Text style={{ color: textCol }} className="text-[11px] font-bold">لاحقاً</Text></Pressable>
-        {onShowGuide ? <Pressable onPress={onShowGuide} style={{ backgroundColor: "rgba(255,255,255,0.10)" }} className="rounded-full p-2"><ShieldCheck size={13} color={borderCol} /></Pressable> : null}
+        <Pressable onPress={() => runFade('later', onLater)} style={{ backgroundColor: secondaryBtnBg }} className="rounded-full px-2.5 py-2"><Text style={{ color: textCol }} className="text-[11px] font-bold">لاحقاً</Text></Pressable>
+        {onShowGuide ? <Pressable onPress={onShowGuide} style={{ backgroundColor: secondaryBtnBg }} className="rounded-full p-2"><ShieldCheck size={13} color={borderCol} /></Pressable> : null}
       </View>
     </Animated.View>
   );
@@ -71,7 +71,9 @@ export function NafsiLiquidStageUI({
   onOpenEmergency: () => void; onShowEvidence: (p: EvidencePayload) => void;
 }) {
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
-  const glassBg = theme.isDark ? 'rgba(11, 20, 24, 0.72)' : 'rgba(255, 252, 246, 0.86)';
+  const glassBg = theme.isDark ? 'rgba(11, 20, 24, 0.72)' : 'rgba(255, 252, 246, 0.90)';
+  const cardTextCol = theme.textPrimary;
+  const cardSecondaryBtnBg = theme.isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(28, 36, 43, 0.08)';
   const op = useSharedValue(1); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { op.value = 1; }, [popup?.id, op]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -92,7 +94,7 @@ export function NafsiLiquidStageUI({
   return (
     <View className="gap-2.5" pointerEvents="box-none">
       {activePrayerPrompt ? (
-        <DisappearingPrayerQuestion label={PRAYER_LABELS_AR[activePrayerPrompt.prayer]} glassBg={glassBg} borderCol={theme.gold} textCol={skyText} accentSage={theme.sage} reduceMotion={reduceMotion} onCommitSync={(kind) => onCommitPrayerSync?.(activePrayerPrompt.dateKey, activePrayerPrompt.prayer, kind)} onDone={() => onCompletePrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} onLater={() => onDismissPrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} onShowGuide={onShowPrayerGuide ? () => onShowPrayerGuide(activePrayerPrompt.prayer) : undefined} />
+        <DisappearingPrayerQuestion label={PRAYER_LABELS_AR[activePrayerPrompt.prayer]} glassBg={glassBg} borderCol={theme.gold} textCol={cardTextCol} secondaryBtnBg={cardSecondaryBtnBg} accentSage={theme.sage} reduceMotion={reduceMotion} onCommitSync={(kind) => onCommitPrayerSync?.(activePrayerPrompt.dateKey, activePrayerPrompt.prayer, kind)} onDone={() => onCompletePrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} onLater={() => onDismissPrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} onShowGuide={onShowPrayerGuide ? () => onShowPrayerGuide(activePrayerPrompt.prayer) : undefined} />
       ) : null}
 
       {firstQada ? (
@@ -119,7 +121,7 @@ export function NafsiLiquidStageUI({
           <View className="flex-row-reverse items-center gap-2 pt-0.5"><Pressable onPress={dismissPopup} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-full py-2 flex-row-reverse items-center justify-center gap-1"><Check size={14} color="#FFF" /><Text className="text-white text-xs font-black">تم ✓</Text></Pressable><Pressable onPress={() => onShowEvidence(popup.evidence)} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-full px-3.5 py-2 flex-row-reverse items-center gap-1"><ShieldCheck size={13} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[11px] font-bold">{popup.evidence.howToStepsAr?.length ? 'كيف أؤديها والدليل' : 'الدليل'}</Text></Pressable></View>
         </Animated.View>
       ) : evaluation.nextUpcoming ? (
-        <View style={{ backgroundColor: glassBg }} className="self-center rounded-full px-4 py-1.5 flex-row-reverse items-center gap-1.5"><Sparkles size={11} color={theme.gold} /><Text style={{ color: skyText }} className="text-[11px] font-bold">وقتك طيّب • القادم: {evaluation.nextUpcoming.titleAr} ({evaluation.nextUpcoming.startsInAr})</Text></View>
+        <View style={{ backgroundColor: glassBg }} className="self-center rounded-full px-4 py-1.5 flex-row-reverse items-center gap-1.5"><Sparkles size={11} color={theme.gold} /><Text style={{ color: cardTextCol }} className="text-[11px] font-bold">وقتك طيّب • القادم: {evaluation.nextUpcoming.titleAr} ({evaluation.nextUpcoming.startsInAr})</Text></View>
       ) : null}
 
       <View className="flex-row-reverse items-start justify-around pt-1">

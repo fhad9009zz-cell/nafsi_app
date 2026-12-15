@@ -35,6 +35,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   const useAlarmKit = Platform.OS === 'ios' && diag.alarmKitSupported && diag.alarmKitAuthorized;
   if (!hasPerm && !useNativeAndroid && !useAlarmKit) return 0;
 
+  const isIosLegacyLimit = Platform.OS === 'ios' && !useAlarmKit;
   const meta = MUEZZIN_CHANNEL_MAP[params.muezzin];
   const chimeIos = MUEZZIN_CHANNEL_MAP.chime.iosSoundFile;
   const chimeAndroid = MUEZZIN_CHANNEL_MAP.chime.soundFile;
@@ -46,11 +47,14 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   const preMins = params.preReminderEnabled ? (prefs.preReminderMinutes || 5) : 0;
   const iqamahMins = prefs.iqamahReminderMinutes;
   const nowMs = Date.now();
-  const maxSlots = Platform.OS === 'ios' ? 60 : 120;
+  const maxSlots = Platform.OS === 'ios' ? 58 : 120;
+  const adhanMaxDay = isIosLegacyLimit ? 2 : 5;
+  const secondaryMaxTimeMs = isIosLegacyLimit ? nowMs + 25 * 3_600_000 : Number.POSITIVE_INFINITY;
   let notifCount = 0;
 
-  const scheduleNotif = async (id: string, title: string, body: string, date: Date, sound: string, channelId: string, data?: Record<string, unknown>) => {
-    if (date.getTime() <= nowMs + 10_000 || notifCount >= maxSlots || !hasPerm) return;
+  const scheduleNotif = async (id: string, title: string, body: string, date: Date, sound: string, channelId: string, data?: Record<string, unknown>, maxTimeMs = Number.POSITIVE_INFINITY) => {
+    const tMs = date.getTime();
+    if (tMs <= nowMs + 10_000 || tMs > maxTimeMs || notifCount >= maxSlots || !hasPerm) return;
     try {
       await Notifications.scheduleNotificationAsync({
         identifier: id, content: { title, body, sound, ...(data ? { data } : {}) },
@@ -61,7 +65,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   };
 
   const nativeAlarms: NativeAdhanAlarmItem[] = [];
-  for (let d = 0; d <= 5; d++) {
+  for (let d = 0; d <= adhanMaxDay; d++) {
     const day = new Date(nowMs + d * 86_400_000);
     const snap = computePropheticDaySnapshot(params.cityId, day, overrides);
     const prayers = [
@@ -75,7 +79,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
         const body = 'حيّ على الصلاة — منبّه دخول الوقت (لا يغني الرجال عن المسجد).';
         if (useNativeAndroid || useAlarmKit) {
           nativeAlarms.push({ id: `adhan-${d}-${p.k}`, triggerAtMs: p.t.getTime(), title, body, soundName: meta.rawName, iosSoundName: meta.iosSoundFile, volume: prefs.adhanVolume });
-        } else if (d <= 5) {
+        } else if (d <= adhanMaxDay) {
           await scheduleNotif(`adhan-${d}-${p.k}`, title, body, p.t, Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile, meta.channelId, { kind: 'adhan', title, body, muezzinLabel: meta.labelAr });
         }
       }
@@ -100,8 +104,8 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
         { k: 'asr', n: 'العصر', t: snap.prayerTimes.asr }, { k: 'maghrib', n: 'المغرب', t: snap.prayerTimes.maghrib }, { k: 'isha', n: 'العشاء', t: snap.prayerTimes.isha },
       ];
       for (const p of ps) {
-        if (preMins > 0) await scheduleNotif(`pre-${d}-${p.k}`, `تبقى ${preMins} دقيقة على ${p.n}`, 'تهيأ للوضوء والاستعداد للصلاة.', new Date(p.t.getTime() - preMins * 60_000), chime, PRE_REMINDER_CHANNEL_ID);
-        if (iqamahMins > 0) await scheduleNotif(`iqamah-${d}-${p.k}`, `تنبيه إقامة صلاة ${p.n}`, 'الدعاء بين الأذان والإقامة لا يُرد.', new Date(p.t.getTime() + iqamahMins * 60_000), chime, IQAMAH_CHANNEL_ID);
+        if (preMins > 0) await scheduleNotif(`pre-${d}-${p.k}`, `تبقى ${preMins} دقيقة على ${p.n}`, 'تهيأ للوضوء والاستعداد للصلاة.', new Date(p.t.getTime() - preMins * 60_000), chime, PRE_REMINDER_CHANNEL_ID, undefined, secondaryMaxTimeMs);
+        if (iqamahMins > 0) await scheduleNotif(`iqamah-${d}-${p.k}`, `تنبيه إقامة صلاة ${p.n}`, 'الدعاء بين الأذان والإقامة لا يُرد.', new Date(p.t.getTime() + iqamahMins * 60_000), chime, IQAMAH_CHANNEL_ID, undefined, secondaryMaxTimeMs);
       }
     }
     const n = prefs.nafilahReminders;
@@ -118,23 +122,23 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
     for (let idx = 0; idx < psAll.length; idx++) {
       const pr = psAll[idx];
       const q = MAJALIS_QUESTIONS_BANK[(daySeed * 5 + idx) % MAJALIS_QUESTIONS_BANK.length];
-      await scheduleNotif(`qa-${d}-${pr.k}`, `سؤال ${pr.n} الذكي • ${q.levelLabelAr}`, q.promptAr, new Date(pr.t.getTime() + 12 * 60_000), chime, QA_CHANNEL_ID, { kind: 'smart_qa', questionId: q.id, route: '/(tabs)/majalis' });
+      await scheduleNotif(`qa-${d}-${pr.k}`, `سؤال ${pr.n} الذكي • ${q.levelLabelAr}`, q.promptAr, new Date(pr.t.getTime() + 12 * 60_000), chime, QA_CHANNEL_ID, { kind: 'smart_qa', questionId: q.id, route: '/(tabs)/majalis' }, secondaryMaxTimeMs);
     }
     const v = (day.getDate() + d) % 3;
     const pick = (arr: readonly string[]) => arr[v % arr.length];
-    await scheduleNotif(`naf-${d}-wake`, 'أذكار الاستيقاظ وسنن الفجر 🌅', 'الحمد لله الذي أحيانا... والسواك وركعتا الفجر خير من الدنيا وما فيها.', new Date(snap.prayerTimes.fajr.getTime() - 10 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'adhkar' } });
-    if (n.morningAdhkar) await scheduleNotif(`naf-${d}-morn`, pick(['إشراقة الصباح • أذكارك الحصن', 'أذكار الصباح الآن 🌤️', 'افتتح نهارك بسيد الاستغفار']), pick(['آية الكرسي والمعوذات وبسم الله الذي لا يضر تحفظ يومك كله.', 'تأمّل: من قال سيد الاستغفار موقناً فمات من يومه دخل الجنة.', 'حصّن قلبك ووقتك بأذكار الصباح الموثقة.']), new Date(snap.prayerTimes.fajr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'adhkar' } });
-    if (n.duha) await scheduleNotif(`naf-${d}-duha`, pick(['صلاة الأوابين • الضحى ✨', 'صدقة ٣٦٠ مفصلاً بانتظارك', 'ركعتا الضحى الآن']), pick(['ركعتان خفيفتان تجزئان عن صدقة كل مفصل في جسدك.', 'أفضل أوقاتها حين ترمض الفصال وقبيل الزوال بـ 20 دقيقة.']), new Date(snap.prayerTimes.sunrise.getTime() + 25 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/tasbih' });
-    await scheduleNotif(`naf-${d}-lunch`, pick(['آداب الغداء والطعام والشراب 🌿', 'تذكير السنة عند الوجبات', 'بركة الطعام والشكر']), pick(['سمِّ الله، وكل بيمينك ومما يليك، واجلس عند الشرب، واحمد الله بعد الفراغ.', 'قل بعد طعامك: الحمد لله الذي أطعمني هذا ورزقنيه من غير حول مني ولا قوة.']), new Date(snap.prayerTimes.dhuhr.getTime() + 55 * 60_000), chime, NAFILAH_CHANNEL_ID);
-    if (n.eveningAdhkar) await scheduleNotif(`naf-${d}-eve`, pick(['نسائم المساء • أذكار المساء 🌙', 'حصّن ليلتك قبل الغروب', 'أمسينا وأمسى الملك لله']), pick(['ثلاث مرات بسم الله الذي لا يضر، والمعوذات، وأعوذ بكلمات الله التامات.', 'اجعل مسائك مطمئناً بذكر الله وصيغة: وإليك المصير.']), new Date(snap.prayerTimes.asr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'adhkar' } });
-    await scheduleNotif(`naf-${d}-wird`, pick(['وردك القرآني اليومي 📖', 'لا تهجر كتاب الله اليوم', 'موعدك الهادئ مع القرآن']), pick(['آيات قليلة بتدبر تفتح للقلب السكينة والنور — افتح وردك الآن.', 'أحب الأعمال إلى الله أدومها وإن قل — أتمّ صفحات اليوم.']), new Date(snap.prayerTimes.maghrib.getTime() + 25 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran' });
-    await scheduleNotif(`naf-${d}-srs`, 'مراجعة الحفظ والتجويد 🔖', 'دقائق للمراجعة المتباعدة وتثبيت محفوظك.', new Date(snap.prayerTimes.asr.getTime() + 50 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran', params: { modal: 'wird' } });
-    if (wd === 0 || wd === 3) await scheduleNotif(`naf-${d}-fast`, wd === 0 ? 'تذكير سحور صيام الإثنين 🌙' : 'تذكير سحور صيام الخميس 🌙', '«تُعرض الأعمال يوم الإثنين والخميس فأحب أن يُعرض عملي وأنا صائم».', new Date(snap.prayerTimes.isha.getTime() + 90 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/fasting' });
-    if (hijri.day >= 12 && hijri.day <= 14) await scheduleNotif(`naf-${d}-white`, 'تذكير صيام الأيام البيض 🌕', 'الليلة توافق الأيام البيض (13-14-15 هـ) — اغتنم أجر الصيام.', new Date(snap.prayerTimes.isha.getTime() + 75 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/fasting' });
-    if (wd === 5) await scheduleNotif(`naf-${d}-kahf`, 'نور الجمعة • سورة الكهف والصلاة على النبي ﷺ', 'اقرأ سورة الكهف وأكثر من الصلاة الإبراهيمية.', new Date(snap.prayerTimes.sunrise.getTime() + 60 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran', params: { surah: '18' } });
-    if (n.sleepAdhkar) await scheduleNotif(`naf-${d}-sleep`, pick(['سكون المضجع • الملك والنوم ✨', 'نفض الفراش ٣ وسورة الملك', 'اختم ليلتك بأمان الله']), pick(['الوضوء، نفض الفراش ٣، آية الكرسي، آخر البقرة، سورة الملك، والمعوذات بالمسح.', 'لا تنسَ التسبيح 33/33/34 وقول: باسمك ربي وضعت جنبي.']), new Date(snap.prayerTimes.isha.getTime() + 60 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran', params: { surah: '67' } });
-    if (n.lastThirdNight || n.witr) await scheduleNotif(`naf-${d}-night`, pick(['الثلث الأخير • نزولٌ يليق بجلال الله', 'ساعة الأسحار والاستغفار والمناجاة', 'موسم الإجابة والوتر قبل الفجر']), pick(['ينزل ربنا سبحانه نزولاً يليق بجلاله وعظمته بلا تكييفٍ ولا تشبيه: «هل من سائلٍ فأعطيه؟» — اغتنمها بركعتين ووتر.', 'في سكون السحر تصفو المناجاة وتُرفع الدعوات — قم وتوضأ واختم ليلتك بوترٍ واستغفار.']), snap.prayerTimes.lastThirdOfNight, chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'duas' } });
-    if (n.fridayLastHour && day.getDay() === 5) await scheduleNotif(`naf-${d}-fri`, 'ساعة الإجابة المباركة يوم الجمعة', 'آخر ساعة قبل غروب الجمعة ساعةُ إجابةٍ مرجوّة — فأكثر الدعاء والصلاة على النبي ﷺ وقراءة الكهف.', new Date(snap.prayerTimes.maghrib.getTime() - 45 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'duas' } });
+    await scheduleNotif(`naf-${d}-wake`, 'أذكار الاستيقاظ وسنن الفجر 🌅', 'الحمد لله الذي أحيانا... والسواك وركعتا الفجر خير من الدنيا وما فيها.', new Date(snap.prayerTimes.fajr.getTime() - 10 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'adhkar' } }, secondaryMaxTimeMs);
+    if (n.morningAdhkar) await scheduleNotif(`naf-${d}-morn`, pick(['إشراقة الصباح • أذكارك الحصن', 'أذكار الصباح الآن 🌤️', 'افتتح نهارك بسيد الاستغفار']), pick(['آية الكرسي والمعوذات وبسم الله الذي لا يضر تحفظ يومك كله.', 'تأمّل: من قال سيد الاستغفار موقناً فمات من يومه دخل الجنة.', 'حصّن قلبك ووقتك بأذكار الصباح الموثقة.']), new Date(snap.prayerTimes.fajr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'adhkar' } }, secondaryMaxTimeMs);
+    if (n.duha) await scheduleNotif(`naf-${d}-duha`, pick(['صلاة الأوابين • الضحى ✨', 'صدقة ٣٦٠ مفصلاً بانتظارك', 'ركعتا الضحى الآن']), pick(['ركعتان خفيفتان تجزئان عن صدقة كل مفصل في جسدك.', 'أفضل أوقاتها حين ترمض الفصال وقبيل الزوال بـ 20 دقيقة.']), new Date(snap.prayerTimes.sunrise.getTime() + 25 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/tasbih' }, secondaryMaxTimeMs);
+    await scheduleNotif(`naf-${d}-lunch`, pick(['آداب الغداء والطعام والشراب 🌿', 'تذكير السنة عند الوجبات', 'بركة الطعام والشكر']), pick(['سمِّ الله، وكل بيمينك ومما يليك، واجلس عند الشرب، واحمد الله بعد الفراغ.', 'قل بعد طعامك: الحمد لله الذي أطعمني هذا ورزقنيه من غير حول مني ولا قوة.']), new Date(snap.prayerTimes.dhuhr.getTime() + 55 * 60_000), chime, NAFILAH_CHANNEL_ID, undefined, secondaryMaxTimeMs);
+    if (n.eveningAdhkar) await scheduleNotif(`naf-${d}-eve`, pick(['نسائم المساء • أذكار المساء 🌙', 'حصّن ليلتك قبل الغروب', 'أمسينا وأمسى الملك لله']), pick(['ثلاث مرات بسم الله الذي لا يضر، والمعوذات، وأعوذ بكلمات الله التامات.', 'اجعل مسائك مطمئناً بذكر الله وصيغة: وإليك المصير.']), new Date(snap.prayerTimes.asr.getTime() + 20 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'adhkar' } }, secondaryMaxTimeMs);
+    await scheduleNotif(`naf-${d}-wird`, pick(['وردك القرآني اليومي 📖', 'لا تهجر كتاب الله اليوم', 'موعدك الهادئ مع القرآن']), pick(['آيات قليلة بتدبر تفتح للقلب السكينة والنور — افتح وردك الآن.', 'أحب الأعمال إلى الله أدومها وإن قل — أتمّ صفحات اليوم.']), new Date(snap.prayerTimes.maghrib.getTime() + 25 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran' }, secondaryMaxTimeMs);
+    await scheduleNotif(`naf-${d}-srs`, 'مراجعة الحفظ والتجويد 🔖', 'دقائق للمراجعة المتباعدة وتثبيت محفوظك.', new Date(snap.prayerTimes.asr.getTime() + 50 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran', params: { modal: 'wird' } }, secondaryMaxTimeMs);
+    if (wd === 0 || wd === 3) await scheduleNotif(`naf-${d}-fast`, wd === 0 ? 'تذكير سحور صيام الإثنين 🌙' : 'تذكير سحور صيام الخميس 🌙', '«تُعرض الأعمال يوم الإثنين والخميس فأحب أن يُعرض عملي وأنا صائم».', new Date(snap.prayerTimes.isha.getTime() + 90 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/fasting' }, secondaryMaxTimeMs);
+    if (hijri.day >= 12 && hijri.day <= 14) await scheduleNotif(`naf-${d}-white`, 'تذكير صيام الأيام البيض 🌕', 'الليلة توافق الأيام البيض (13-14-15 هـ) — اغتنم أجر الصيام.', new Date(snap.prayerTimes.isha.getTime() + 75 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/fasting' }, secondaryMaxTimeMs);
+    if (wd === 5) await scheduleNotif(`naf-${d}-kahf`, 'نور الجمعة • سورة الكهف والصلاة على النبي ﷺ', 'اقرأ سورة الكهف وأكثر من الصلاة الإبراهيمية.', new Date(snap.prayerTimes.sunrise.getTime() + 60 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran', params: { surah: '18' } }, secondaryMaxTimeMs);
+    if (n.sleepAdhkar) await scheduleNotif(`naf-${d}-sleep`, pick(['سكون المضجع • الملك والنوم ✨', 'نفض الفراش ٣ وسورة الملك', 'اختم ليلتك بأمان الله']), pick(['الوضوء، نفض الفراش ٣، آية الكرسي، آخر البقرة، سورة الملك، والمعوذات بالمسح.', 'لا تنسَ التسبيح 33/33/34 وقول: باسمك ربي وضعت جنبي.']), new Date(snap.prayerTimes.isha.getTime() + 60 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/quran', params: { surah: '67' } }, secondaryMaxTimeMs);
+    if (n.lastThirdNight || n.witr) await scheduleNotif(`naf-${d}-night`, pick(['الثلث الأخير • نزولٌ يليق بجلال الله', 'ساعة الأسحار والاستغفار والمناجاة', 'موسم الإجابة والوتر قبل الفجر']), pick(['ينزل ربنا سبحانه نزولاً يليق بجلاله وعظمته بلا تكييفٍ ولا تشبيه: «هل من سائلٍ فأعطيه؟» — اغتنمها بركعتين ووتر.', 'في سكون السحر تصفو المناجاة وتُرفع الدعوات — قم وتوضأ واختم ليلتك بوترٍ واستغفار.']), snap.prayerTimes.lastThirdOfNight, chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'duas' } }, secondaryMaxTimeMs);
+    if (n.fridayLastHour && day.getDay() === 5) await scheduleNotif(`naf-${d}-fri`, 'ساعة الإجابة المباركة يوم الجمعة', 'آخر ساعة قبل غروب الجمعة ساعةُ إجابةٍ مرجوّة — فأكثر الدعاء والصلاة على النبي ﷺ وقراءة الكهف.', new Date(snap.prayerTimes.maghrib.getTime() - 45 * 60_000), chime, NAFILAH_CHANNEL_ID, { route: '/duas', params: { tab: 'duas' } }, secondaryMaxTimeMs);
   }
   return nativeCount + notifCount;
 }
