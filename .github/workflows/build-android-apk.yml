@@ -63,9 +63,9 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ "${{ inputs.profile }}" = "production" ]; then
-            npx eas-cli build --platform android --profile production --local --non-interactive --output nafsi-release.aab
+            npx eas-cli@28.2.0 build --platform android --profile production --local --non-interactive --output nafsi-release.aab
           else
-            npx eas-cli build --platform android --profile preview --local --non-interactive --output nafsi-release.apk
+            npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output nafsi-release.apk
           fi
       - name: Verify release artifact output
         run: ls -lh nafsi-release.*
