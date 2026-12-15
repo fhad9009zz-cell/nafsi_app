@@ -1,13 +1,12 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import * as NavigationBar from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { Modal } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowRight,
   Bookmark,
-  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -15,17 +14,25 @@ import {
   EyeOff,
   HelpCircle,
   List,
-  Navigation,
-  ChevronDown,
-  ChevronUp,
   Menu,
+  Navigation,
   Pause,
   Play,
   Settings2,
   X,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  AppState,
+  I18nManager,
+  LayoutAnimation,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,8 +47,15 @@ import {
   type PageSurahSection,
   type SurahPageGroup,
 } from '@/components/quran/QuranMushafCards';
-import { getMushafThemePreset, QuranThemePickerModal, resolveMushafInkColor } from '@/components/quran/QuranMushafThemes';
-import { QuranNavigatorModal, type QuranNavigationTarget } from '@/components/quran/QuranNavigatorModal';
+import {
+  getMushafThemePreset,
+  QuranThemePickerModal,
+  resolveMushafInkColor,
+} from '@/components/quran/QuranMushafThemes';
+import {
+  QuranNavigatorModal,
+  type QuranNavigationTarget,
+} from '@/components/quran/QuranNavigatorModal';
 import { QuranOptionsModal } from '@/components/quran/QuranOptionsModal';
 import { QuranPagePlayerBar } from '@/components/quran/QuranPagePlayerBar';
 import { TafsirBottomSheet } from '@/components/quran/TafsirBottomSheet';
@@ -55,9 +69,8 @@ import {
 } from '@/components/quran/TajweedSkiaText';
 import { getTajweedRuleColor, getTajweedRuleMeta } from '@/data/tajweedGlossary';
 import { detectWaqfMarksInText, getQuranThemeMeta, SIX_THEMATIC_AXES } from '@/data/waqfGlossary';
+import { useQuranKeepAwake } from '@/hooks/useQuranKeepAwake';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
-import { findThemeRangeForAyah, getPageThemesMapAsync, resolveThematicSlotBg, type QuranThemeRange, THEMATIC_SCHEME_GUIDE } from '@/lib/quranThemesDb';
-import { checkAndAutoCompleteWirdOnPageAsync, completeTodayWirdManuallyAsync } from '@/lib/quranPlannerDb';
 import {
   getAyahNeighbor,
   getAyahPageNumber,
@@ -65,21 +78,61 @@ import {
   getSurahAyahs,
   getSurahMeta,
 } from '@/lib/quranDb';
+import {
+  checkAndAutoCompleteWirdOnPageAsync,
+  completeTodayWirdManuallyAsync,
+} from '@/lib/quranPlannerDb';
+import {
+  findThemeRangeForAyah,
+  getPageThemesMapAsync,
+  resolveThematicSlotBg,
+  THEMATIC_SCHEME_GUIDE,
+  type QuranThemeRange,
+} from '@/lib/quranThemesDb';
+import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
-import { useQuranAudioStore, type HifzMaskMode } from '@/store/useQuranAudioStore';
-import { useQuranKeepAwake } from '@/hooks/useQuranKeepAwake';
-import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useQuranAudioStore } from '@/store/useQuranAudioStore';
 import { useQuranStore } from '@/store/useQuranStore';
-import type { MushafViewMode, QuranAyahRecord, TajweedPaletteId, TajweedSpan, WaqfMarkInfo } from '@/types/quran';
+import type {
+  QuranAyahRecord,
+  TajweedSpan,
+  ThematicColorScheme,
+  ThematicIntensityMode,
+  WaqfMarkInfo,
+} from '@/types/quran';
+
+const QURAN_HINT_STORAGE_KEY = 'nafsi_quran_hint_seen_v1';
+
+function getReadableTextOnAccent(hex: string, fallback: '#FFFFFF' | '#101413'): '#FFFFFF' | '#101413' {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (full.length < 6) return fallback;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback;
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness < 145 ? '#FFFFFF' : '#101413';
+}
 
 export default function QuranMushafScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ page?: string; surah?: string; ayah?: string; modal?: string; thematic?: string; wirdMin?: string; wirdMax?: string }>();
+  const params = useLocalSearchParams<{
+    page?: string;
+    surah?: string;
+    ayah?: string;
+    modal?: string;
+    thematic?: string;
+    wirdMin?: string;
+    wirdMax?: string;
+  }>();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const ayahOffsetsRef = useRef<Map<string, number>>(new Map());
   const sectionOffsetsRef = useRef<Map<number, number>>(new Map());
+  const lastAyahInteractionAtRef = useRef(0);
+  const immersiveTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skiaFontMgr = useQuranSkiaFont();
 
   const lastPage = useQuranStore((s) => s.lastPage);
@@ -188,6 +241,8 @@ export default function QuranMushafScreen() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
   const [immersiveHidden, setImmersiveHidden] = useState(false);
+  const [thematicPanelOpen, setThematicPanelOpen] = useState(false);
+  const [showFirstTimeHint, setShowFirstTimeHint] = useState(false);
   const [showTajweedNoticeBanner, setShowTajweedNoticeBanner] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [waqfExpanded, setWaqfExpanded] = useState(false);
@@ -196,6 +251,30 @@ export default function QuranMushafScreen() {
   const [wirdDoneToast, setWirdDoneToast] = useState(false);
   const [quranThemeRanges, setQuranThemeRanges] = useState<QuranThemeRange[]>([]);
   const [wirdBounds, setWirdBounds] = useState<{ min: number; max: number } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(QURAN_HINT_STORAGE_KEY)
+      .then((val) => {
+        if (active && val !== '1') {
+          setShowFirstTimeHint(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (immersiveTapTimerRef.current) {
+        clearTimeout(immersiveTapTimerRef.current);
+        immersiveTapTimerRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const a = params.wirdMin ? parseInt(params.wirdMin, 10) : NaN;
     const b = params.wirdMax ? parseInt(params.wirdMax, 10) : NaN;
@@ -206,6 +285,7 @@ export default function QuranMushafScreen() {
   const focusedTargetRef = useRef(focusedTarget);
   focusedTargetRef.current = focusedTarget;
   const slideOffsetX = useSharedValue(0);
+
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const applyBar = () => {
@@ -231,15 +311,19 @@ export default function QuranMushafScreen() {
     void getPageThemesMapAsync(surahIds, thematicScheme).then((rows) => {
       if (active) setQuranThemeRanges(rows);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [pageAyahs, thematicColoringEnabled, thematicScheme]);
-
 
   useEffect(() => {
     if (params.modal === 'journey') router.replace('/tajweed' as never);
     else if (params.modal === 'wird') setWirdModalOpen(true);
-    if (params.thematic === '1' && !useQuranStore.getState().thematicColoringEnabled) {
-      useQuranStore.getState().toggleThematicColoring();
+    if (params.thematic === '1') {
+      if (!useQuranStore.getState().thematicColoringEnabled) {
+        useQuranStore.getState().toggleThematicColoring();
+      }
+      setThematicPanelOpen(true);
     }
   }, [params.modal, params.thematic, router]);
 
@@ -268,6 +352,37 @@ export default function QuranMushafScreen() {
       setCurrentPage(playingAyah.page);
     }
   }, [isAudioActive, playingAyah, currentPage, isolateSurah]);
+
+  const toggleImmersiveSmooth = useCallback((next?: boolean) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setImmersiveHidden((prev) => (typeof next === 'boolean' ? next : !prev));
+  }, []);
+
+  const markAyahInteraction = useCallback(() => {
+    lastAyahInteractionAtRef.current = Date.now();
+    if (immersiveTapTimerRef.current) {
+      clearTimeout(immersiveTapTimerRef.current);
+      immersiveTapTimerRef.current = null;
+    }
+  }, []);
+
+  const handlePageBackgroundTap = useCallback(() => {
+    if (Date.now() - lastAyahInteractionAtRef.current < 220) return;
+    if (immersiveTapTimerRef.current) {
+      clearTimeout(immersiveTapTimerRef.current);
+    }
+    immersiveTapTimerRef.current = setTimeout(() => {
+      immersiveTapTimerRef.current = null;
+      if (Date.now() - lastAyahInteractionAtRef.current < 220) return;
+      toggleImmersiveSmooth();
+    }, 55);
+  }, [toggleImmersiveSmooth]);
+
+  const handleDismissFirstTimeHint = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setShowFirstTimeHint(false);
+    void AsyncStorage.setItem(QURAN_HINT_STORAGE_KEY, '1').catch(() => {});
+  }, []);
 
   const stepSection = useCallback(
     (delta: 1 | -1): boolean => {
@@ -320,9 +435,7 @@ export default function QuranMushafScreen() {
     sectionOffsetsRef.current.clear();
 
     const loadData = async () => {
-      const list = isolateSurah
-        ? await getSurahAyahs(isolatedSurahNum)
-        : await getPageAyahs(currentPage);
+      const list = isolateSurah ? await getSurahAyahs(isolatedSurahNum) : await getPageAyahs(currentPage);
       if (!active) return;
       setPageAyahs(list);
       setHasLoadedOnce(true);
@@ -340,7 +453,9 @@ export default function QuranMushafScreen() {
       }
     };
     void loadData();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [currentPage, isolateSurah, isolatedSurahNum, setLastPosition]);
 
   useEffect(() => {
@@ -394,6 +509,8 @@ export default function QuranMushafScreen() {
   const activeTheme = getMushafThemePreset(mushafTheme);
   const { isDark: isNight, paperBg, paperSurface, inkColor, mutedInk, borderCol, accentSage, accentGold } = activeTheme;
   const effectiveInkColor = resolveMushafInkColor(customInkColor, inkColor);
+  const onGoldText = getReadableTextOnAccent(accentGold, isNight ? '#101413' : '#FFFFFF');
+  const onSageText = getReadableTextOnAccent(accentSage, '#FFFFFF');
 
   const firstAyah = pageAyahs[0];
   const headerSurah = firstAyah ? getSurahMeta(firstAyah.surah) : getSurahMeta(initialSurahNum);
@@ -426,15 +543,18 @@ export default function QuranMushafScreen() {
     setFocusedTarget({ surah: playingAyah.surah, ayah: playingAyah.ayah });
   }, [playingAyah]);
 
-  const handleStepAyah = useCallback(async (direction: 1 | -1) => {
-    if (!selectedAyah) return;
-    const neighbor = await getAyahNeighbor(selectedAyah.surah, selectedAyah.ayah, direction);
-    if (!neighbor) return;
-    if (isolateSurah && neighbor.surah !== isolatedSurahNum) setIsolatedSurahNum(neighbor.surah);
-    else if (!isolateSurah && neighbor.page !== currentPage) setCurrentPage(neighbor.page);
-    setSelectedTajweedSpan(null);
-    setSelectedAyah(neighbor);
-  }, [selectedAyah, isolateSurah, isolatedSurahNum, currentPage]);
+  const handleStepAyah = useCallback(
+    async (direction: 1 | -1) => {
+      if (!selectedAyah) return;
+      const neighbor = await getAyahNeighbor(selectedAyah.surah, selectedAyah.ayah, direction);
+      if (!neighbor) return;
+      if (isolateSurah && neighbor.surah !== isolatedSurahNum) setIsolatedSurahNum(neighbor.surah);
+      else if (!isolateSurah && neighbor.page !== currentPage) setCurrentPage(neighbor.page);
+      setSelectedTajweedSpan(null);
+      setSelectedAyah(neighbor);
+    },
+    [selectedAyah, isolateSurah, isolatedSurahNum, currentPage]
+  );
 
   const handleToggleTajweed = useCallback(() => {
     if (!tajweedEnabled && !hasSeenTajweedNotice) {
@@ -444,6 +564,41 @@ export default function QuranMushafScreen() {
     setInlineTajweedTip(null);
     toggleTajweed();
   }, [tajweedEnabled, hasSeenTajweedNotice, acknowledgeTajweedNotice, toggleTajweed]);
+
+  const handleToggleTadabburBar = useCallback(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (thematicPanelOpen) {
+      setThematicPanelOpen(false);
+      if (thematicColoringEnabled) toggleThematicColoring();
+      return;
+    }
+    if (!thematicColoringEnabled) {
+      toggleThematicColoring();
+    }
+    setThematicPanelOpen(true);
+  }, [thematicPanelOpen, thematicColoringEnabled, toggleThematicColoring]);
+
+  const handleToggleThematicFromOptions = useCallback(() => {
+    const nextEnabled = !thematicColoringEnabled;
+    toggleThematicColoring();
+    setThematicPanelOpen(nextEnabled);
+  }, [thematicColoringEnabled, toggleThematicColoring]);
+
+  const handleSelectThematicSchemeFromOptions = useCallback(
+    (scheme: ThematicColorScheme) => {
+      setThematicScheme(scheme);
+      setThematicPanelOpen(true);
+    },
+    [setThematicScheme]
+  );
+
+  const handleSelectThematicIntensityFromOptions = useCallback(
+    (level: ThematicIntensityMode) => {
+      setThematicIntensity(level);
+      setThematicPanelOpen(true);
+    },
+    [setThematicIntensity]
+  );
 
   const handleCycleHifzMask = useCallback(() => {
     setRevealedHifzKeys({});
@@ -457,43 +612,62 @@ export default function QuranMushafScreen() {
     }
   }, [isWirdDoneToday, toggleWindowCompletion, todayKey]);
 
-  const handleTapAyahHit = useCallback((ayahList: QuranAyahRecord[], hit: TajweedTapHit) => {
-    const targetAyah = ayahList.find((a) => a.surah === hit.surah && a.ayah === hit.ayah);
-    if (!targetAyah) return;
-    if (hit.span) {
-      setInlineTajweedTip({ ayah: targetAyah, span: hit.span });
-      return;
-    }
-    setInlineTajweedTip(null);
-    setSelectedTajweedSpan(null);
-    setSelectedAyah(targetAyah);
-  }, []);
+  const handleTapAyahHit = useCallback(
+    (ayahList: QuranAyahRecord[], hit: TajweedTapHit) => {
+      markAyahInteraction();
+      const targetAyah = ayahList.find((a) => a.surah === hit.surah && a.ayah === hit.ayah);
+      if (!targetAyah) return;
+      if (hit.span) {
+        setInlineTajweedTip({ ayah: targetAyah, span: hit.span });
+        return;
+      }
+      setInlineTajweedTip(null);
+      setSelectedTajweedSpan(null);
+      setSelectedAyah(targetAyah);
+    },
+    [markAyahInteraction]
+  );
 
   const isHifzMasked = hifzMaskMode !== 'off';
 
-  const handleCardPress = useCallback((ayah: QuranAyahRecord) => {
-    if (isHifzMasked) {
-      const k = `${ayah.surah}:${ayah.ayah}`;
-      setRevealedHifzKeys((prev) => ({ ...prev, [k]: !prev[k] }));
-      return;
-    }
-    setSelectedTajweedSpan(null);
-    setSelectedAyah(ayah);
-  }, [isHifzMasked]);
+  const handleCardPress = useCallback(
+    (ayah: QuranAyahRecord) => {
+      markAyahInteraction();
+      if (isHifzMasked) {
+        const k = `${ayah.surah}:${ayah.ayah}`;
+        setRevealedHifzKeys((prev) => ({ ...prev, [k]: !prev[k] }));
+        return;
+      }
+      setSelectedTajweedSpan(null);
+      setSelectedAyah(ayah);
+    },
+    [isHifzMasked, markAyahInteraction]
+  );
 
-  const handleCardTajweedHit = useCallback((ayah: QuranAyahRecord, hit: TajweedTapHit) => {
-    handleTapAyahHit([ayah], hit);
-  }, [handleTapAyahHit]);
+  const handleCardTajweedHit = useCallback(
+    (ayah: QuranAyahRecord, hit: TajweedTapHit) => {
+      handleTapAyahHit([ayah], hit);
+    },
+    [handleTapAyahHit]
+  );
 
-  const handleOpenTafsir = useCallback((ayah: QuranAyahRecord) => {
-    setSelectedTajweedSpan(null);
-    setSelectedAyah(ayah);
-  }, []);
+  const handleOpenTafsir = useCallback(
+    (ayah: QuranAyahRecord) => {
+      markAyahInteraction();
+      setSelectedTajweedSpan(null);
+      setSelectedAyah(ayah);
+    },
+    [markAyahInteraction]
+  );
 
-  const handleSelectAyah = useCallback((ayah: QuranAyahRecord) => {
-    setSelectedTajweedSpan(null);
-    setSelectedAyah(ayah);
-  }, []);
+  const handleSelectAyah = useCallback(
+    (ayah: QuranAyahRecord) => {
+      markAyahInteraction();
+      setSelectedTajweedSpan(null);
+      setSelectedAyah(ayah);
+    },
+    [markAyahInteraction]
+  );
 
   const handleAyahLayoutY = useCallback((key: string, y: number) => {
     ayahOffsetsRef.current.set(key, y);
@@ -510,44 +684,73 @@ export default function QuranMushafScreen() {
 
   const useVirtualSurahMushaf = isolateSurah && viewMode === 'mushaf_page' && !isHifzMasked && pageAyahs.length > 28;
   const useVirtualSurahCards = isolateSurah && !useVirtualSurahMushaf && pageAyahs.length > 28;
+  const isThematicToolbarVisible = thematicColoringEnabled && thematicPanelOpen;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: paperBg }} edges={immersiveHidden ? ['left', 'right'] : ['top', 'bottom', 'left', 'right']}>
       <StatusBar hidden={immersiveHidden} style={isNight ? 'light' : 'dark'} animated />
+
       {!immersiveHidden ? (
-        <View style={{ borderBottomColor: borderCol, backgroundColor: paperBg }} className="flex-row items-center justify-between px-3.5 py-2.5 border-b">
+        <View style={{ borderBottomColor: borderCol, backgroundColor: paperBg }} className="flex-row items-center justify-between px-3 py-1.5 border-b">
           <View className="flex-row items-center gap-1.5">
-            <Pressable onPress={() => { setQuranReturnContext(null); if (router.canGoBack()) router.back(); else router.replace('/(tabs)'); }} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
-              <ArrowRight size={18} color={inkColor} />
+            <Pressable
+              onPress={() => {
+                setQuranReturnContext(null);
+                if (router.canGoBack()) router.back();
+                else router.replace('/(tabs)');
+              }}
+              style={{ backgroundColor: paperSurface }}
+              className="w-8 h-8 rounded-full items-center justify-center"
+            >
+              <ArrowRight size={17} color={inkColor} />
             </Pressable>
-            <Pressable onPress={() => setImmersiveHidden(true)} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
-              <EyeOff size={16} color={mutedInk} />
+            <Pressable
+              onPress={() => toggleImmersiveSmooth(true)}
+              style={{ backgroundColor: paperSurface }}
+              className="w-8 h-8 rounded-full items-center justify-center"
+            >
+              <EyeOff size={15} color={mutedInk} />
             </Pressable>
             <Pressable
               onPress={() => toggleBookmarkPage(currentPage)}
               style={{ backgroundColor: isBookmarked ? 'rgba(184, 146, 74, 0.16)' : paperSurface }}
-              className="w-9 h-9 rounded-full items-center justify-center"
+              className="w-8 h-8 rounded-full items-center justify-center"
             >
-              <Bookmark size={16} color={isBookmarked ? accentGold : mutedInk} />
+              <Bookmark size={15} color={isBookmarked ? accentGold : mutedInk} />
             </Pressable>
-            <Pressable onPress={() => setMushafHelpOpen(true)} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
-              <HelpCircle size={16} color={accentGold} />
+            <Pressable
+              onPress={() => setMushafHelpOpen(true)}
+              style={{ backgroundColor: paperSurface }}
+              className="w-8 h-8 rounded-full items-center justify-center"
+            >
+              <HelpCircle size={15} color={accentGold} />
             </Pressable>
-            <Pressable onPress={() => setOptionsOpen(true)} style={{ backgroundColor: paperSurface }} className="w-9 h-9 rounded-full items-center justify-center">
-              <Menu size={17} color={inkColor} />
+            <Pressable
+              onPress={() => setOptionsOpen(true)}
+              style={{ backgroundColor: paperSurface }}
+              className="w-8 h-8 rounded-full items-center justify-center"
+            >
+              <Menu size={16} color={inkColor} />
             </Pressable>
           </View>
 
           <Pressable
-            onPress={() => { setNavigatorTab('surahs'); setNavigatorOpen(true); }}
+            onPress={() => {
+              setNavigatorTab('surahs');
+              setNavigatorOpen(true);
+            }}
             style={{ backgroundColor: paperSurface, borderColor: borderCol }}
-            className="flex-row items-center gap-2 rounded-2xl border px-3.5 py-1.5"
+            className="flex-row items-center gap-2 rounded-2xl border px-3 py-1"
           >
-            <List size={15} color={accentSage} />
+            <List size={14} color={accentSage} />
             <View className="items-end">
-              <Text style={{ color: inkColor }} className="text-xs font-bold">{headerSurah.name}</Text>
+              <Text style={{ color: inkColor }} className="text-xs font-bold">
+                {headerSurah.name}
+              </Text>
               <Text style={{ color: mutedInk }} className="text-[10px]">
-                {isolateSurah ? `سورة مستقلة • ${headerSurah.ayahCount} آية` : `صفحة ${currentPage} / 604 • الجزء ${firstAyah?.juz ?? 1}`}
+                {isolateSurah
+                  ? `سورة مستقلة • ${headerSurah.ayahCount} آية`
+                  : `صفحة ${currentPage} / 604 • الجزء ${firstAyah?.juz ?? 1}`}
               </Text>
             </View>
           </Pressable>
@@ -555,35 +758,91 @@ export default function QuranMushafScreen() {
       ) : (
         <>
           <View style={{ position: 'absolute', top: Math.max(8, insets.top + 4), left: 10, zIndex: 40 }} className="flex-row items-center gap-1.5">
-            <Pressable onPress={() => setImmersiveHidden(false)} style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.88 }} className="rounded-full border px-3 py-1 flex-row items-center gap-1">
-              <Eye size={13} color={accentSage} /><Text style={{ color: mutedInk }} className="text-[10px] font-bold">إظهار • ص {currentPage}</Text>
+            <Pressable
+              onPress={() => toggleImmersiveSmooth(false)}
+              style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.9 }}
+              className="rounded-full border px-3 py-1 flex-row items-center gap-1"
+            >
+              <Eye size={13} color={accentSage} />
+              <Text style={{ color: mutedInk }} className="text-[10px] font-bold">
+                إظهار • ص {currentPage}
+              </Text>
             </Pressable>
-            <Pressable onPress={() => setOptionsOpen(true)} style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.88 }} className="w-7 h-7 rounded-full border items-center justify-center">
+            <Pressable
+              onPress={() => setOptionsOpen(true)}
+              style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.9 }}
+              className="w-7 h-7 rounded-full border items-center justify-center"
+            >
               <Settings2 size={13} color={accentGold} />
             </Pressable>
           </View>
-          {(immersiveShowZoom || immersiveShowAudio || immersiveShowPageNav) ? (
-            <View style={{ position: 'absolute', bottom: Math.max(12, insets.bottom + 8), left: 12, right: 12, zIndex: 40, backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.92 }} className="rounded-2xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2">
+          {immersiveShowZoom || immersiveShowAudio || immersiveShowPageNav ? (
+            <View
+              style={{
+                position: 'absolute',
+                bottom: Math.max(12, insets.bottom + 8),
+                left: 12,
+                right: 12,
+                zIndex: 40,
+                backgroundColor: paperSurface,
+                borderColor: borderCol,
+                opacity: 0.92,
+              }}
+              className="rounded-2xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2"
+            >
               {immersiveShowZoom ? (
                 <View style={{ borderColor: borderCol, backgroundColor: paperBg }} className="flex-row items-center rounded-xl border px-1.5 py-1 gap-1.5">
-                  <Pressable onPress={() => setFontSize(fontSize - 2)} className="px-1.5"><Text style={{ color: inkColor }} className="text-xs font-black">−</Text></Pressable>
-                  <Text style={{ color: inkColor }} className="text-[11px] font-black">{fontSize}</Text>
-                  <Pressable onPress={() => setFontSize(fontSize + 2)} className="px-1.5"><Text style={{ color: inkColor }} className="text-xs font-black">+</Text></Pressable>
+                  <Pressable onPress={() => setFontSize(fontSize - 2)} className="px-1.5">
+                    <Text style={{ color: inkColor }} className="text-xs font-black">
+                      −
+                    </Text>
+                  </Pressable>
+                  <Text style={{ color: inkColor }} className="text-[11px] font-black">
+                    {fontSize}
+                  </Text>
+                  <Pressable onPress={() => setFontSize(fontSize + 2)} className="px-1.5">
+                    <Text style={{ color: inkColor }} className="text-xs font-black">
+                      +
+                    </Text>
+                  </Pressable>
                 </View>
               ) : null}
               {immersiveShowAudio ? (
                 <View className="flex-row items-center gap-1">
-                  {isAudioActive ? <Pressable onPress={() => skipAyah(-1)} style={{ backgroundColor: paperBg }} className="w-8 h-8 rounded-xl items-center justify-center"><ChevronRight size={15} color={inkColor} /></Pressable> : null}
-                  <Pressable onPress={() => { if (isAudioActive) togglePlayPause(); else if (pageAyahs[0]) startContinuousFrom(selectedAyah ?? pageAyahs[0], storedReciterId); }} style={{ backgroundColor: accentSage }} className="w-9 h-8 rounded-xl items-center justify-center">
+                  {isAudioActive ? (
+                    <Pressable onPress={() => skipAyah(-1)} style={{ backgroundColor: paperBg }} className="w-8 h-8 rounded-xl items-center justify-center">
+                      <ChevronRight size={15} color={inkColor} />
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    onPress={() => {
+                      if (isAudioActive) togglePlayPause();
+                      else if (pageAyahs[0]) startContinuousFrom(selectedAyah ?? pageAyahs[0], storedReciterId);
+                    }}
+                    style={{ backgroundColor: accentSage }}
+                    className="w-9 h-8 rounded-xl items-center justify-center"
+                  >
                     {isAudioPlaying ? <Pause size={14} color="#FFF" /> : <Play size={14} color="#FFF" />}
                   </Pressable>
-                  {isAudioActive ? <Pressable onPress={() => skipAyah(1)} style={{ backgroundColor: paperBg }} className="w-8 h-8 rounded-xl items-center justify-center"><ChevronLeft size={15} color={inkColor} /></Pressable> : null}
+                  {isAudioActive ? (
+                    <Pressable onPress={() => skipAyah(1)} style={{ backgroundColor: paperBg }} className="w-8 h-8 rounded-xl items-center justify-center">
+                      <ChevronLeft size={15} color={inkColor} />
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : null}
               {immersiveShowPageNav ? (
                 <View className="flex-row items-center gap-1">
-                  <Pressable onPress={() => stepSection(-1)} style={{ backgroundColor: paperBg }} className="rounded-xl px-2.5 py-1.5"><Text style={{ color: inkColor }} className="text-[10px] font-bold">السابقة</Text></Pressable>
-                  <Pressable onPress={() => stepSection(1)} style={{ backgroundColor: paperBg }} className="rounded-xl px-2.5 py-1.5"><Text style={{ color: inkColor }} className="text-[10px] font-bold">التالية</Text></Pressable>
+                  <Pressable onPress={() => stepSection(-1)} style={{ backgroundColor: paperBg }} className="rounded-xl px-2.5 py-1.5">
+                    <Text style={{ color: inkColor }} className="text-[10px] font-bold">
+                      السابقة
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={() => stepSection(1)} style={{ backgroundColor: paperBg }} className="rounded-xl px-2.5 py-1.5">
+                    <Text style={{ color: inkColor }} className="text-[10px] font-bold">
+                      التالية
+                    </Text>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
@@ -593,168 +852,295 @@ export default function QuranMushafScreen() {
 
       {!immersiveHidden ? (
         <>
-      {wirdBounds ? (
-        <View style={{ backgroundColor: currentPage >= wirdBounds.max || wirdDoneToast ? accentSage : paperSurface, borderColor: accentGold }} className="mx-3.5 mt-2 rounded-2xl border px-3.5 py-2 flex-row-reverse items-center justify-between gap-2">
-          <Text style={{ color: currentPage >= wirdBounds.max || wirdDoneToast ? '#FFFFFF' : inkColor }} className="text-[11px] font-bold flex-1 text-right">{currentPage >= wirdBounds.max || wirdDoneToast ? `ما شاء الله! أتممت وردك (ص ${wirdBounds.min}–${wirdBounds.max}) ✓` : `وضع الورد اليومي فقط: ص ${wirdBounds.min} – ص ${wirdBounds.max}`}</Text>
-          <Pressable onPress={() => router.back()} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1"><Text style={{ color: '#101413' }} className="text-[10px] font-black">عودة للرئيسية</Text></Pressable>
-        </View>
-      ) : null}
-      {quranReturnContext ? (
-        <Pressable
-          onPress={() => { const ctx = quranReturnContext; setQuranReturnContext(null); if (ctx.useRouterBack && router.canGoBack()) router.back(); else router.replace(ctx.sourceRoute as never); }}
-          style={{ backgroundColor: accentGold }}
-          className="mx-3.5 mt-2 rounded-2xl px-3.5 py-2 flex-row items-center justify-between"
-        >
-          <ArrowRight size={14} color="#101413" />
-          <Text style={{ color: '#101413' }} className="text-xs font-bold">
-            استئناف القراءة من: {quranReturnContext.titleAr}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {showReturnToPlayingBtn && playingAyah ? (
-        <Pressable
-          onPress={handleJumpToPlayingAyah}
-          style={{ backgroundColor: accentSage }}
-          className="mx-3.5 mt-2 rounded-2xl px-3.5 py-2 flex-row items-center justify-between"
-        >
-          <Navigation size={14} color="#FFFFFF" />
-          <Text className="text-white text-xs font-bold">
-            استئناف التلاوة من: {getSurahMeta(playingAyah.surah).name} • آية {playingAyah.ayah} (ص {playingAyah.page})
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {isHifzMasked ? (
-        <View style={{ backgroundColor: paperSurface, borderColor: accentSage }} className="mx-3.5 mt-2 rounded-2xl border px-3 py-2 flex-row items-center justify-between gap-2">
-          <View className="flex-row items-center gap-1.5">
-            <Pressable onPress={() => setHifzMaskMode('off')} className="w-6 h-6 rounded-full items-center justify-center bg-black/10">
-              <X size={12} color={inkColor} />
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                const allRevealed = pageAyahs.every((a) => revealedHifzKeys[`${a.surah}:${a.ayah}`]);
-                if (allRevealed) setRevealedHifzKeys({});
-                else {
-                  const next: Record<string, boolean> = {};
-                  for (const a of pageAyahs) next[`${a.surah}:${a.ayah}`] = true;
-                  setRevealedHifzKeys(next);
-                }
-              }}
-              style={{ backgroundColor: accentSage }}
-              className="rounded-xl px-2.5 py-1"
+          {showFirstTimeHint ? (
+            <View
+              style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+              className="mx-3.5 mt-1.5 rounded-2xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2.5"
             >
-              <Text className="text-white text-[10px] font-bold">
-                {pageAyahs.every((a) => revealedHifzKeys[`${a.surah}:${a.ayah}`]) ? 'إخفاء الكل' : 'كشف الكل'}
+              <Text style={{ color: inkColor }} className="flex-1 text-[11px] font-semibold text-right leading-5">
+                نصيحة: اضغط في منتصف الصفحة للقراءة الصافية، واسحب يميناً ويساراً لتقليب الصفحات
               </Text>
-            </Pressable>
-          </View>
-          <Text style={{ color: accentSage }} className="flex-1 text-[11px] font-bold text-right">
-            وضع التسميع ({hifzMaskMode === 'first_word' ? 'تلميح أول كلمتين' : 'إخفاء كامل'}) • المس أي آية لكشفها
-          </Text>
-        </View>
-      ) : null}
-
-      {focusedAyahRecord ? (
-        <View style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="mx-3.5 mt-2 rounded-2xl border px-3 py-2 flex-row items-center justify-between gap-2">
-          <View className="flex-row items-center gap-1.5">
-            <Pressable onPress={() => setFocusedTarget(null)} className="w-6 h-6 rounded-full items-center justify-center bg-black/10">
-              <X size={12} color={inkColor} />
-            </Pressable>
-            <Pressable onPress={() => handleOpenTafsir(focusedAyahRecord)} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1">
-              <Text className="text-white text-[10px] font-bold">التفسير</Text>
-            </Pressable>
-          </View>
-          <Text style={{ color: accentGold }} className="flex-1 text-[11px] font-bold text-right">
-            تم التحديد والانتقال: {getSurahMeta(focusedAyahRecord.surah).name} • آية {focusedAyahRecord.ayah}
-          </Text>
-        </View>
-      ) : null}
-
-      {showTajweedNoticeBanner ? (
-        <Pressable onPress={() => setShowTajweedNoticeBanner(false)} style={{ backgroundColor: paperSurface, borderColor: accentSage }} className="mx-3.5 mt-2 rounded-2xl border p-3">
-          <Text style={{ color: inkColor }} className="text-[11px] text-right leading-5 font-semibold">
-            تنبيه تربوي: التلوين التجويدي يعين المبتدئ على الأداء، ويُفضّل إطفاؤه لطلاب التحفيظ كي يعتاد الذهن استنباط الحكم من الحرف. (اضغط للإخفاء)
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {wirdDoneToast ? (
-        <Pressable onPress={() => setWirdDoneToast(false)} style={{ backgroundColor: paperSurface, borderColor: accentSage }} className="mx-3.5 mt-2 rounded-2xl border px-3.5 py-2">
-          <Text style={{ color: accentSage }} className="text-[11px] font-bold text-right">ما شاء الله! اكتمل وردك اليومي وحُفظ إنجازك في سجلك السري (اضغط للإخفاء)</Text>
-        </Pressable>
-      ) : null}
-
-      {thematicColoringEnabled ? (
-        <View className="mx-3.5 mt-1.5 gap-1.5">
-          {!hasSeenThematicNotice ? (
-            <View style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="rounded-2xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2">
-              <Text style={{ color: inkColor }} className="flex-1 text-[10px] text-right leading-4">التلوين الموضوعي يميّز مقاصد الآيات؛ اضغط على أي آية لتفسيرها أو على علامة «؟» لشرح الألوان.</Text>
-              <Pressable onPress={acknowledgeThematicNotice} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1"><Text style={{ color: '#101413' }} className="text-[10px] font-black">فهمت ✓</Text></Pressable>
+              <Pressable onPress={handleDismissFirstTimeHint} style={{ backgroundColor: accentGold }} className="rounded-xl px-3 py-1.5">
+                <Text style={{ color: onGoldText }} className="text-[11px] font-black">
+                  فهمت
+                </Text>
+              </Pressable>
             </View>
           ) : null}
-          <View className="flex-row-reverse items-center gap-1.5">
-            {([{ id: 'general_axes', label: 'المحاور العامة' }, { id: 'aysar_tafasir', label: 'أيسر التفاسير' }, { id: 'thematic_mushaf', label: 'المصحف الموضوعي' }] as const).map((sc) => (
-              <Pressable key={sc.id} onPress={() => setThematicScheme(sc.id)} style={{ backgroundColor: thematicScheme === sc.id ? accentGold : paperSurface, borderColor: thematicScheme === sc.id ? accentGold : borderCol }} className="flex-1 rounded-xl border py-1.5 items-center">
-                <Text style={{ color: thematicScheme === sc.id ? '#FFFFFF' : inkColor }} className="text-[10px] font-bold">{sc.label}</Text>
+
+          {wirdBounds ? (
+            <View
+              style={{
+                backgroundColor: currentPage >= wirdBounds.max || wirdDoneToast ? accentSage : paperSurface,
+                borderColor: accentGold,
+              }}
+              className="mx-3.5 mt-1.5 rounded-2xl border px-3.5 py-1.5 flex-row-reverse items-center justify-between gap-2"
+            >
+              <Text
+                style={{ color: currentPage >= wirdBounds.max || wirdDoneToast ? '#FFFFFF' : inkColor }}
+                className="text-[11px] font-bold flex-1 text-right"
+              >
+                {currentPage >= wirdBounds.max || wirdDoneToast
+                  ? `ما شاء الله! أتممت وردك (ص ${wirdBounds.min}–${wirdBounds.max}) ✓`
+                  : `وضع الورد اليومي فقط: ص ${wirdBounds.min} – ص ${wirdBounds.max}`}
+              </Text>
+              <Pressable onPress={() => router.back()} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1">
+                <Text style={{ color: onGoldText }} className="text-[10px] font-black">
+                  عودة للرئيسية
+                </Text>
               </Pressable>
-            ))}
-            <Pressable onPress={() => setMushafHelpOpen(true)} style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="w-8 h-8 rounded-xl border items-center justify-center"><HelpCircle size={14} color={accentGold} /></Pressable>
-            <Pressable onPress={toggleThematicColoring} style={{ backgroundColor: paperSurface, borderColor: borderCol }} className="w-8 h-8 rounded-xl border items-center justify-center"><X size={13} color={mutedInk} /></Pressable>
-          </View>
-          <View className="flex-row-reverse items-center gap-1">
-            <Text style={{ color: mutedInk }} className="text-[10px] font-bold ml-1">الوضوح:</Text>
-            {([{ id: 'auto', l: 'تلقائي' }, { id: 'soft', l: 'خفيف' }, { id: 'medium', l: 'متوسط' }, { id: 'strong', l: 'واضح' }, { id: 'deep', l: 'غامق' }] as const).map((lv) => (
-              <Pressable key={lv.id} onPress={() => setThematicIntensity(lv.id)} style={{ backgroundColor: thematicIntensity === lv.id ? accentSage : paperSurface, borderColor: thematicIntensity === lv.id ? accentSage : borderCol }} className="flex-1 rounded-lg border py-1 items-center"><Text style={{ color: thematicIntensity === lv.id ? '#FFF' : inkColor }} className="text-[10px] font-bold">{lv.l}</Text></Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
+            </View>
+          ) : null}
+
+          {quranReturnContext ? (
+            <Pressable
+              onPress={() => {
+                const ctx = quranReturnContext;
+                setQuranReturnContext(null);
+                if (ctx.useRouterBack && router.canGoBack()) router.back();
+                else router.replace(ctx.sourceRoute as never);
+              }}
+              style={{ backgroundColor: accentGold }}
+              className="mx-3.5 mt-1.5 rounded-2xl px-3.5 py-1.5 flex-row items-center justify-between"
+            >
+              <ArrowRight size={14} color={onGoldText} />
+              <Text style={{ color: onGoldText }} className="text-xs font-bold">
+                استئناف القراءة من: {quranReturnContext.titleAr}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {showReturnToPlayingBtn && playingAyah ? (
+            <Pressable
+              onPress={handleJumpToPlayingAyah}
+              style={{ backgroundColor: accentSage }}
+              className="mx-3.5 mt-1.5 rounded-2xl px-3.5 py-1.5 flex-row items-center justify-between"
+            >
+              <Navigation size={14} color="#FFFFFF" />
+              <Text className="text-white text-xs font-bold">
+                استئناف التلاوة من: {getSurahMeta(playingAyah.surah).name} • آية {playingAyah.ayah} (ص {playingAyah.page})
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {isHifzMasked ? (
+            <View
+              style={{ backgroundColor: paperSurface, borderColor: accentSage }}
+              className="mx-3.5 mt-1.5 rounded-2xl border px-3 py-1.5 flex-row items-center justify-between gap-2"
+            >
+              <View className="flex-row items-center gap-1.5">
+                <Pressable onPress={() => setHifzMaskMode('off')} className="w-6 h-6 rounded-full items-center justify-center bg-black/10">
+                  <X size={12} color={inkColor} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    const allRevealed = pageAyahs.every((a) => revealedHifzKeys[`${a.surah}:${a.ayah}`]);
+                    if (allRevealed) setRevealedHifzKeys({});
+                    else {
+                      const next: Record<string, boolean> = {};
+                      for (const a of pageAyahs) next[`${a.surah}:${a.ayah}`] = true;
+                      setRevealedHifzKeys(next);
+                    }
+                  }}
+                  style={{ backgroundColor: accentSage }}
+                  className="rounded-xl px-2.5 py-1"
+                >
+                  <Text className="text-white text-[10px] font-bold">
+                    {pageAyahs.every((a) => revealedHifzKeys[`${a.surah}:${a.ayah}`]) ? 'إخفاء الكل' : 'كشف الكل'}
+                  </Text>
+                </Pressable>
+              </View>
+              <Text style={{ color: accentSage }} className="flex-1 text-[11px] font-bold text-right">
+                وضع التسميع ({hifzMaskMode === 'first_word' ? 'تلميح أول كلمتين' : 'إخفاء كامل'}) • المس أي آية لكشفها
+              </Text>
+            </View>
+          ) : null}
+
+          {focusedAyahRecord ? (
+            <View
+              style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+              className="mx-3.5 mt-1.5 rounded-2xl border px-3 py-1.5 flex-row items-center justify-between gap-2"
+            >
+              <View className="flex-row items-center gap-1.5">
+                <Pressable onPress={() => setFocusedTarget(null)} className="w-6 h-6 rounded-full items-center justify-center bg-black/10">
+                  <X size={12} color={inkColor} />
+                </Pressable>
+                <Pressable onPress={() => handleOpenTafsir(focusedAyahRecord)} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1">
+                  <Text style={{ color: onGoldText }} className="text-[10px] font-bold">
+                    التفسير
+                  </Text>
+                </Pressable>
+              </View>
+              <Text style={{ color: accentGold }} className="flex-1 text-[11px] font-bold text-right">
+                تم التحديد والانتقال: {getSurahMeta(focusedAyahRecord.surah).name} • آية {focusedAyahRecord.ayah}
+              </Text>
+            </View>
+          ) : null}
+
+          {showTajweedNoticeBanner ? (
+            <Pressable
+              onPress={() => setShowTajweedNoticeBanner(false)}
+              style={{ backgroundColor: paperSurface, borderColor: accentSage }}
+              className="mx-3.5 mt-1.5 rounded-2xl border p-2.5"
+            >
+              <Text style={{ color: inkColor }} className="text-[11px] text-right leading-5 font-semibold">
+                تنبيه تربوي: التلوين التجويدي يعين المبتدئ على الأداء، ويُفضّل إطفاؤه لطلاب التحفيظ كي يعتاد الذهن استنباط الحكم من الحرف. (اضغط للإخفاء)
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {wirdDoneToast ? (
+            <Pressable
+              onPress={() => setWirdDoneToast(false)}
+              style={{ backgroundColor: paperSurface, borderColor: accentSage }}
+              className="mx-3.5 mt-1.5 rounded-2xl border px-3.5 py-1.5"
+            >
+              <Text style={{ color: accentSage }} className="text-[11px] font-bold text-right">
+                ما شاء الله! اكتمل وردك اليومي وحُفظ إنجازك في سجلك السري (اضغط للإخفاء)
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {isThematicToolbarVisible ? (
+            <View className="mx-3.5 mt-1.5 gap-1.5">
+              {!hasSeenThematicNotice ? (
+                <View
+                  style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+                  className="rounded-2xl border px-3 py-2 flex-row-reverse items-center justify-between gap-2"
+                >
+                  <Text style={{ color: inkColor }} className="flex-1 text-[10px] text-right leading-4">
+                    التلوين الموضوعي يميّز مقاصد الآيات؛ اضغط على أي آية لتفسيرها أو على علامة «؟» لشرح الألوان.
+                  </Text>
+                  <Pressable onPress={acknowledgeThematicNotice} style={{ backgroundColor: accentGold }} className="rounded-xl px-2.5 py-1">
+                    <Text style={{ color: onGoldText }} className="text-[10px] font-black">
+                      فهمت ✓
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              <View className="flex-row-reverse items-center gap-1.5">
+                {(
+                  [
+                    { id: 'general_axes', label: 'المحاور العامة' },
+                    { id: 'aysar_tafasir', label: 'أيسر التفاسير' },
+                    { id: 'thematic_mushaf', label: 'المصحف الموضوعي' },
+                  ] as const
+                ).map((sc) => (
+                  <Pressable
+                    key={sc.id}
+                    onPress={() => setThematicScheme(sc.id)}
+                    style={{
+                      backgroundColor: thematicScheme === sc.id ? accentGold : paperSurface,
+                      borderColor: thematicScheme === sc.id ? accentGold : borderCol,
+                    }}
+                    className="flex-1 rounded-xl border py-1.5 items-center"
+                  >
+                    <Text style={{ color: thematicScheme === sc.id ? onGoldText : inkColor }} className="text-[10px] font-bold">
+                      {sc.label}
+                    </Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={() => setMushafHelpOpen(true)}
+                  style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+                  className="w-8 h-8 rounded-xl border items-center justify-center"
+                >
+                  <HelpCircle size={14} color={accentGold} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                    setThematicPanelOpen(false);
+                    if (thematicColoringEnabled) toggleThematicColoring();
+                  }}
+                  style={{ backgroundColor: paperSurface, borderColor: borderCol }}
+                  className="w-8 h-8 rounded-xl border items-center justify-center"
+                >
+                  <X size={13} color={mutedInk} />
+                </Pressable>
+              </View>
+              <View className="flex-row-reverse items-center gap-1">
+                <Text style={{ color: mutedInk }} className="text-[10px] font-bold ml-1">
+                  الوضوح:
+                </Text>
+                {(
+                  [
+                    { id: 'auto', l: 'تلقائي' },
+                    { id: 'soft', l: 'خفيف' },
+                    { id: 'medium', l: 'متوسط' },
+                    { id: 'strong', l: 'واضح' },
+                    { id: 'deep', l: 'غامق' },
+                  ] as const
+                ).map((lv) => (
+                  <Pressable
+                    key={lv.id}
+                    onPress={() => setThematicIntensity(lv.id)}
+                    style={{
+                      backgroundColor: thematicIntensity === lv.id ? accentSage : paperSurface,
+                      borderColor: thematicIntensity === lv.id ? accentSage : borderCol,
+                    }}
+                    className="flex-1 rounded-lg border py-1 items-center"
+                  >
+                    <Text style={{ color: thematicIntensity === lv.id ? onSageText : inkColor }} className="text-[10px] font-bold">
+                      {lv.l}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </>
       ) : null}
 
-
       {useVirtualSurahMushaf ? (
-        <View className="flex-1 px-3.5 pt-2">
+        <View className="flex-1 px-3 pt-1.5">
           <FlashList
             data={surahPageGroups}
             keyExtractor={(g) => `pg-${g.page}`}
             getItemType={() => 'surah_page'}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{
+              paddingTop: immersiveHidden ? Math.max(8, insets.top + 2) : 0,
+              paddingBottom: immersiveHidden ? Math.max(12, insets.bottom + 8) : 24,
+            }}
             renderItem={({ item }) => (
-              <SurahMushafPageCard
-                group={item}
-                effectiveSize={fontSize}
-                frameBg={activeTheme.frameBg}
-                paperSurface={paperSurface}
-                inkColor={effectiveInkColor}
-                mutedInk={mutedInk}
-                borderCol={borderCol}
-                accentGold={accentGold}
-                isNight={isNight}
-                thematicColoringEnabled={thematicColoringEnabled}
-                tajweedEnabled={tajweedEnabled}
-                tajweedPalette={tajweedPalette}
-                tajweedUnderlines={tajweedUnderlines}
-                skiaFontMgr={skiaFontMgr}
-                focusedTarget={focusedTarget}
-                selectedAyah={selectedAyah}
-                playingAyah={playingAyah}
-                onSelectAyah={handleSelectAyah}
-                onTapTajweedHit={handleTapAyahHit}
-              />
+              <Pressable onPress={handlePageBackgroundTap}>
+                <SurahMushafPageCard
+                  group={item}
+                  effectiveSize={fontSize}
+                  frameBg={activeTheme.frameBg}
+                  paperSurface={paperSurface}
+                  inkColor={effectiveInkColor}
+                  mutedInk={mutedInk}
+                  borderCol={borderCol}
+                  accentGold={accentGold}
+                  isNight={isNight}
+                  thematicColoringEnabled={thematicColoringEnabled}
+                  tajweedEnabled={tajweedEnabled}
+                  tajweedPalette={tajweedPalette}
+                  tajweedUnderlines={tajweedUnderlines}
+                  skiaFontMgr={skiaFontMgr}
+                  focusedTarget={focusedTarget}
+                  selectedAyah={selectedAyah}
+                  playingAyah={playingAyah}
+                  onSelectAyah={handleSelectAyah}
+                  onTapTajweedHit={handleTapAyahHit}
+                />
+              </Pressable>
             )}
           />
         </View>
       ) : useVirtualSurahCards ? (
-        <View className="flex-1 px-3.5 pt-2">
+        <View className="flex-1 px-3 pt-1.5">
           <FlashList
             data={pageAyahs}
             keyExtractor={(a) => `${a.surah}:${a.ayah}`}
             getItemType={() => 'ayah_card'}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{
+              paddingTop: immersiveHidden ? Math.max(8, insets.top + 2) : 0,
+              paddingBottom: immersiveHidden ? Math.max(12, insets.bottom + 8) : 24,
+            }}
             renderItem={({ item }) => {
               const ayahKey = `${item.surah}:${item.ayah}`;
               const isHighlighted =
@@ -762,7 +1148,7 @@ export default function QuranMushafScreen() {
                 (selectedAyah?.surah === item.surah && selectedAyah?.ayah === item.ayah) ||
                 (playingAyah?.surah === item.surah && playingAyah?.ayah === item.ayah);
               return (
-                <View className="mb-2.5">
+                <Pressable onPress={handlePageBackgroundTap} className="pb-2.5">
                   <AyahCardItem
                     ayah={item}
                     isCompact={viewMode === 'compact_flow'}
@@ -787,7 +1173,7 @@ export default function QuranMushafScreen() {
                     onTapTajweedHit={handleCardTajweedHit}
                     onOpenTafsir={handleOpenTafsir}
                   />
-                </View>
+                </Pressable>
               );
             }}
           />
@@ -797,17 +1183,27 @@ export default function QuranMushafScreen() {
           <Animated.View style={[{ flex: 1 }, pageSlideStyle]}>
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={immersiveHidden ? { flexGrow: 1, paddingHorizontal: 4, paddingTop: Math.max(8, insets.top + 2), paddingBottom: Math.max(8, insets.bottom + 4) } : { flexGrow: 1, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 8 }}
+              contentContainerStyle={
+                immersiveHidden
+                  ? {
+                      flexGrow: 1,
+                      paddingHorizontal: 4,
+                      paddingTop: Math.max(8, insets.top + 2),
+                      paddingBottom: Math.max(8, insets.bottom + 4),
+                    }
+                  : { flexGrow: 1, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 4 }
+              }
               showsVerticalScrollIndicator={false}
             >
-              <View
+              <Pressable
+                onPress={handlePageBackgroundTap}
                 style={{
                   flexGrow: 1,
                   justifyContent: isOpeningFullFrame ? 'center' : 'space-between',
                   borderColor: accentGold,
                   backgroundColor: activeTheme.frameBg,
                 }}
-                className={isOpeningFullFrame ? "rounded-3xl border-2 px-3 py-4" : "rounded-3xl border px-2.5 py-3"}
+                className={isOpeningFullFrame ? 'rounded-3xl border-2 px-3 py-3' : 'rounded-3xl border px-2.5 py-2'}
               >
                 <View>
                   {sections.map((section) => {
@@ -816,15 +1212,29 @@ export default function QuranMushafScreen() {
                     const isFatihah = section.surah === 1;
                     const fatihahBismillah = isFatihah ? section.ayahs[0] : null;
                     const displayAyahs = isFatihah ? section.ayahs.slice(1) : section.ayahs;
-                    const effectiveSize = isOpeningFullFrame ? Math.min(34, fontSize + (immersiveHidden ? 7 : 5)) : fontSize;
+                    const effectiveSize = isOpeningFullFrame
+                      ? Math.min(34, fontSize + (immersiveHidden ? 7 : 5))
+                      : fontSize;
                     const mushafSegments: SkiaAyahSegment[] = displayAyahs.map((ayah) => {
                       const isHighlighted =
                         (focusedTarget?.surah === ayah.surah && focusedTarget?.ayah === ayah.ayah) ||
                         (selectedAyah?.surah === ayah.surah && selectedAyah?.ayah === ayah.ayah) ||
                         (playingAyah?.surah === ayah.surah && playingAyah?.ayah === ayah.ayah);
-                      const baseMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight, thematicIntensity, paperBg) : null;
-                      const dbTheme = thematicColoringEnabled && thematicScheme !== 'general_axes' ? findThemeRangeForAyah(quranThemeRanges, ayah.surah, ayah.ayah) : null;
-                      const themeMeta = baseMeta && dbTheme ? { ...baseMeta, bgSoft: resolveThematicSlotBg(dbTheme.colorSlot, isNight, thematicIntensity, paperBg), labelAr: dbTheme.topicTitle } : baseMeta;
+                      const baseMeta = thematicColoringEnabled
+                        ? getQuranThemeMeta(ayah.themeCategory, isNight, thematicIntensity, paperBg)
+                        : null;
+                      const dbTheme =
+                        thematicColoringEnabled && thematicScheme !== 'general_axes'
+                          ? findThemeRangeForAyah(quranThemeRanges, ayah.surah, ayah.ayah)
+                          : null;
+                      const themeMeta =
+                        baseMeta && dbTheme
+                          ? {
+                              ...baseMeta,
+                              bgSoft: resolveThematicSlotBg(dbTheme.colorSlot, isNight, thematicIntensity, paperBg),
+                              labelAr: dbTheme.topicTitle,
+                            }
+                          : baseMeta;
                       return {
                         key: `${ayah.surah}:${ayah.ayah}`,
                         surah: ayah.surah,
@@ -840,26 +1250,58 @@ export default function QuranMushafScreen() {
                     return (
                       <View
                         key={`sec-${section.surah}`}
-                        onLayout={(e) => { sectionOffsetsRef.current.set(section.surah, e.nativeEvent.layout.y); }}
-                        className="mb-5"
+                        onLayout={(e) => {
+                          sectionOffsetsRef.current.set(section.surah, e.nativeEvent.layout.y);
+                        }}
+                        className="mb-3"
                       >
                         {startsHere ? (
-                          <View className="mb-4 items-center">
-                            <View style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="w-full rounded-2xl border py-3 px-4 items-center mb-3">
-                              <Text style={{ color: effectiveInkColor, fontFamily: 'UthmanicHafs', fontSize: isOpeningFullFrame ? 26 : 22 }}>{sMeta.name}</Text>
+                          <View className="mb-2.5 items-center">
+                            <View
+                              style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+                              className="w-full rounded-2xl border py-2.5 px-4 items-center mb-2"
+                            >
+                              <Text
+                                style={{
+                                  color: effectiveInkColor,
+                                  fontFamily: 'UthmanicHafs',
+                                  fontSize: isOpeningFullFrame ? 26 : 22,
+                                }}
+                              >
+                                {sMeta.name}
+                              </Text>
                               <Text style={{ color: mutedInk }} className="text-[10px] mt-0.5">
                                 {sMeta.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} • {sMeta.ayahCount} آية
                               </Text>
                               {isFatihah && fatihahBismillah ? (
-                                <Pressable onPress={() => handleSelectAyah(fatihahBismillah)} className="mt-2 pt-2 border-t border-sand/30 w-full items-center">
-                                  <Text style={{ color: accentGold, fontFamily: 'UthmanicHafs', fontSize: Math.min(30, effectiveSize + 1), lineHeight: 48 }} className="text-center">
+                                <Pressable
+                                  onPress={() => handleSelectAyah(fatihahBismillah)}
+                                  className="mt-2 pt-2 border-t border-sand/30 w-full items-center"
+                                >
+                                  <Text
+                                    style={{
+                                      color: accentGold,
+                                      fontFamily: 'UthmanicHafs',
+                                      fontSize: Math.min(30, effectiveSize + 1),
+                                      lineHeight: 46,
+                                    }}
+                                    className="text-center"
+                                  >
                                     {fatihahBismillah.uthmaniText} {formatMadinahAyahEnd(1)}
                                   </Text>
                                 </Pressable>
                               ) : null}
                             </View>
                             {!isFatihah && section.surah !== 9 ? (
-                              <Text style={{ color: accentGold, fontFamily: 'UthmanicHafs', fontSize: Math.min(28, effectiveSize + 1), lineHeight: 44 }} className="text-center">
+                              <Text
+                                style={{
+                                  color: accentGold,
+                                  fontFamily: 'UthmanicHafs',
+                                  fontSize: Math.min(28, effectiveSize + 1),
+                                  lineHeight: 42,
+                                }}
+                                className="text-center"
+                              >
                                 بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
                               </Text>
                             ) : null}
@@ -883,23 +1325,59 @@ export default function QuranMushafScreen() {
                               onTapHit={(hit) => handleTapAyahHit(displayAyahs, hit)}
                             />
                           ) : (
-                            <Text style={{ color: effectiveInkColor, fontFamily: 'UthmanicHafs', fontSize: effectiveSize, lineHeight: Math.round(effectiveSize * lineMult), writingDirection: 'rtl', textAlign: isFatihah ? 'center' : 'justify' }}>
+                            <Text
+                              style={{
+                                color: effectiveInkColor,
+                                fontFamily: 'UthmanicHafs',
+                                fontSize: effectiveSize,
+                                lineHeight: Math.round(effectiveSize * lineMult),
+                                writingDirection: 'rtl',
+                                textAlign: isFatihah ? 'center' : 'justify',
+                              }}
+                            >
                               {displayAyahs.map((ayah) => {
                                 const isHighlighted =
                                   (focusedTarget?.surah === ayah.surah && focusedTarget?.ayah === ayah.ayah) ||
                                   (selectedAyah?.surah === ayah.surah && selectedAyah?.ayah === ayah.ayah) ||
                                   (playingAyah?.surah === ayah.surah && playingAyah?.ayah === ayah.ayah);
-                                const baseMeta = thematicColoringEnabled ? getQuranThemeMeta(ayah.themeCategory, isNight, thematicIntensity, paperBg) : null;
-                      const dbTheme = thematicColoringEnabled && thematicScheme !== 'general_axes' ? findThemeRangeForAyah(quranThemeRanges, ayah.surah, ayah.ayah) : null;
-                      const themeMeta = baseMeta && dbTheme ? { ...baseMeta, bgSoft: resolveThematicSlotBg(dbTheme.colorSlot, isNight, thematicIntensity, paperBg), labelAr: dbTheme.topicTitle } : baseMeta;
+                                const baseMeta = thematicColoringEnabled
+                                  ? getQuranThemeMeta(ayah.themeCategory, isNight, thematicIntensity, paperBg)
+                                  : null;
+                                const dbTheme =
+                                  thematicColoringEnabled && thematicScheme !== 'general_axes'
+                                    ? findThemeRangeForAyah(quranThemeRanges, ayah.surah, ayah.ayah)
+                                    : null;
+                                const themeMeta =
+                                  baseMeta && dbTheme
+                                    ? {
+                                        ...baseMeta,
+                                        bgSoft: resolveThematicSlotBg(
+                                          dbTheme.colorSlot,
+                                          isNight,
+                                          thematicIntensity,
+                                          paperBg
+                                        ),
+                                        labelAr: dbTheme.topicTitle,
+                                      }
+                                    : baseMeta;
                                 return (
                                   <Text
                                     key={`${ayah.surah}:${ayah.ayah}`}
                                     onPress={() => handleSelectAyah(ayah)}
-                                    style={{ backgroundColor: isHighlighted ? 'rgba(184, 146, 74, 0.24)' : themeMeta?.bgSoft ?? undefined }}
+                                    style={{
+                                      backgroundColor: isHighlighted
+                                        ? 'rgba(184, 146, 74, 0.24)'
+                                        : themeMeta?.bgSoft ?? undefined,
+                                    }}
                                   >
                                     {ayah.uthmaniText}{' '}
-                                    <Text style={{ color: themeMeta?.color ?? accentGold, fontFamily: 'UthmanicHafs', fontSize: Math.max(18, effectiveSize) }}>
+                                    <Text
+                                      style={{
+                                        color: themeMeta?.color ?? accentGold,
+                                        fontFamily: 'UthmanicHafs',
+                                        fontSize: Math.max(18, effectiveSize),
+                                      }}
+                                    >
                                       {formatMadinahAyahEnd(ayah.ayah)}{' '}
                                     </Text>
                                   </Text>
@@ -954,74 +1432,136 @@ export default function QuranMushafScreen() {
                 <View>
                   {hasSajdahOnPage ? (
                     <Pressable
-                      onPress={() => { const sAyah = pageAyahs.find((a) => a.sajda); if (sAyah) setSelectedAyah(sAyah); }}
+                      onPress={() => {
+                        markAyahInteraction();
+                        const sAyah = pageAyahs.find((a) => a.sajda);
+                        if (sAyah) setSelectedAyah(sAyah);
+                      }}
                       style={{ backgroundColor: paperSurface, borderColor: accentGold }}
-                      className="rounded-xl border px-3 py-2 mb-2.5 flex-row items-center justify-end gap-2"
+                      className="rounded-xl border px-3 py-2 mb-2 flex-row items-center justify-end gap-2"
                     >
                       <Text style={{ color: accentGold }} className="text-[11px] font-bold text-right">
                         تحتوي هذه الصفحة على موضع سجدة تلاوة (اضغط لعرض الآية)
                       </Text>
-                      <Text style={{ color: accentGold }} className="text-sm">۩</Text>
+                      <Text style={{ color: accentGold }} className="text-sm">
+                        ۩
+                      </Text>
                     </Pressable>
                   ) : null}
 
                   {!immersiveHidden && !hideWaqfFooter && pageWaqfMarks.length > 0 ? (
-                    <View style={{ borderTopColor: borderCol }} className="mt-2 pt-2 border-t">
-                      <Pressable onPress={() => setWaqfExpanded((v) => !v)} className="flex-row-reverse items-center justify-between py-1">
-                        <Text style={{ color: mutedInk }} className="text-[11px] font-bold">علامات الوقف في الصفحة ({pageWaqfMarks.length})</Text>
-                        <Text style={{ color: accentGold }} className="text-[10px] font-bold">{waqfExpanded ? 'إخفاء ▲' : 'عرض ▼'}</Text>
+                    <View style={{ borderTopColor: borderCol }} className="mt-1.5 pt-1.5 border-t">
+                      <Pressable
+                        onPress={() => {
+                          markAyahInteraction();
+                          setWaqfExpanded((v) => !v);
+                        }}
+                        className="flex-row-reverse items-center justify-between py-1"
+                      >
+                        <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
+                          علامات الوقف في الصفحة ({pageWaqfMarks.length})
+                        </Text>
+                        <Text style={{ color: accentGold }} className="text-[10px] font-bold">
+                          {waqfExpanded ? 'إخفاء ▲' : 'عرض ▼'}
+                        </Text>
                       </Pressable>
-                      {waqfExpanded ? (<><View className="flex-row-reverse flex-wrap gap-1.5 mt-1.5">
-                        {pageWaqfMarks.map((mark) => {
-                          const active = activePageWaqf?.id === mark.id;
-                          return (
-                            <Pressable
-                              key={mark.id}
-                              onPress={() => setActivePageWaqf(active ? null : mark)}
-                              style={{ backgroundColor: active ? accentGold : paperSurface, borderColor: accentGold }}
-                              className="rounded-xl border px-2.5 py-1"
+                      {waqfExpanded ? (
+                        <>
+                          <View className="flex-row-reverse flex-wrap gap-1.5 mt-1.5">
+                            {pageWaqfMarks.map((mark) => {
+                              const active = activePageWaqf?.id === mark.id;
+                              return (
+                                <Pressable
+                                  key={mark.id}
+                                  onPress={() => {
+                                    markAyahInteraction();
+                                    setActivePageWaqf(active ? null : mark);
+                                  }}
+                                  style={{
+                                    backgroundColor: active ? accentGold : paperSurface,
+                                    borderColor: accentGold,
+                                  }}
+                                  className="rounded-xl border px-2.5 py-1"
+                                >
+                                  <Text
+                                    style={{ color: active ? onGoldText : accentGold }}
+                                    className="text-[11px] font-bold"
+                                  >
+                                    {mark.symbol} • {mark.termAr}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                          {activePageWaqf ? (
+                            <View
+                              style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+                              className="mt-2 rounded-2xl border p-2.5"
                             >
-                              <Text style={{ color: active ? '#FFFFFF' : accentGold }} className="text-[11px] font-bold">
-                                {mark.symbol} • {mark.termAr}
+                              <Text style={{ color: inkColor }} className="text-xs font-bold text-right mb-1">
+                                {activePageWaqf.rulingAr}
                               </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                      {activePageWaqf && waqfExpanded ? (
-                        <View style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="mt-2 rounded-2xl border p-2.5">
-                          <Text style={{ color: inkColor }} className="text-xs font-bold text-right mb-1">{activePageWaqf.rulingAr}</Text>
-                          <Text style={{ color: accentSage }} className="text-[11px] font-semibold text-right leading-5">{activePageWaqf.interactiveTipAr}</Text>
-                        </View>
+                              <Text style={{ color: accentSage }} className="text-[11px] font-semibold text-right leading-5">
+                                {activePageWaqf.interactiveTipAr}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </>
                       ) : null}
-                      </>) : null}
                     </View>
                   ) : null}
-                  {!immersiveHidden && !hideWaqfFooter ? <Text style={{ color: mutedInk }} className="text-center text-[10px] font-semibold mt-2">اسحب للتنقل • {tajweedEnabled ? 'اضغط كلمة للتجويد أو آية للتفسير' : 'اضغط آية للتفسير'}</Text> : null}
+
+                  {!immersiveHidden && !hideWaqfFooter ? (
+                    <Text style={{ color: mutedInk }} className="text-center text-[10px] font-semibold mt-1.5">
+                      اضغط في الوسط للقراءة الصافية • اسحب للتنقل •{' '}
+                      {tajweedEnabled ? 'اضغط كلمة للتجويد أو آية للتفسير' : 'اضغط آية للتفسير'}
+                    </Text>
+                  ) : null}
                 </View>
-              </View>
+              </Pressable>
             </ScrollView>
           </Animated.View>
         </GestureDetector>
       )}
 
       {inlineTajweedTip ? (
-        <View style={{ backgroundColor: paperSurface, borderColor: getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight) }} className="mx-3 mb-2 rounded-2xl border p-3">
+        <View
+          style={{
+            backgroundColor: paperSurface,
+            borderColor: getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight),
+          }}
+          className="mx-3 mb-2 rounded-2xl border p-3"
+        >
           <View className="flex-row items-center justify-between mb-1">
             <View className="flex-row items-center gap-1.5">
-              <Pressable onPress={() => setInlineTajweedTip(null)} className="w-6 h-6 rounded-full items-center justify-center bg-black/10">
+              <Pressable
+                onPress={() => setInlineTajweedTip(null)}
+                className="w-6 h-6 rounded-full items-center justify-center bg-black/10"
+              >
                 <X size={12} color={inkColor} />
               </Pressable>
               <Pressable
-                onPress={() => { setSelectedTajweedSpan(inlineTajweedTip.span); setSelectedAyah(inlineTajweedTip.ayah); setInlineTajweedTip(null); }}
+                onPress={() => {
+                  setSelectedTajweedSpan(inlineTajweedTip.span);
+                  setSelectedAyah(inlineTajweedTip.ayah);
+                  setInlineTajweedTip(null);
+                }}
                 style={{ backgroundColor: accentSage }}
                 className="rounded-xl px-2.5 py-1"
               >
-                <Text className="text-white text-[10px] font-bold">تفسير الآية</Text>
+                <Text style={{ color: onSageText }} className="text-[10px] font-bold">
+                  تفسير الآية
+                </Text>
               </Pressable>
             </View>
-            <Text style={{ color: getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight) }} className="text-xs font-bold">
-              «{inlineTajweedTip.span.wordText}» — {getTajweedRuleMeta(inlineTajweedTip.span.rule).titleAr} ({getTajweedRuleMeta(inlineTajweedTip.span.rule).countsAr})
+            <Text
+              style={{
+                color: getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight),
+              }}
+              className="text-xs font-bold"
+            >
+              «{inlineTajweedTip.span.wordText}» — {getTajweedRuleMeta(inlineTajweedTip.span.rule).titleAr} (
+              {getTajweedRuleMeta(inlineTajweedTip.span.rule).countsAr})
             </Text>
           </View>
           <Text style={{ color: mutedInk }} className="text-[11px] text-right leading-5">
@@ -1031,49 +1571,141 @@ export default function QuranMushafScreen() {
       ) : null}
 
       {!immersiveHidden && (!hideQuickTools || !hidePlayerBar || !hideBottomNav) ? (
-        <View style={{ borderTopColor: borderCol, backgroundColor: paperBg }} className="border-t px-3 pt-1.5 pb-2 gap-1.5">
-          {!hideQuickTools ? <View style={{ borderColor: borderCol, backgroundColor: paperSurface }} className="flex-row-reverse items-center justify-between rounded-2xl border px-2.5 py-1.5 gap-1.5">
-            <Pressable onPress={handleToggleTajweed} style={{ backgroundColor: tajweedEnabled ? accentGold : paperBg, borderColor: tajweedEnabled ? accentGold : borderCol }} className="rounded-xl border px-2 py-1"><Text style={{ color: tajweedEnabled ? '#FFF' : inkColor }} className="text-[11px] font-bold">التجويد</Text></Pressable>
-            <Pressable onPress={handleCycleHifzMask} style={{ backgroundColor: isHifzMasked ? accentSage : paperBg, borderColor: isHifzMasked ? accentSage : borderCol }} className="rounded-xl border px-2.5 py-1">
-              <Text style={{ color: isHifzMasked ? '#FFFFFF' : inkColor }} className="text-[11px] font-bold">التسميع</Text>
-            </Pressable>
-            <View style={{ backgroundColor: paperBg, borderColor: borderCol }} className="flex-row items-center rounded-xl border px-1.5 py-0.5 gap-1.5">
-              <Pressable onPress={() => setFontSize(fontSize - 2)} className="px-1.5 py-0.5"><Text style={{ color: inkColor }} className="text-xs font-black">−</Text></Pressable>
-              <Text style={{ color: inkColor }} className="text-[11px] font-black">{fontSize}</Text>
-              <Pressable onPress={() => setFontSize(fontSize + 2)} className="px-1.5 py-0.5"><Text style={{ color: inkColor }} className="text-xs font-black">+</Text></Pressable>
+        <View style={{ borderTopColor: borderCol, backgroundColor: paperBg }} className="border-t px-3 pt-1 pb-1.5 gap-1">
+          {!hideQuickTools ? (
+            <View
+              style={{ borderColor: borderCol, backgroundColor: paperSurface }}
+              className="flex-row-reverse items-center justify-between rounded-2xl border px-2 py-1 gap-1.5"
+            >
+              <Pressable
+                onPress={handleToggleTajweed}
+                style={{
+                  backgroundColor: tajweedEnabled ? accentGold : paperBg,
+                  borderColor: tajweedEnabled ? accentGold : borderCol,
+                }}
+                className="flex-1 rounded-xl border py-1 items-center"
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{ color: tajweedEnabled ? onGoldText : inkColor }}
+                  className="text-[11px] font-bold"
+                >
+                  التجويد
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleCycleHifzMask}
+                style={{
+                  backgroundColor: isHifzMasked ? accentSage : paperBg,
+                  borderColor: isHifzMasked ? accentSage : borderCol,
+                }}
+                className="flex-1 rounded-xl border py-1 items-center"
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{ color: isHifzMasked ? onSageText : inkColor }}
+                  className="text-[11px] font-bold"
+                >
+                  التسميع
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={handleToggleTadabburBar}
+                style={{
+                  backgroundColor: isThematicToolbarVisible
+                    ? accentGold
+                    : thematicColoringEnabled
+                      ? 'rgba(184, 146, 74, 0.16)'
+                      : paperBg,
+                  borderColor:
+                    isThematicToolbarVisible || thematicColoringEnabled ? accentGold : borderCol,
+                }}
+                className="flex-1 rounded-xl border py-1 items-center"
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: isThematicToolbarVisible
+                      ? onGoldText
+                      : thematicColoringEnabled
+                        ? accentGold
+                        : inkColor,
+                  }}
+                  className="text-[11px] font-bold"
+                >
+                  التدبّر
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setOptionsOpen(true)}
+                style={{ backgroundColor: paperBg, borderColor: borderCol }}
+                className="flex-[1.35] rounded-xl border py-1 px-2 flex-row-reverse items-center justify-center gap-1"
+              >
+                <Settings2 size={12} color={accentGold} />
+                <Text numberOfLines={1} style={{ color: inkColor }} className="text-[11px] font-bold">
+                  خيارات المصحف
+                </Text>
+              </Pressable>
             </View>
-            <Pressable onPress={() => setViewMode(VIEW_MODE_CYCLE[viewMode])} style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border px-2.5 py-1">
-              <Text style={{ color: accentGold }} className="text-[11px] font-bold">العرض: {VIEW_MODE_LABELS[viewMode]}</Text>
-            </Pressable>
-            <Pressable onPress={() => setIsThemePickerOpen(true)} style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border px-2.5 py-1">
-              <Text style={{ color: inkColor }} className="text-[11px] font-bold">ألوان الصفحة</Text>
-            </Pressable>
-          </View> : null}
-          {!hidePlayerBar ? <QuranPagePlayerBar
-            ayahs={pageAyahs}
-            selectedAyah={selectedAyah ?? focusedAyahRecord}
-            paperSurface={paperSurface}
-            inkColor={effectiveInkColor}
-            mutedInk={mutedInk}
-            accentSage={accentSage}
-            accentGold={accentGold}
-          /> : null}
-          {!hideBottomNav ? <View style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }} className="items-center justify-between gap-2">
-            <Pressable onPress={() => stepSection(-1)} style={{ backgroundColor: paperSurface }} className="flex-row items-center gap-1 rounded-xl px-3.5 py-2">
-              <ChevronRight size={16} color={inkColor} />
-              <Text style={{ color: inkColor }} className="text-xs font-bold">السابقة</Text>
-            </Pressable>
-            <Pressable onPress={handleMarkWirdDone} style={{ backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : accentSage }} className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2">
-              <CheckCircle2 size={14} color={isWirdDoneToday ? accentSage : '#FFFFFF'} />
-              <Text style={{ color: isWirdDoneToday ? accentSage : '#FFFFFF' }} className="text-xs font-bold">
-                {isWirdDoneToday ? 'تم توثيق وردك اليوم' : 'وثّق وردك اليومي'}
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => stepSection(1)} style={{ backgroundColor: paperSurface }} className="flex-row items-center gap-1 rounded-xl px-3.5 py-2">
-              <Text style={{ color: inkColor }} className="text-xs font-bold">التالية</Text>
-              <ChevronLeft size={16} color={inkColor} />
-            </Pressable>
-          </View> : null}
+          ) : null}
+
+          {!hidePlayerBar ? (
+            <QuranPagePlayerBar
+              ayahs={pageAyahs}
+              selectedAyah={selectedAyah ?? focusedAyahRecord}
+              paperSurface={paperSurface}
+              inkColor={effectiveInkColor}
+              mutedInk={mutedInk}
+              accentSage={accentSage}
+              accentGold={accentGold}
+            />
+          ) : null}
+
+          {!hideBottomNav ? (
+            <View
+              style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }}
+              className="items-center justify-between gap-2"
+            >
+              <Pressable
+                onPress={() => stepSection(-1)}
+                style={{ backgroundColor: paperSurface }}
+                className="flex-row items-center gap-1 rounded-xl px-3 py-1.5"
+              >
+                <ChevronRight size={15} color={inkColor} />
+                <Text style={{ color: inkColor }} className="text-xs font-bold">
+                  السابقة
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={handleMarkWirdDone}
+                style={{
+                  backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : accentSage,
+                }}
+                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-1.5"
+              >
+                <CheckCircle2 size={14} color={isWirdDoneToday ? accentSage : onSageText} />
+                <Text
+                  style={{ color: isWirdDoneToday ? accentSage : onSageText }}
+                  className="text-xs font-bold"
+                >
+                  {isWirdDoneToday ? 'تم توثيق وردك اليوم' : 'وثّق وردك اليومي'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => stepSection(1)}
+                style={{ backgroundColor: paperSurface }}
+                className="flex-row items-center gap-1 rounded-xl px-3 py-1.5"
+              >
+                <Text style={{ color: inkColor }} className="text-xs font-bold">
+                  التالية
+                </Text>
+                <ChevronLeft size={15} color={inkColor} />
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -1084,8 +1716,13 @@ export default function QuranMushafScreen() {
         initialTajweedSpan={selectedTajweedSpan}
         skiaFontMgr={skiaFontMgr}
         onToggleBookmark={() => toggleBookmarkPage(currentPage)}
-        onStepAyah={(dir) => { void handleStepAyah(dir); }}
-        onClose={() => { setSelectedAyah(null); setSelectedTajweedSpan(null); }}
+        onStepAyah={(dir) => {
+          void handleStepAyah(dir);
+        }}
+        onClose={() => {
+          setSelectedAyah(null);
+          setSelectedTajweedSpan(null);
+        }}
       />
 
       <QuranNavigatorModal
@@ -1097,26 +1734,64 @@ export default function QuranMushafScreen() {
         onClose={() => setNavigatorOpen(false)}
       />
 
-      {guideOpen ? (
-        <TajweedGuideModal visible onClose={() => setGuideOpen(false)} />
-      ) : null}
+      {guideOpen ? <TajweedGuideModal visible onClose={() => setGuideOpen(false)} /> : null}
 
       <QuranOptionsModal
-        visible={optionsOpen} paperBg={paperBg} paperSurface={paperSurface} inkColor={effectiveInkColor} mutedInk={mutedInk}
-        borderCol={borderCol} accentSage={accentSage} accentGold={accentGold} fontSize={fontSize}
-        onChangeFontSize={setFontSize} tajweedEnabled={tajweedEnabled} onToggleTajweed={handleToggleTajweed}
-        thematicEnabled={thematicColoringEnabled} onToggleThematic={toggleThematicColoring}
-        thematicScheme={thematicScheme} onSelectThematicScheme={setThematicScheme} thematicIntensity={thematicIntensity} onSelectThematicIntensity={setThematicIntensity}
-        isHifzMasked={isHifzMasked} onCycleHifzMask={handleCycleHifzMask}
-        isolateSurah={isolateSurah} onToggleIsolateSurah={() => setIsolateSurah((v) => !v)}
-        viewModeLabel={VIEW_MODE_LABELS[viewMode]} onCycleViewMode={() => setViewMode(VIEW_MODE_CYCLE[viewMode])}
-        tajweedPalette={tajweedPalette} onSelectTajweedPalette={setTajweedPalette} tajweedUnderlines={tajweedUnderlines} onToggleTajweedUnderlines={toggleTajweedUnderlines} customInkColor={customInkColor} onSelectCustomInkColor={setCustomInkColor} isPaperDark={isNight} onSelectMushafTheme={setMushafTheme} onOpenTajweedGuide={() => setGuideOpen(true)} onOpenThemes={() => setIsThemePickerOpen(true)}
-        onOpenWirdPlanner={() => setWirdModalOpen(true)} onOpenTajweedJourney={() => router.push('/tajweed' as never)}
-        hideQuickTools={hideQuickTools} onToggleHideQuickTools={toggleHideQuickTools}
-        hidePlayerBar={hidePlayerBar} onToggleHidePlayerBar={toggleHidePlayerBar}
-        hideBottomNav={hideBottomNav} onToggleHideBottomNav={toggleHideBottomNav}
-        hideWaqfFooter={hideWaqfFooter} onToggleHideWaqfFooter={toggleHideWaqfFooter}
-        immersiveShowZoom={immersiveShowZoom} onToggleImmersiveShowZoom={toggleImmersiveShowZoom} immersiveShowAudio={immersiveShowAudio} onToggleImmersiveShowAudio={toggleImmersiveShowAudio} immersiveShowPageNav={immersiveShowPageNav} onToggleImmersiveShowPageNav={toggleImmersiveShowPageNav} onSetAllBarsHidden={setAllReaderBarsHidden} onEnterImmersive={() => { setOptionsOpen(false); setImmersiveHidden(true); }}
+        visible={optionsOpen}
+        paperBg={paperBg}
+        paperSurface={paperSurface}
+        inkColor={effectiveInkColor}
+        mutedInk={mutedInk}
+        borderCol={borderCol}
+        accentSage={accentSage}
+        accentGold={accentGold}
+        fontSize={fontSize}
+        onChangeFontSize={setFontSize}
+        tajweedEnabled={tajweedEnabled}
+        onToggleTajweed={handleToggleTajweed}
+        thematicEnabled={thematicColoringEnabled}
+        onToggleThematic={handleToggleThematicFromOptions}
+        thematicScheme={thematicScheme}
+        onSelectThematicScheme={handleSelectThematicSchemeFromOptions}
+        thematicIntensity={thematicIntensity}
+        onSelectThematicIntensity={handleSelectThematicIntensityFromOptions}
+        isHifzMasked={isHifzMasked}
+        onCycleHifzMask={handleCycleHifzMask}
+        isolateSurah={isolateSurah}
+        onToggleIsolateSurah={() => setIsolateSurah((v) => !v)}
+        viewModeLabel={VIEW_MODE_LABELS[viewMode]}
+        onCycleViewMode={() => setViewMode(VIEW_MODE_CYCLE[viewMode])}
+        tajweedPalette={tajweedPalette}
+        onSelectTajweedPalette={setTajweedPalette}
+        tajweedUnderlines={tajweedUnderlines}
+        onToggleTajweedUnderlines={toggleTajweedUnderlines}
+        customInkColor={customInkColor}
+        onSelectCustomInkColor={setCustomInkColor}
+        isPaperDark={isNight}
+        onSelectMushafTheme={setMushafTheme}
+        onOpenTajweedGuide={() => setGuideOpen(true)}
+        onOpenThemes={() => setIsThemePickerOpen(true)}
+        onOpenWirdPlanner={() => setWirdModalOpen(true)}
+        onOpenTajweedJourney={() => router.push('/tajweed' as never)}
+        hideQuickTools={hideQuickTools}
+        onToggleHideQuickTools={toggleHideQuickTools}
+        hidePlayerBar={hidePlayerBar}
+        onToggleHidePlayerBar={toggleHidePlayerBar}
+        hideBottomNav={hideBottomNav}
+        onToggleHideBottomNav={toggleHideBottomNav}
+        hideWaqfFooter={hideWaqfFooter}
+        onToggleHideWaqfFooter={toggleHideWaqfFooter}
+        immersiveShowZoom={immersiveShowZoom}
+        onToggleImmersiveShowZoom={toggleImmersiveShowZoom}
+        immersiveShowAudio={immersiveShowAudio}
+        onToggleImmersiveShowAudio={toggleImmersiveShowAudio}
+        immersiveShowPageNav={immersiveShowPageNav}
+        onToggleImmersiveShowPageNav={toggleImmersiveShowPageNav}
+        onSetAllBarsHidden={setAllReaderBarsHidden}
+        onEnterImmersive={() => {
+          setOptionsOpen(false);
+          toggleImmersiveSmooth(true);
+        }}
         onClose={() => setOptionsOpen(false)}
       />
 
@@ -1142,18 +1817,59 @@ export default function QuranMushafScreen() {
 
       <Modal visible={mushafHelpOpen} transparent animationType="fade" onRequestClose={() => setMushafHelpOpen(false)}>
         <Pressable onPress={() => setMushafHelpOpen(false)} className="flex-1 bg-black/60 justify-center px-5">
-          <Pressable onPress={(e) => e.stopPropagation()} style={{ backgroundColor: paperSurface, borderColor: accentGold }} className="rounded-3xl border p-4 gap-2.5">
-            <View className="flex-row items-center justify-between"><Pressable onPress={() => setMushafHelpOpen(false)}><X size={17} color={inkColor} /></Pressable><Text style={{ color: inkColor }} className="text-sm font-black">دليل ألوان التلوين الموضوعي والتجويد</Text></View>
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+            className="rounded-3xl border p-4 gap-2.5"
+          >
+            <View className="flex-row items-center justify-between">
+              <Pressable onPress={() => setMushafHelpOpen(false)}>
+                <X size={17} color={inkColor} />
+              </Pressable>
+              <Text style={{ color: inkColor }} className="text-sm font-black">
+                دليل ألوان التلوين الموضوعي والتجويد
+              </Text>
+            </View>
             <View className="gap-1.5">
-              {THEMATIC_SCHEME_GUIDE.map((g) => (<View key={g.id} style={{ backgroundColor: paperBg, borderColor: borderCol }} className="rounded-xl border p-2.5 gap-0.5"><Text style={{ color: accentGold }} className="text-[11px] font-black text-right">{g.titleAr}</Text><Text style={{ color: mutedInk }} className="text-[10px] text-right leading-4">{g.scopeAr}</Text></View>))}
+              {THEMATIC_SCHEME_GUIDE.map((g) => (
+                <View
+                  key={g.id}
+                  style={{ backgroundColor: paperBg, borderColor: borderCol }}
+                  className="rounded-xl border p-2.5 gap-0.5"
+                >
+                  <Text style={{ color: accentGold }} className="text-[11px] font-black text-right">
+                    {g.titleAr}
+                  </Text>
+                  <Text style={{ color: mutedInk }} className="text-[10px] text-right leading-4">
+                    {g.scopeAr}
+                  </Text>
+                </View>
+              ))}
             </View>
             <View className="flex-row-reverse flex-wrap gap-1.5">
-              {SIX_THEMATIC_AXES.map((cat) => { const meta = getQuranThemeMeta(cat, isNight); if (!meta) return null; return (<View key={cat} style={{ backgroundColor: meta.bgSoft, borderColor: meta.color }} className="rounded-lg border px-2 py-0.5"><Text style={{ color: meta.color }} className="text-[10px] font-bold">{meta.labelAr}</Text></View>); })}
+              {SIX_THEMATIC_AXES.map((cat) => {
+                const meta = getQuranThemeMeta(cat, isNight);
+                if (!meta) return null;
+                return (
+                  <View
+                    key={cat}
+                    style={{ backgroundColor: meta.bgSoft, borderColor: meta.color }}
+                    className="rounded-lg border px-2 py-0.5"
+                  >
+                    <Text style={{ color: meta.color }} className="text-[10px] font-bold">
+                      {meta.labelAr}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
-            <Text style={{ color: mutedInk }} className="text-[11px] text-right leading-5">• تنبيه التجويد: التلوين يعين المبتدئ على الأداء، ويُفضّل إطفاؤه لطلاب التحفيظ كي يعتاد الذهن استنباط الحكم.</Text>
+            <Text style={{ color: mutedInk }} className="text-[11px] text-right leading-5">
+              • تنبيه التجويد: التلوين يعين المبتدئ على الأداء، ويُفضّل إطفاؤه لطلاب التحفيظ كي يعتاد الذهن استنباط الحكم.
+            </Text>
           </Pressable>
         </Pressable>
       </Modal>
+
       <QuranEntranceVeil
         ready={hasLoadedOnce}
         surahName={headerSurah.name}

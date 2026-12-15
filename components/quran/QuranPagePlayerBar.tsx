@@ -2,10 +2,12 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Download,
   Pause,
   Play,
   Repeat,
+  Settings2,
   Square,
   Volume2,
   X,
@@ -13,6 +15,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  LayoutAnimation,
   Modal,
   Pressable,
   ScrollView,
@@ -86,6 +89,7 @@ export function QuranPagePlayerBar({
   const setGapStyle = useQuranAudioStore((s) => s.setGapStyle);
   const setRepeatTarget = useQuranAudioStore((s) => s.setRepeatTarget);
 
+  const [expanded, setExpanded] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [hifzOpen, setHifzOpen] = useState(false);
@@ -116,6 +120,11 @@ export function QuranPagePlayerBar({
     startContinuousFrom(target, storedReciterId);
   };
 
+  const handleToggleExpanded = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded((v) => !v);
+  };
+
   const handleStartLoop = () => {
     if (!firstPageAyah) return;
     const surahTarget = selectedAyah?.surah ?? firstPageAyah.surah;
@@ -131,48 +140,172 @@ export function QuranPagePlayerBar({
   };
 
   const activeSurahName = activeAyah ? getSurahMeta(activeAyah.surah).name : '';
+  const activeBadgeText =
+    isActive && activeAyah
+      ? isFullSurahMode
+        ? `${activeSurahName} • ${formatClock(currentTimeSec)}`
+        : mode === 'hifz_loop'
+          ? `آية ${activeAyah.ayah} (${repeatDone + 1}/${repeatTarget === 0 ? '∞' : repeatTarget})`
+          : `آية ${activeAyah.ayah} • ${reciter.label}`
+      : '';
 
   return (
     <View>
-      <View style={{ backgroundColor: paperSurface }} className="rounded-2xl px-2.5 py-1.5 gap-1.5">
+      <View
+        style={{ backgroundColor: paperSurface }}
+        className="rounded-2xl px-2.5 py-1.5 gap-1.5"
+      >
+        {/* السطر الرئيسي المدمج: التشغيل/الإيقاف + اسم القارئ + زر توسيع الخيارات */}
         <View className="flex-row items-center justify-between gap-1.5">
           <View className="flex-row items-center gap-1 flex-shrink-0">
-            <Pressable onPress={handleMainButton} style={{ backgroundColor: accentSage }} className="flex-row items-center gap-1 rounded-xl px-2.5 py-1.5">
-              {isLoading ? <ActivityIndicator size="small" color="#FFFFFF" /> : isPlaying ? <Pause size={13} color="#FFFFFF" /> : <Play size={13} color="#FFFFFF" />}
-              <Text className="text-white text-[11px] font-bold">{!isActive ? 'تشغيل متواصل' : isPlaying ? 'إيقاف مؤقت' : 'استئناف'}</Text>
+            <Pressable
+              onPress={handleMainButton}
+              accessibilityRole="button"
+              accessibilityLabel={!isActive ? 'تشغيل التلاوة' : isPlaying ? 'إيقاف مؤقت' : 'استئناف التلاوة'}
+              style={{ backgroundColor: accentSage }}
+              className="flex-row items-center justify-center gap-1 rounded-xl px-2.5 py-1.5"
+            >
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : isPlaying ? (
+                <Pause size={13} color="#FFFFFF" />
+              ) : (
+                <Play size={13} color="#FFFFFF" />
+              )}
+              {!isActive ? (
+                <Text className="text-white text-[11px] font-bold">تشغيل</Text>
+              ) : null}
             </Pressable>
+
             {isActive ? (
               <>
-                <Pressable onPress={() => skipAyah(-1)} accessibilityRole="button" accessibilityLabel="الآية السابقة" style={{ backgroundColor: 'rgba(0,0,0,0.06)' }} className="w-7 h-7 rounded-xl items-center justify-center"><ChevronRight size={13} color={inkColor} /></Pressable>
-                <Pressable onPress={() => skipAyah(1)} accessibilityRole="button" accessibilityLabel="الآية التالية" style={{ backgroundColor: 'rgba(0,0,0,0.06)' }} className="w-7 h-7 rounded-xl items-center justify-center"><ChevronLeft size={13} color={inkColor} /></Pressable>
-                <Pressable onPress={stopAudio} style={{ backgroundColor: 'rgba(194,109,91,0.16)' }} className="flex-row items-center gap-1 rounded-xl px-2 py-1.5"><Square size={11} color="#C26D5B" /><Text style={{ color: '#C26D5B' }} className="text-[10px] font-bold">إيقاف</Text></Pressable>
+                <Pressable
+                  onPress={() => skipAyah(-1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="الآية السابقة"
+                  style={{ backgroundColor: 'rgba(128,128,128,0.12)' }}
+                  className="w-7 h-7 rounded-xl items-center justify-center"
+                >
+                  <ChevronRight size={13} color={inkColor} />
+                </Pressable>
+                <Pressable
+                  onPress={() => skipAyah(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="الآية التالية"
+                  style={{ backgroundColor: 'rgba(128,128,128,0.12)' }}
+                  className="w-7 h-7 rounded-xl items-center justify-center"
+                >
+                  <ChevronLeft size={13} color={inkColor} />
+                </Pressable>
+                <Pressable
+                  onPress={stopAudio}
+                  accessibilityRole="button"
+                  accessibilityLabel="إيقاف التلاوة"
+                  style={{ backgroundColor: 'rgba(194,109,91,0.16)' }}
+                  className="w-7 h-7 rounded-xl items-center justify-center"
+                >
+                  <Square size={11} color="#C26D5B" />
+                </Pressable>
               </>
+            ) : null}
+          </View>
+
+          <Pressable
+            onPress={() => setPickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="اختيار القارئ"
+            style={{
+              backgroundColor:
+                isActive && activeAyah
+                  ? 'rgba(184,146,74,0.14)'
+                  : 'rgba(128,128,128,0.1)',
+            }}
+            className="flex-1 min-w-0 flex-row items-center justify-end gap-1 rounded-xl px-2.5 py-1.5"
+          >
+            <ChevronDown size={11} color={isActive ? accentGold : mutedInk} />
+            <Text
+              numberOfLines={1}
+              style={{ color: isActive ? accentGold : inkColor }}
+              className="text-[11px] font-bold text-right flex-shrink"
+            >
+              {isActive && activeAyah ? activeBadgeText : reciter.label}
+            </Text>
+            <Volume2 size={12} color={accentGold} />
+          </Pressable>
+
+          <Pressable
+            onPress={handleToggleExpanded}
+            accessibilityRole="button"
+            accessibilityLabel={expanded ? 'إخفاء خيارات التلاوة' : 'توسيع خيارات التلاوة'}
+            style={{
+              backgroundColor: expanded
+                ? 'rgba(184,146,74,0.18)'
+                : 'rgba(128,128,128,0.12)',
+            }}
+            className="flex-row items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 flex-shrink-0"
+          >
+            <Settings2 size={13} color={expanded ? accentGold : mutedInk} />
+            {expanded ? (
+              <ChevronDown size={12} color={accentGold} />
             ) : (
-              <Pressable onPress={() => setHifzOpen(true)} style={{ backgroundColor: 'rgba(184,146,74,0.16)' }} className="flex-row items-center gap-1 rounded-xl px-2 py-1.5"><Repeat size={12} color={accentGold} /><Text style={{ color: accentGold }} className="text-[10px] font-bold">تكرار</Text></Pressable>
+              <ChevronUp size={12} color={mutedInk} />
             )}
-          </View>
-          <View className="flex-1 min-w-0 flex-row items-center justify-end">
-            {isActive && activeAyah ? (
-              <View style={{ backgroundColor: 'rgba(184,146,74,0.14)' }} className="rounded-lg px-2 py-1 max-w-full">
-                <Text numberOfLines={1} style={{ color: accentGold }} className="text-[10px] font-bold text-right">{isFullSurahMode ? `${activeSurahName} • ${formatClock(currentTimeSec)}` : mode === 'hifz_loop' ? `آية ${activeAyah.ayah} (${repeatDone + 1}/${repeatTarget === 0 ? '∞' : repeatTarget})` : `آية ${activeAyah.ayah}`}</Text>
-              </View>
-            ) : (
-              <Pressable onPress={() => setGapStyle(gapStyle === 'gapless' ? 'pause_after_ayah' : 'gapless')} className="rounded-lg px-2 py-1 bg-black/5 max-w-full">
-                <Text numberOfLines={1} style={{ color: mutedInk }} className="text-[10px] font-bold">{gapStyle === 'gapless' ? 'متصل بلا توقف' : 'وقفة 1ث'}</Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
-        <View className="flex-row items-center justify-between gap-1.5">
-          <View className="flex-row items-center gap-1 flex-shrink-0">
-            <Pressable onPress={() => setOfflineOpen(true)} accessibilityLabel="تنزيل التلاوات أوفلاين" className="rounded-lg px-2 py-1 bg-black/5 flex-row items-center gap-1"><Download size={11} color={accentSage} /><Text style={{ color: accentSage }} className="text-[10px] font-bold">أوفلاين</Text></Pressable>
-            {isActive ? <Pressable onPress={() => setGapStyle(gapStyle === 'gapless' ? 'pause_after_ayah' : 'gapless')} className="rounded-lg px-2 py-1 bg-black/5"><Text style={{ color: mutedInk }} className="text-[10px] font-bold">{gapStyle === 'gapless' ? 'متصل' : 'وقفة 1ث'}</Text></Pressable> : null}
-          </View>
-          <Pressable onPress={() => setPickerOpen(true)} className="flex-1 min-w-0 flex-row items-center justify-end gap-1 rounded-lg px-2 py-1 bg-black/5">
-            <ChevronDown size={11} color={mutedInk} /><Text numberOfLines={1} style={{ color: inkColor }} className="text-[11px] font-bold text-right flex-shrink">{reciter.label}</Text><Volume2 size={11} color={accentGold} />
           </Pressable>
         </View>
+
+        {/* الخيارات الموسعة: التكرار + التحميل أوفلاين + نمط التلاوة */}
+        {expanded ? (
+          <View
+            style={{ borderTopColor: 'rgba(128,128,128,0.16)' }}
+            className="flex-row-reverse items-center justify-between gap-1.5 pt-1.5 border-t"
+          >
+            <Pressable
+              onPress={() => setHifzOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="التكرار والتسميع للحفظ"
+              style={{ backgroundColor: 'rgba(184,146,74,0.16)' }}
+              className="flex-1 flex-row-reverse items-center justify-center gap-1 rounded-xl py-1.5 px-2"
+            >
+              <Repeat size={12} color={accentGold} />
+              <Text style={{ color: accentGold }} className="text-[10px] font-bold">
+                التكرار
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setOfflineOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="تنزيل التلاوات أوفلاين"
+              style={{ backgroundColor: 'rgba(94,140,114,0.14)' }}
+              className="flex-1 flex-row-reverse items-center justify-center gap-1 rounded-xl py-1.5 px-2"
+            >
+              <Download size={12} color={accentSage} />
+              <Text style={{ color: accentSage }} className="text-[10px] font-bold">
+                أوفلاين
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                setGapStyle(gapStyle === 'gapless' ? 'pause_after_ayah' : 'gapless')
+              }
+              accessibilityRole="button"
+              accessibilityLabel="تغيير نمط التلاوة"
+              style={{ backgroundColor: 'rgba(128,128,128,0.12)' }}
+              className="flex-1 flex-row-reverse items-center justify-center rounded-xl py-1.5 px-2"
+            >
+              <Text
+                numberOfLines={1}
+                style={{ color: mutedInk }}
+                className="text-[10px] font-bold"
+              >
+                {gapStyle === 'gapless' ? 'متصل بلا توقف' : 'وقفة 1ث'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
+
       {errorMsg ? (
         <Text
           style={{ color: '#C26D5B' }}
@@ -210,7 +343,7 @@ export function QuranPagePlayerBar({
                 onPress={() => setGapStyle('gapless')}
                 style={{
                   backgroundColor:
-                    gapStyle === 'gapless' ? accentSage : 'rgba(0,0,0,0.06)',
+                    gapStyle === 'gapless' ? accentSage : 'rgba(128,128,128,0.12)',
                 }}
                 className="flex-1 rounded-xl py-2 items-center"
               >
@@ -229,7 +362,7 @@ export function QuranPagePlayerBar({
                   backgroundColor:
                     gapStyle === 'pause_after_ayah'
                       ? accentGold
-                      : 'rgba(0,0,0,0.06)',
+                      : 'rgba(128,128,128,0.12)',
                 }}
                 className="flex-1 rounded-xl py-2 items-center"
               >
@@ -380,7 +513,7 @@ export function QuranPagePlayerBar({
                       style={{
                         backgroundColor: active
                           ? accentGold
-                          : 'rgba(0,0,0,0.07)',
+                          : 'rgba(128,128,128,0.12)',
                       }}
                       className="flex-1 rounded-xl py-2 items-center"
                     >
