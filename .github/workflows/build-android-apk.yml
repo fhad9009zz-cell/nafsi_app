@@ -6,7 +6,7 @@ on:
       profile:
         description: 'Build profile: preview (APK) or production (AAB)'
         required: true
-        default: 'preview'
+        default: 'production'
         type: choice
         options:
           - preview
@@ -15,6 +15,12 @@ on:
 jobs:
   build_android:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: "1"
+      CMAKE_BUILD_PARALLEL_LEVEL: "1"
+      EAS_SKIP_AUTO_FINGERPRINT: "1"
+      EAS_BUILD_NO_EXPO_GO_WARNING: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Verify EXPO_TOKEN secret
@@ -23,14 +29,29 @@ jobs:
             echo "ERROR: Please add EXPO_TOKEN in GitHub Repository Settings -> Secrets and variables -> Actions."
             exit 1
           fi
+      - name: Free disk space & enable 4GB swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          (sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096 status=none) && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile || true
+          free -h && df -h /
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22"
+          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - uses: android-actions/setup-android@v3
+          java-version: "17"
+      - name: Setup Android SDK & licenses
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          MGR=$(find "$SDK/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)
+          echo "$(dirname "$MGR")" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          yes | "$MGR" --licenses >/dev/null || true
+          yes | "$MGR" "platform-tools" >/dev/null || true
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
@@ -38,6 +59,8 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npx tsc --noEmit
       - name: Build Android Artifact Locally on CI
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ "${{ inputs.profile }}" = "production" ]; then
             npx eas-cli build --platform android --profile production --local --non-interactive --output nafsi-release.aab
@@ -50,3 +73,4 @@ jobs:
         with:
           name: nafsi-android-${{ inputs.profile }}
           path: nafsi-release.*
+          retention-days: 14
