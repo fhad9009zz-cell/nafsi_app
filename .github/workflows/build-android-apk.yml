@@ -54,7 +54,7 @@ jobs:
           yes | "$MGR" "platform-tools" >/dev/null || true
       - uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 28.2.0
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci --legacy-peer-deps
       - run: npx tsc --noEmit
