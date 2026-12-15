@@ -1,4 +1,4 @@
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Bell, MapPin, Play, ShieldAlert, ShieldCheck, Square, Volume2 } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -97,6 +97,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
     try {
       if (isPreviewPlaying) { stopPreviewSafely(); return; }
       useQuranAudioStore.getState().stopAudio();
+      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: 'doNotMix' }).catch(() => {});
       previewPlayer.replace(ADHAN_ASSETS[muezzin]);
       previewPlayer.volume = adhanVolume;
       await previewPlayer.seekTo(0);

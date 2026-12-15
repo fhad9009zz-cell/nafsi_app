@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
-import { getEveryAyahUrl, QURAN_RECITERS } from '@/lib/quranAudioTimings';
+import { getEveryAyahUrl, getSurahAudioBundle, QURAN_RECITERS, type AyahTimingPoint, type SurahAudioBundle } from '@/lib/quranAudioTimings';
 import { getAllSurahsMeta, getJuzStartPages, getSurahAyahs, getSurahMeta, getSurahPageRange } from '@/lib/quranDb';
 import type { QuranReciterId } from '@/types/quran';
 
@@ -20,6 +20,35 @@ export function resolveCacheReciterId(reciterId: QuranReciterId): QuranReciterId
 }
 function ayahFilePath(reciterId: QuranReciterId, surah: number, ayah: number): string {
   return `${CACHE_BASE}${reciterId}/${String(surah).padStart(3, '0')}${String(ayah).padStart(3, '0')}.mp3`;
+}
+
+const surahFilePath = (rec: QuranReciterId, s: number) => `${CACHE_BASE}${rec}/surah_${String(s).padStart(3, '0')}.mp3`;
+const surahJsonPath = (rec: QuranReciterId, s: number) => `${CACHE_BASE}${rec}/surah_${String(s).padStart(3, '0')}.json`;
+
+export async function getCachedSurahBundleAsync(reciterId: QuranReciterId, surah: number): Promise<SurahAudioBundle | null> {
+  if (Platform.OS === 'web' || !CACHE_BASE) return null;
+  try {
+    const eff = resolveCacheReciterId(reciterId); const mp3 = surahFilePath(eff, surah); const js = surahJsonPath(eff, surah);
+    const [mi, ji] = await Promise.all([FileSystem.getInfoAsync(mp3), FileSystem.getInfoAsync(js)]);
+    if (!mi.exists || (mi.size ?? 0) <= 10240 || !ji.exists) return null;
+    const parsed = JSON.parse(await FileSystem.readAsStringAsync(js)) as { timings?: AyahTimingPoint[] };
+    if (!Array.isArray(parsed.timings) || parsed.timings.length === 0) return null;
+    return { url: mp3, timings: parsed.timings, isTimed: true };
+  } catch { return null; }
+}
+
+async function tryDownloadFullSurahOffline(eff: QuranReciterId, surah: number): Promise<boolean> {
+  try {
+    if (await getCachedSurahBundleAsync(eff, surah)) return true;
+    const b = await getSurahAudioBundle(eff, surah);
+    if (!b?.isTimed || !b.timings.length || !b.url.startsWith('http')) return false;
+    const mp3 = surahFilePath(eff, surah); const js = surahJsonPath(eff, surah);
+    const dl = await FileSystem.downloadAsync(b.url, mp3);
+    const st = dl.status === 200 ? await FileSystem.getInfoAsync(mp3) : null;
+    if (!st || !st.exists || (st.size ?? 0) <= 10240) { await FileSystem.deleteAsync(mp3, { idempotent: true }).catch(() => {}); return false; }
+    await FileSystem.writeAsStringAsync(js, JSON.stringify({ timings: b.timings }));
+    return true;
+  } catch { return false; }
 }
 
 export async function getCachedAyahAudioUriAsync(reciterId: QuranReciterId, surah: number, ayah: number): Promise<string | null> {
@@ -64,7 +93,9 @@ export async function downloadSurahForOfflineAsync(reciterId: QuranReciterId, su
   const eff = resolveCacheReciterId(reciterId); cancelBatchDownload = false;
   try {
     await FileSystem.makeDirectoryAsync(`${CACHE_BASE}${eff}/`, { intermediates: true });
-    const ayahs = await getSurahAyahs(surah); let done = 0;
+    const ayahs = await getSurahAyahs(surah);
+    if (await tryDownloadFullSurahOffline(eff, surah)) { onProgress?.(ayahs.length, ayahs.length); return { ok: true, downloaded: ayahs.length, messageAr: `تم تنزيل ${getSurahMeta(surah).name} (ملف متصل نقي) للعمل أوفلاين ✓` }; }
+    let done = 0;
     for (const a of ayahs) {
       if (cancelBatchDownload) return { ok: false, downloaded: done, messageAr: `أُوقف التنزيل مؤقتاً عند الآية ${done} من ${ayahs.length} (يمكنك الاستكمال لاحقاً).` };
       if (!(await downloadSingleAyahStrict(eff, surah, a.ayah))) return { ok: false, downloaded: done, messageAr: 'انقطع الاتصال بالشبكة أثناء التنزيل؛ أعد المحاولة عند توفر الإنترنت.' };
@@ -82,7 +113,9 @@ export async function downloadSurahBatchForOfflineAsync(reciterId: QuranReciterI
   try {
     await FileSystem.makeDirectoryAsync(`${CACHE_BASE}${eff}/`, { intermediates: true });
     for (const surah of surahNumbers) {
+      if (cancelBatchDownload) return { ok: false, downloaded: doneAyahs, messageAr: `أُوقف التنزيل مؤقتاً (${doneAyahs}/${totalAyahs} آية) ويمكنك الاستكمال لاحقاً.` };
       const labelAr = getSurahMeta(surah).name; const ayahs = await getSurahAyahs(surah);
+      if (await tryDownloadFullSurahOffline(eff, surah)) { doneAyahs += ayahs.length; onProgress?.(doneAyahs, totalAyahs, surah, labelAr); continue; }
       for (const a of ayahs) {
         if (cancelBatchDownload) return { ok: false, downloaded: doneAyahs, messageAr: `أُوقف التنزيل مؤقتاً (${doneAyahs}/${totalAyahs} آية) ويمكنك الاستكمال لاحقاً.` };
         if (!(await downloadSingleAyahStrict(eff, surah, a.ayah))) return { ok: false, downloaded: doneAyahs, messageAr: `تعذر جلب ${labelAr} (آية ${a.ayah})؛ تحقق من الشبكة واستكمل لاحقاً.` };
@@ -99,10 +132,12 @@ export async function getReciterOfflineInventoryAsync(reciterId: QuranReciterId)
   try {
     const dir = `${CACHE_BASE}${eff}/`; const info = await FileSystem.getInfoAsync(dir);
     if (!info.exists) return { totalFiles: 0, surahCounts: {}, completedSurahs: [] };
-    const files = await FileSystem.readDirectoryAsync(dir); const surahCounts: Record<number, number> = {};
+    const files = await FileSystem.readDirectoryAsync(dir); const fSet = new Set(files); const surahCounts: Record<number, number> = {};
     for (const f of files) { const m = /^(\d{3})\d{3}\.mp3$/.exec(f); if (m) { const s = parseInt(m[1], 10); surahCounts[s] = (surahCounts[s] ?? 0) + 1; } }
+    for (const sm of getAllSurahsMeta()) { const pad = String(sm.number).padStart(3, '0'); if (fSet.has(`surah_${pad}.mp3`) && fSet.has(`surah_${pad}.json`)) surahCounts[sm.number] = sm.ayahCount; }
+    const totalAyahs = Object.values(surahCounts).reduce((a, b) => a + b, 0);
     const completedSurahs = getAllSurahsMeta().filter((s) => (surahCounts[s.number] ?? 0) >= s.ayahCount).map((s) => s.number);
-    return { totalFiles: files.length, surahCounts, completedSurahs };
+    return { totalFiles: Math.max(files.length, totalAyahs), surahCounts, completedSurahs };
   } catch { return { totalFiles: 0, surahCounts: {}, completedSurahs: [] }; }
 }
 
@@ -114,7 +149,7 @@ export async function getAllRecitersCacheCountsAsync(): Promise<Record<string, n
 }
 export async function getAudioCacheStatsAsync(reciterId: QuranReciterId): Promise<{ filesCount: number }> {
   if (Platform.OS === 'web') return { filesCount: 0 };
-  try { const dir = `${CACHE_BASE}${resolveCacheReciterId(reciterId)}/`; const info = await FileSystem.getInfoAsync(dir); return info.exists ? { filesCount: (await FileSystem.readDirectoryAsync(dir)).length } : { filesCount: 0 }; } catch { return { filesCount: 0 }; }
+  try { const dir = `${CACHE_BASE}${resolveCacheReciterId(reciterId)}/`; const info = await FileSystem.getInfoAsync(dir); return info.exists ? { filesCount: (await getReciterOfflineInventoryAsync(reciterId)).totalFiles } : { filesCount: 0 }; } catch { return { filesCount: 0 }; }
 }
 export async function clearReciterOfflineCacheAsync(reciterId: QuranReciterId): Promise<void> {
   if (Platform.OS === 'web') return;

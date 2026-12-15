@@ -4,6 +4,11 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.app.NotificationChannel
+import android.media.AudioAttributes
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
 class NafsiAlarmReceiver : BroadcastReceiver() {
@@ -28,9 +33,23 @@ class NafsiAlarmReceiver : BroadcastReceiver() {
           putExtra("soundName", intent.getStringExtra("soundName") ?: "adhan_makkah_haram")
           putExtra("volume", intent.getFloatExtra("volume", NafsiAlarmStore.getDefaultVolume(context)))
         }
-        ContextCompat.startForegroundService(context, svc)
+        val t = svc.getStringExtra("title") ?: "حان وقت الصلاة"
+        val b = svc.getStringExtra("body") ?: "حيّ على الصلاة"
+        val sn = svc.getStringExtra("soundName") ?: "adhan_makkah_haram"
+        runCatching { ContextCompat.startForegroundService(context, svc) }.onFailure { postFallbackAdhanNotification(context, t, b, sn) }
       }
     }
+  }
+  private fun postFallbackAdhanNotification(context: Context, title: String, body: String, soundName: String) {
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    val chId = "nafsi_adhan_fb_" + soundName
+    if (Build.VERSION.SDK_INT >= 26) {
+      val ch = NotificationChannel(chId, "تنبيه الأذان الاحتياطي", NotificationManager.IMPORTANCE_HIGH)
+      val resId = context.resources.getIdentifier(soundName, "raw", context.packageName)
+      if (resId != 0) ch.setSound(Uri.parse("android.resource://" + context.packageName + "/raw/" + soundName), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+      nm.createNotificationChannel(ch)
+    }
+    nm.notify(44092, NotificationCompat.Builder(context, chId).setSmallIcon(context.applicationInfo.icon).setContentTitle(title).setContentText(body).setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX).setAutoCancel(true).build())
   }
 }
 

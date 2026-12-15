@@ -13,7 +13,7 @@ export const IS_EXPO_GO =
   Boolean(Constants.expoVersion) ||
   Boolean((Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig);
 
-let activeLockPlayerId: string | null = null;
+let activeLockPlayer: AudioPlayer | null = null;
 
 export interface PreloadedAyahSlot {
   slot: 0 | 1;
@@ -68,14 +68,10 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
     albumTitle: 'تطبيق صحبة القرآن — القرآن الكريم',
   };
   try {
-    if (!rt.lockScreenOn || activeLockPlayerId !== player.id) {
-      player.setActiveForLockScreen(true, meta, {
-        showSeekForward: true, showSeekBackward: true,
-        seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10,
-      });
-      rt.lockScreenOn = true;
-      rt.lockScreenFailed = false;
-      activeLockPlayerId = player.id;
+    if (!rt.lockScreenOn || activeLockPlayer?.id !== player.id) {
+      if (activeLockPlayer && activeLockPlayer.id !== player.id) { try { activeLockPlayer.clearLockScreenControls(); } catch {} }
+      player.setActiveForLockScreen(true, meta, { showSeekForward: true, showSeekBackward: true, seekForwardIntervalSeconds: 10, seekBackwardIntervalSeconds: 10 });
+      rt.lockScreenOn = true; rt.lockScreenFailed = false; activeLockPlayer = player;
     } else {
       player.updateLockScreenMetadata(meta);
     }
@@ -86,14 +82,14 @@ let netCacheMs = 0; let netCacheVal = true;
 export async function isAudioNetOnlineAsync(): Promise<boolean> {
   if (Platform.OS === 'web') return true;
   if (Date.now() - netCacheMs < 8000) return netCacheVal;
-  try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 1100); const r = await fetch('https://everyayah.com/data/Alafasy_128kbps/001001.mp3', { method: 'HEAD', signal: c.signal }); clearTimeout(t); netCacheVal = r.ok; } catch { netCacheVal = false; }
+  try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 1800); const r = await fetch('https://cdn.mp3quran.net/audio/yasser-dosari/r1/001.mp3', { method: 'HEAD', signal: c.signal }); clearTimeout(t); netCacheVal = r.ok; } catch { netCacheVal = false; }
   netCacheMs = Date.now(); return netCacheVal;
 }
 
 export function clearAudioLockScreen(rt: EngineRuntime, player: AudioPlayer) {
   if (Platform.OS === 'web') return;
   rt.lockScreenOn = false;
-  activeLockPlayerId = null;
+  if (!activeLockPlayer || activeLockPlayer.id === player.id) activeLockPlayer = null;
   try { player.clearLockScreenControls(); } catch {}
 }
 

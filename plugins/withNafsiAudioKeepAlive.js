@@ -6,7 +6,7 @@ module.exports = function withNafsiAudioKeepAlive(config) {
     if (app?.service) {
       for (const svc of app.service) {
         if (svc.$?.['android:name'] === 'expo.modules.audio.service.AudioControlsService') {
-          svc.$['android:stopWithTask'] = 'false';
+          svc.$['android:stopWithTask'] = 'true';
           svc.$['android:exported'] = 'false';
         }
       }

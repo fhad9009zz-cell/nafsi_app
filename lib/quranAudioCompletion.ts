@@ -125,14 +125,17 @@ export function processAyahCompletion(params: {
     const pre = rt.preloaded;
     if (pre && pre.surah === curr.surah && pre.ayah === nextInSurah.ayah && pre.slot !== rt.activeSlot) {
       const oldSlot = rt.activeSlot;
-      try { players[oldSlot].pause(); } catch {}
+      if (latest.gapStyle !== 'gapless') try { players[oldSlot].pause(); } catch {}
       rt.activeSlot = pre.slot; rt.preloaded = null; rt.wasPlaying = false; rt.hasEnteredRange = false; rt.loadedUrl = pre.uri;
       rt.playSeq += 1; setActiveSlot(pre.slot);
       const nextPlayer = players[pre.slot];
       const launch = () => {
         if (rt.sessionSeq !== mySeq || !useQuranAudioStore.getState().isActive) return;
         rt.playStartedAtMs = Date.now();
+        applyPlayerPlaybackRate(nextPlayer, rt.playbackRate);
         try { nextPlayer.play(); } catch {}
+        if (latest.gapStyle === 'gapless') { setTimeout(() => { if (rt.sessionSeq === mySeq && rt.activeSlot !== oldSlot) try { players[oldSlot].pause(); } catch {} }, 45); }
+        else { try { players[oldSlot].pause(); } catch {} }
         latest.syncHostState({ activeAyah: nextInSurah, isPlaying: true });
         updateAudioLockScreen(rt, nextPlayer, nextInSurah, latest.reciterId);
         const afterNext = rt.surahAyahs.find((a) => a.ayah === nextInSurah.ayah + 1);

@@ -2,7 +2,7 @@
   "project": "صحبة القرآن (app.nafsi.serenity)",
   "bundleId": "app.nafsi.serenity",
   "sdk": "Expo 58 (~58.1.3) / React Native 0.88.2 / React 19.3.0 / TS ~6.0.3",
-  "last_verified_commit": "d26db607",
+  "last_verified_commit": "bb723166",
   "last_updated": "2026-12-15",
   "current_phase": 22,
   "build_and_publish_locked": false,
@@ -170,6 +170,12 @@
       "name": "إصلاح توقيت التثبيت وثبات سؤال الصلاة ومدير تحميل القراء أوفلاين وتصفير الجهاز الجديد (استعداد متجر سامسونج)",
       "status": "completed",
       "notes": "prayerPromptDb.ts (SQLite WAL) + trackingStartAtMs + preInstallSkippedPrayers + إزالة pending fallback وتعارض بطاقتي الظهر + QuranOfflineDownloadModal/quranAudioCache/useDualQuranAudioEngine أوفلاين + voiceReminder.ts + allowBackup=false + توحيد الورد 4 صفحات + resetAllLocalUserDataAsync + توثيق قاعدة المالك الصارمة."
+    },
+    {
+      "id": 22.1,
+      "name": "إصلاح التلاوة المتواصلة وتداخل الشريط والرسائل الأنيقة واستقرار خدمة الصوت",
+      "status": "completed",
+      "notes": "quranAudioTimings (16 reciters verified: Hudhaify 74, Maher 133, Husary Muallim qcom 12) + quranAudioCache full surah offline + useDualQuranAudioEngine/Completion/DualQueue + withNafsiAudioKeepAlive stopWithTask=true + QuranPagePlayerBar 2-row + NafsiConfirmModal (0 Alert.alert)."
     }
   ],
   "preview_apk_authorized_by_owner": true

@@ -1,6 +1,7 @@
 import { CheckCircle2, Download, KeyRound, ShieldCheck, Upload } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { NafsiConfirmModal } from '@/components/ui/NafsiConfirmModal';
 import { SettingsBottomSheet } from '@/components/settings/SettingsPrimitives';
 import { useNafsiTheme } from '@/constants/theme';
 import { exportEncryptedBackupAsync, exportLocalBackupAsync, importLocalBackupAsync, resetAllLocalUserDataAsync } from '@/lib/localBackup';
@@ -11,6 +12,7 @@ export function BackupAccountSheet({ visible, onClose }: { visible: boolean; onC
   const [passphrase, setPassphrase] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { setStatusMsg(e instanceof Error ? e.message : 'تعذر تنفيذ العملية.'); } finally { setBusy(false); } };
   return (
     <SettingsBottomSheet visible={visible} title="النسخ الاحتياطي ونقل البيانات" onClose={onClose}>
@@ -28,8 +30,9 @@ export function BackupAccountSheet({ visible, onClose }: { visible: boolean; onC
         <Pressable disabled={busy} onPress={() => void run(async () => { setStatusMsg((await exportLocalBackupAsync()) ? 'تم تصدير النسخة الاحتياطية بنجاح ✓' : 'المشاركة غير متاحة.'); })} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border py-2.5 items-center"><Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">تصدير نسخة احتياطية سريعة</Text></Pressable>
         <Pressable disabled={busy} onPress={() => void run(async () => { const rep = await verifyQuranDatabaseIntegrity(); setStatusMsg(rep.verified ? `سلامة المصحف مؤكدة ✓ (${rep.edition} • ${rep.surahCount} سورة • ${rep.ayahCount} آية)` : 'تعذر التحقق الكامل من عدد الآيات؛ أعد تشغيل التطبيق.'); })} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border py-2.5 flex-row items-center justify-center gap-2"><CheckCircle2 size={15} color={theme.sage} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">فحص سلامة نص المصحف</Text></Pressable>
       </View>
-      <Pressable disabled={busy} onPress={() => Alert.alert('تصفير بياناتي (جهاز جديد)', 'سيتم مسح سجلات الصلاة والأوراد والتسبيح والعلامات للبدء من الصفر كجهاز جديد تماماً (يمكنك تصدير نسخة احتياطية أولاً). هل أنت متأكد؟', [{ text: 'إلغاء', style: 'cancel' }, { text: 'نعم، صفّر البيانات', style: 'destructive', onPress: () => { void run(async () => { await resetAllLocalUserDataAsync(); setStatusMsg('تم تصفير كل البيانات والبدء كجهاز جديد بنجاح ✓'); }); } }])} style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border py-2.5 items-center mb-2"><Text style={{ color: theme.coral }} className="text-xs font-black">تصفير بياناتي (البدء كجهاز جديد)</Text></Pressable>
+      <Pressable disabled={busy} onPress={() => setResetConfirmOpen(true)} style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border py-2.5 items-center mb-2"><Text style={{ color: theme.coral }} className="text-xs font-black">تصفير بياناتي (البدء كجهاز جديد)</Text></Pressable>
       {statusMsg ? <Text style={{ color: theme.sage }} className="text-xs font-bold text-right leading-5">{statusMsg}</Text> : null}
+    <NafsiConfirmModal visible={resetConfirmOpen} title="تصفير بياناتي (جهاز جديد)" message="سيتم مسح سجلات الصلاة والأوراد والتسبيح والعلامات للبدء من الصفر كجهاز جديد تماماً (يمكنك تصدير نسخة احتياطية أولاً). هل أنت متأكد؟" confirmLabel="نعم، صفّر البيانات" tone="coral" iconKind="warn" colors={theme} onCancel={() => setResetConfirmOpen(false)} onConfirm={() => { setResetConfirmOpen(false); void run(async () => { await resetAllLocalUserDataAsync(); setStatusMsg('تم تصفير كل البيانات والبدء كجهاز جديد بنجاح ✓'); }); }} />
     </SettingsBottomSheet>
   );
 }

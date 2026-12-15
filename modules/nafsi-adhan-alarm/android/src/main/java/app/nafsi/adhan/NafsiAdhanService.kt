@@ -35,12 +35,14 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
   private var overlayView: View? = null
   private val mainHandler = Handler(Looper.getMainLooper())
   private var targetAudioVol = 1.0f
+  private var startedAtMs: Long = 0L
   private var initAlarmVol = -1; private var initRingVol = -1; private var initMusicVol = -1
 
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     activeInstance = this
+    startedAtMs = System.currentTimeMillis()
     val title = intent?.getStringExtra("title") ?: "حان وقت الصلاة"
     val body = intent?.getStringExtra("body") ?: "حيّ على الصلاة — تطبيق صحبة القرآن"
     val soundName = intent?.getStringExtra("soundName") ?: "adhan_makkah_haram"
@@ -73,8 +75,10 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
       .addAction(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi)
     if (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()) nb.setFullScreenIntent(uiPi, true)
     val notif = nb.build()
-    if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-    else startForeground(NOTIF_ID, notif)
+    runCatching {
+      if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+      else startForeground(NOTIF_ID, notif)
+    }.onFailure { nm.notify(NOTIF_ID, notif) }
     if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
       runCatching { uiPi.send() }.onFailure { runCatching { startActivity(uiIntent) } }
       mainHandler.postDelayed({
@@ -108,7 +112,8 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
     wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nafsi:AdhanWakeLock")?.apply { acquire(300_000L) }
     val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager; audioManager = am
-    val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    val useMediaFallback = (am?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 1) <= 0 && (am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0) > 0
+    val attrs = AudioAttributes.Builder().setUsage(if (useMediaFallback) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM).setContentType(if (useMediaFallback) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     if (Build.VERSION.SDK_INT >= 26 && am != null) {
       val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).setOnAudioFocusChangeListener(this).build()
       focusReq = req; am.requestAudioFocus(req)
@@ -118,7 +123,7 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
       val mp = MediaPlayer().apply { setAudioAttributes(attrs); isLooping = false; setOnCompletionListener { stopSelfAndCloseUi() } }
       if (resId != 0) resources.openRawResourceFd(resId).use { afd -> mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length) }
       else mp.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
-      val startVol = (ceilingVol * 0.2f).coerceIn(0.05f, ceilingVol); mp.setVolume(startVol, startVol); mp.prepare(); mp.start(); player = mp
+      val startVol = (ceilingVol * 0.55f).coerceIn(0.1f, ceilingVol); mp.setVolume(startVol, startVol); mp.prepare(); mp.start(); player = mp
       val h = Handler(Looper.getMainLooper()); fadeHandler = h
       for (step in 1..5) h.postDelayed({ val p = player ?: return@postDelayed; val v = (startVol + (ceilingVol - startVol) * (step / 5f)).coerceIn(0.05f, ceilingVol); runCatching { p.setVolume(v, v) } }, step * 450L)
     }.onFailure { stopSelfAndCloseUi() }
@@ -127,14 +132,14 @@ class NafsiAdhanService : Service(), AudioManager.OnAudioFocusChangeListener {
   private fun registerVolumeWatcher() {
     val am = audioManager ?: return
     initAlarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM); initRingVol = am.getStreamVolume(AudioManager.STREAM_RING); initMusicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-    val obs = object : ContentObserver(Handler(Looper.getMainLooper())) { override fun onChange(selfChange: Boolean) { val a = am.getStreamVolume(AudioManager.STREAM_ALARM); val r = am.getStreamVolume(AudioManager.STREAM_RING); val m = am.getStreamVolume(AudioManager.STREAM_MUSIC); if ((initAlarmVol > 0 && a < initAlarmVol) || (initRingVol > 0 && r < initRingVol) || (initMusicVol > 0 && m < initMusicVol)) stopSelfAndCloseUi() } }
+    val obs = object : ContentObserver(Handler(Looper.getMainLooper())) { override fun onChange(selfChange: Boolean) { if (System.currentTimeMillis() - startedAtMs < 900L) return; val a = am.getStreamVolume(AudioManager.STREAM_ALARM); val r = am.getStreamVolume(AudioManager.STREAM_RING); val m = am.getStreamVolume(AudioManager.STREAM_MUSIC); if ((initAlarmVol > 0 && a < initAlarmVol) || (initRingVol > 0 && r < initRingVol) || (initMusicVol > 0 && m < initMusicVol)) stopSelfAndCloseUi() } }
     volObserver = obs; contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, obs)
-    val vr = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { val prev = i?.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1) ?: -1; val cur = i?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1) ?: -1; if (prev >= 0 && cur >= 0 && cur < prev) stopSelfAndCloseUi() } }
+    val vr = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (System.currentTimeMillis() - startedAtMs < 900L) return; val st = i?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) ?: -1; if (st != AudioManager.STREAM_ALARM && st != AudioManager.STREAM_MUSIC && st != AudioManager.STREAM_RING) return; val prev = i?.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1) ?: -1; val cur = i?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1) ?: -1; if (prev >= 0 && cur >= 0 && cur < prev) stopSelfAndCloseUi() } }
     volReceiver = vr; runCatching { ContextCompat.registerReceiver(this, vr, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED) }
   }
 
   private fun stopSelfAndCloseUi() { removeOverlaySafe(); sendBroadcast(Intent(NafsiAlarmStore.ACTION_CLOSE_UI).setPackage(packageName)); stopSelf() }
-  override fun onAudioFocusChange(focusChange: Int) { if (focusChange == AudioManager.AUDIOFOCUS_LOSS || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) stopSelfAndCloseUi() }
+  override fun onAudioFocusChange(focusChange: Int) { if (focusChange == AudioManager.AUDIOFOCUS_LOSS) stopSelfAndCloseUi() }
   private fun releaseAudio() {
     mainHandler.removeCallbacksAndMessages(null); removeOverlaySafe()
     fadeHandler?.removeCallbacksAndMessages(null); fadeHandler = null

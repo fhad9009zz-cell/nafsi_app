@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.modules.Module
@@ -21,8 +22,20 @@ class NafsiAdhanAlarmModule : Module() {
     AsyncFunction("cancelAllAlarms") { NafsiAlarmStore.cancelAll(ctx) }
     AsyncFunction("stopActiveAdhan") { NafsiAdhanService.stopNow(ctx) }
     AsyncFunction("triggerTestAlarm") { delaySec: Int, title: String, body: String, soundName: String, _: String? ->
-      val obj = JSONObject().put("triggerAtMs", System.currentTimeMillis() + delaySec.coerceAtLeast(2) * 1000L).put("title", title).put("body", body).put("soundName", soundName)
-      NafsiAlarmStore.scheduleOne(ctx, 999, obj)
+      val safeDelay = delaySec.coerceAtLeast(2)
+      val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+      val canExact = Build.VERSION.SDK_INT < 31 || (am?.canScheduleExactAlarms() ?: false)
+      if (canExact) {
+        val obj = JSONObject().put("triggerAtMs", System.currentTimeMillis() + safeDelay * 1000L).put("title", title).put("body", body).put("soundName", soundName)
+        NafsiAlarmStore.scheduleOne(ctx, 999, obj)
+      } else {
+        val appCtx = ctx.applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({
+          val svc = Intent(appCtx, NafsiAdhanService::class.java).apply { putExtra("title", title); putExtra("body", body); putExtra("soundName", soundName); putExtra("volume", NafsiAlarmStore.getDefaultVolume(appCtx)) }
+          runCatching { ContextCompat.startForegroundService(appCtx, svc) }.onFailure { runCatching { appCtx.startService(svc) } }
+        }, safeDelay * 1000L)
+        true
+      }
     }
     AsyncFunction("getDiagnostics") {
       val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager

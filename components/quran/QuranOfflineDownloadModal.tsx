@@ -1,6 +1,7 @@
 import { CheckCircle2, Download, Pause, Search, Trash2, Volume2, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { NafsiConfirmModal } from '@/components/ui/NafsiConfirmModal';
 import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
   clearReciterOfflineCacheAsync, DAILY_OFFLINE_SURAHS, downloadSurahBatchForOfflineAsync,
@@ -30,6 +31,7 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
   const [freeMb, setFreeMb] = useState<number | null>(null);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [progressText, setProgressText] = useState<string | null>(null);
+  const [confirmKind, setConfirmKind] = useState<'delete' | 'full_quran' | null>(null);
 
   const allSurahs = useMemo(() => getAllSurahsMeta(), []);
   const filteredSurahs = useMemo(() => filterSurahsSmart(allSurahs, query), [allSurahs, query]);
@@ -54,12 +56,7 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
     const res = await downloadSurahBatchForOfflineAsync(dlReciter, surahs, (d, t, _s, sName) => setProgressText(`${label} (${sName}): ${d} / ${t} آية`));
     setBusyLabel(null); setProgressText(res.messageAr); void refreshStats(dlReciter);
   };
-  const askDeleteReciter = () => {
-    Alert.alert('حذف محفوظات هذا القارئ', 'سيتم حذف التلاوات المحمّلة لهذا القارئ فقط لتوفير المساحة، دون المساس بباقي القراء.', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'حذف', style: 'destructive', onPress: () => { void clearReciterOfflineCacheAsync(dlReciter).then(() => { setProgressText('تم مسح محفوظات القارئ بنجاح.'); void refreshStats(dlReciter); }); } },
-    ]);
-  };
+  const askDeleteReciter = () => setConfirmKind('delete');
 
   return (
     <View className="gap-3">
@@ -148,12 +145,21 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
             <Text style={{ color: theme.gold }} className="text-xs font-black">تنزيل جزء عمّ كاملاً (37 سورة: النبأ ← الناس)</Text>
             <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">ممتاز للصلاة والأطفال والحفظ السريع بدون إنترنت.</Text>
           </Pressable>
-          <Pressable disabled={busyLabel !== null} onPress={() => { Alert.alert('تنزيل المصحف كاملاً (6236 آية)', 'يتطلب تنزيل المصحف كاملاً بصوت القارئ المختار نحو 500–900 MB عبر Wi-Fi ويمكنك الإيقاف والاستكمال بأي وقت.', [{ text: 'إلغاء', style: 'cancel' }, { text: 'بدء التنزيل', onPress: () => { void runBatch(Array.from({ length: 114 }, (_, i) => i + 1), 'المصحف كاملاً'); } }]); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3.5 items-end gap-1">
+          <Pressable disabled={busyLabel !== null} onPress={() => setConfirmKind('full_quran')} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3.5 items-end gap-1">
             <Text style={{ color: theme.textPrimary }} className="text-xs font-black">تنزيل المصحف كاملاً (114 سورة)</Text>
             <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">يعمل المصحف كله أوفلاين بصوت القارئ الذي اخترته 100%.</Text>
           </Pressable>
         </View>
       )}
+      <NafsiConfirmModal
+        visible={confirmKind !== null}
+        title={confirmKind === 'delete' ? 'حذف محفوظات هذا القارئ' : 'تنزيل المصحف كاملاً (6236 آية)'}
+        message={confirmKind === 'delete' ? 'سيتم حذف التلاوات المحمّلة لهذا القارئ فقط لتوفير المساحة، دون المساس بباقي القراء.' : 'يتطلب تنزيل المصحف كاملاً بصوت القارئ المختار نحو 500–900 MB عبر Wi-Fi ويمكنك الإيقاف والاستكمال بأي وقت.'}
+        confirmLabel={confirmKind === 'delete' ? 'حذف' : 'بدء التنزيل'}
+        tone={confirmKind === 'delete' ? 'coral' : 'gold'} iconKind={confirmKind === 'delete' ? 'trash' : 'download'} colors={theme}
+        onCancel={() => setConfirmKind(null)}
+        onConfirm={() => { const k = confirmKind; setConfirmKind(null); if (k === 'delete') void clearReciterOfflineCacheAsync(dlReciter).then(() => { setProgressText('تم مسح محفوظات القارئ بنجاح.'); void refreshStats(dlReciter); }); else void runBatch(Array.from({ length: 114 }, (_, i) => i + 1), 'المصحف كاملاً'); }}
+      />
     </View>
   );
 }

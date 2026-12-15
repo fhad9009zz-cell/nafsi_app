@@ -61,7 +61,7 @@ function RootNavigatorShell() {
     setNotificationNavigationHandler((route, params) => { try { router.push({ pathname: route as never, ...(params ? { params } : {}) } as never); } catch {} });
     const unsubscribeNotifResp = initInteractiveNotificationListener();
     const dbWarmTimer = setTimeout(() => {
-      void ensureQuranDatabaseReady();
+      void ensureQuranDatabaseReady().catch(() => {});
       void syncAutoLocationIfPermittedAsync().catch(() => {});
       void registerTaskInteractiveCategoriesAsync().catch(() => {});
       void rescheduleIfPermittedSilentAsync().catch(() => {});

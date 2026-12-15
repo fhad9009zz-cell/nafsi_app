@@ -1,7 +1,8 @@
 import { Plus } from 'lucide-react-native';
 import { QuranOfflineManagerView } from '@/components/quran/QuranOfflineDownloadModal';
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { NafsiConfirmModal } from '@/components/ui/NafsiConfirmModal';
 import { QuranHifzQuizCard } from '@/components/quran/QuranHifzQuizCard';
 import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
@@ -37,6 +38,7 @@ export function QuranSrsOfflineTab(p: Props) {
   const dueCards = p.cards.filter((c) => c.nextReviewMs <= now);
   const [freeMb, setFreeMb] = useState<number | null>(null);
   const [showAllSurahs, setShowAllSurahs] = useState(false);
+  const [wifiConfirm, setWifiConfirm] = useState<{ surah: number; labelAr: string } | null>(null);
   useEffect(() => { void getDeviceFreeSpaceBytesAsync().then((b) => setFreeMb(typeof b === 'number' ? Math.round(b / 1048576) : null)); }, [p.cachedCount]);
   const allSurahs: readonly { surah: number; labelAr: string }[] = showAllSurahs
     ? Array.from({ length: 114 }, (_, i) => ({ surah: i + 1, labelAr: getSurahMeta(i + 1).name }))
@@ -62,17 +64,7 @@ export function QuranSrsOfflineTab(p: Props) {
     p.onRefresh();
   };
 
-  const handleDownloadPress = (surah: number, labelAr: string) => {
-    if (p.wifiOnly) {
-      Alert.alert(
-        'تنزيل عبر Wi-Fi فقط',
-        `تم تفعيل خيار حماية باقة الجوال لتنزيل ${labelAr}. تأكد من اتصالك بشبكة Wi-Fi الآن ثم تابع التنزيل.`,
-        [{ text: 'إلغاء', style: 'cancel' }, { text: 'متابعة التنزيل', onPress: () => { void startDownload(surah); } }]
-      );
-      return;
-    }
-    void startDownload(surah);
-  };
+  const handleDownloadPress = (surah: number, labelAr: string) => { if (p.wifiOnly) { setWifiConfirm({ surah, labelAr }); return; } void startDownload(surah); };
 
   if (p.mode === 'srs') {
     return (
@@ -112,5 +104,10 @@ export function QuranSrsOfflineTab(p: Props) {
     );
   }
 
-  return <QuranOfflineManagerView onChanged={p.onRefresh} />;
+  return (
+    <>
+      <QuranOfflineManagerView onChanged={p.onRefresh} />
+      <NafsiConfirmModal visible={wifiConfirm !== null} title="تنزيل عبر Wi-Fi فقط" message={`تم تفعيل خيار حماية باقة الجوال لتنزيل ${wifiConfirm?.labelAr ?? ''}. تأكد من اتصالك بشبكة Wi-Fi الآن ثم تابع التنزيل.`} confirmLabel="متابعة التنزيل" tone="sage" iconKind="download" colors={theme} onCancel={() => setWifiConfirm(null)} onConfirm={() => { const t = wifiConfirm; setWifiConfirm(null); if (t) void startDownload(t.surah); }} />
+    </>
+  );
 }
