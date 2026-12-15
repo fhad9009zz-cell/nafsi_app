@@ -1,4 +1,4 @@
-const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
+const { withAndroidManifest, withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
 function upsertGradleProp(props, key, value) {
   const idx = props.findIndex((p) => p.type === 'property' && p.key === key);
@@ -34,5 +34,10 @@ module.exports = function withNafsi16KbAndRelease(config) {
     return cfg;
   });
 
+  config = withAndroidManifest(config, (cfg) => {
+    const app = cfg.modResults.manifest.application?.[0];
+    if (app?.$) { app.$['android:allowBackup'] = 'false'; app.$['android:fullBackupContent'] = 'false'; }
+    return cfg;
+  });
   return config;
 };

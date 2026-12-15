@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Speech from 'expo-speech';
 import { VoiceQuality } from 'expo-speech';
+import { Asset } from 'expo-asset';
 import { Platform } from 'react-native';
 import { registerExternalAudioStopper, useQuranAudioStore } from '@/store/useQuranAudioStore';
 
@@ -35,6 +36,7 @@ export interface VoiceReminderOptions {
   onError?: (error: Error) => void;
 }
 
+const OFFLINE_CHIME_MOD = require('../assets/sounds/nafsi_adhan_chime.wav');
 const IS_EXPO_GO_VOICE = Constants.executionEnvironment === 'storeClient';
 
 function cleanupAudioPlayer() {
@@ -51,8 +53,7 @@ function cleanupAudioPlayer() {
 }
 
 export async function initArabicTtsVoiceAsync(): Promise<string | undefined> {
-  if (voiceLookupAttempted) return cachedArabicVoiceId;
-  voiceLookupAttempted = true;
+  if (voiceLookupAttempted && cachedArabicVoiceId) return cachedArabicVoiceId;
   try {
     const voices = await Speech.getAvailableVoicesAsync();
     const arabicVoices = voices.filter((v) => v.language?.toLowerCase().startsWith('ar'));
@@ -63,6 +64,7 @@ export async function initArabicTtsVoiceAsync(): Promise<string | undefined> {
       arabicVoices.find((v) => v.language.toLowerCase() === 'ar-sa') ??
       arabicVoices[0];
     cachedArabicVoiceId = preferred?.identifier;
+    if (cachedArabicVoiceId) voiceLookupAttempted = true;
     return cachedArabicVoiceId;
   } catch {
     return undefined;
@@ -141,6 +143,12 @@ export async function speakTaskReminderAsync(textAr: string, options: VoiceRemin
     registerExternalAudioStopper(() => { void stopVoiceReminderAsync(); });
     if (Platform.OS !== 'web') await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: !IS_EXPO_GO_VOICE, interruptionMode: 'duckOthers' }).catch(() => {});
     const voiceId = await initArabicTtsVoiceAsync();
+    if (!voiceId && Platform.OS !== 'web') {
+      const a = Asset.fromModule(OFFLINE_CHIME_MOD); if (!a.localUri) await a.downloadAsync().catch(() => {});
+      const p = createAudioPlayer({ uri: a.localUri ?? a.uri }); p.volume = typeof options.volume === 'number' ? Math.max(0, Math.min(1, options.volume)) : 1;
+      activeVoicePlayer = p; activeSub = p.addListener('playbackStatusUpdate', (st) => { if ((st as { didJustFinish?: boolean }).didJustFinish) { cleanupAudioPlayer(); options.onDone?.(); } });
+      p.play(); return true;
+    }
     Speech.speak(safeText, {
       language: 'ar-SA',
       voice: voiceId,

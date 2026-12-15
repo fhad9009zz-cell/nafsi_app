@@ -20,6 +20,7 @@ import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
 import { computePropheticDaySnapshot } from '@/lib/propheticTimeEngine';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
+import { usePrayerStreakStore } from '@/store/usePrayerStreakStore';
 
 function PermRow({ icon, title, sub, ok, actionLabel, onPress, theme }: {
   icon: React.ReactNode; title: string; sub: string; ok: boolean; actionLabel: string; onPress: () => void; theme: ReturnType<typeof useNafsiTheme>;
@@ -64,14 +65,15 @@ export default function WelcomeScreen() {
   const cityLabel = locationMode === 'auto_once' && customCityLabel ? customCityLabel : `${activeCity.nameAr} (${activeCity.countryAr})`;
   const exactOk = Platform.OS === 'ios' ? (!r.alarmKitSupported || r.alarmKitAuthorized) : r.exactAlarmGranted;
   const tap = () => { if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
-  const finishToHome = () => { setWizardActive(false); useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true }); router.replace('/(tabs)'); };
+  const lockInstallTimestamp = () => { const p = useAppPrefsStore.getState(); const now = new Date(); const s = computePropheticDaySnapshot(useNafsiStore.getState().selectedCityId, now, { customCoords: p.locationMode === 'auto_once' ? p.customCoords : null, calculationMethod: p.calculationMethod, asrJuristic: p.asrJuristic, highLatitudeRule: p.highLatitudeRule, manualMinuteOffsets: p.manualMinuteOffsets, hijriDayOffset: p.hijriDayOffset }); const pt = s.prayerTimes; usePrayerStreakStore.getState().ensureTrackingStarted(s.gregorianDateKey, now.getTime(), { fajr: pt.sunrise.getTime(), dhuhr: pt.asr.getTime(), asr: pt.maghrib.getTime(), maghrib: pt.isha.getTime(), isha: pt.fajr.getTime() + 86_400_000 }); };
+  const finishToHome = () => { setWizardActive(false); lockInstallTimestamp(); useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true }); router.replace('/(tabs)'); };
   const totalPerms = Platform.OS === 'android' ? 5 : 2;
   const grantedPerms = [r.notificationsGranted, exactOk, ...(Platform.OS === 'android' ? [r.overlayGranted, r.batteryOptimizationIgnored, r.fullScreenIntentGranted] : [])].filter(Boolean).length;
   const allPermsOk = grantedPerms === totalPerms;
   const attemptedSettingsRef = React.useRef<Record<string, boolean>>({});
   const advanceNextMissingPermission = async () => {
-    if (!r.notificationsGranted) { await r.requestNotificationsOnly(); }
-    if (!exactOk) { await r.requestExactAlarmOnly(); }
+    if (!r.notificationsGranted) { await r.requestNotificationsOnly(); return; }
+    if (!exactOk) { await r.requestExactAlarmOnly(); return; }
     if (Platform.OS === 'android') {
       if (!r.overlayGranted && !attemptedSettingsRef.current.overlay) { attemptedSettingsRef.current.overlay = true; await r.openOverlaySettings(); return; }
       if (!r.batteryOptimizationIgnored && !attemptedSettingsRef.current.battery) { attemptedSettingsRef.current.battery = true; await r.openBatteryOptimizationSettings(); return; }

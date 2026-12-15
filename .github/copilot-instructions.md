@@ -3,7 +3,7 @@
 دستور ووصية تطبيق «صحبة القرآن» الشاملة الكاملة (2026 Constitution)
 0. بروتوكول الوعي ومنع التخمين والتحديث الإلزامي
 • منع التخمين نهائياً: تحقّق فعلياً من الكود والأصول وتوقيعات node_modules بأمر node قصير قبل أي تعديل أو حكم.
-• إرسال الوصية في المحادثة دائماً: أرفق في كل رد بالمحادثة نسخة محدّثة من الوصية وآخر حالة مُنجزة في صندوق ظاهر بزر Copy تحسباً لانقطاع الاشتراك.
+• إرسال الوصية في المحادثة دائماً (قاعدة المالك الصارمة): أرفق في كل رد بالمحادثة نسخة محدّثة من الوصية في صندوق ظاهر بزر Copy تحوي: كل المشكلات ومطالب المالك، وش خلصت بالضبط، وايش ما خلصت/خليت، ونسبة الإنجاز والمتبقي (%)، مع تحديث ملفات الحالة بالمستودع في كل خطوة.
 • الاستلام والتسليم: اقرأ عند البدء AGENTS.md ثم .ai/state.json و.ai/decisions.md وHANDOFF.md وTASKS.md وNAFSI_MASTER_2026.md؛ وقبل التسليم حدّثها، وإذا عدّلت AGENTS.md شغّل node scripts/sync-rules.mjs لمزامنة (CLAUDE.md, GEMINI.md, .cursorrules, .cursor/rules/nafsi.mdc, .github/copilot-instructions.md)، ثم افحص دائماً بـ node scripts/verify-handoff.mjs وnode scripts/audit-app.mjs.
 1. فكرة التطبيق وهويته والمكدس الفعلي
 • الهوية والاسم التجاري: الاسم التجاري المعتمد من المالك هو «صحبة القرآن» (وصيغة المتاجر المركّبة: «صحبة القرآن: القرآن والأذان والتزكية») مع الإبقاء التقني على معرّف الحزمة app.nafsi.serenity.
@@ -27,6 +27,7 @@
 ◦ iOS: ملفات تنبيه .wav/.caf أقل من 30 ثانية لـ expo-notifications لتجنب قطع النظام، وتكامل AlarmKit لـ iOS 26+ لإيقاظ النائم في الوضع الصامت، مع بديل timeSensitive للنسخ الأقدم.
 ◦ توافق الهواتف والبطارية: ترقية OemAdhanGuideModal إلى «تشخيص جاهزية الأذان» (إشعارات، منبه دقيق، استثناء بطارية، عدم إزعاج، وإرشادات Xiaomi/Samsung/Huawei/OPPO/Vivo/Tecno) مع زر «اختبار الأذان الآن».
 • الأنظمة الأساسية المستقرة: تبويب «نفسي» (المحاكي الحي لليوم النبوي بسبع محطات، الصلوات المتلاشية يومياً، شريط الورد المتلاشي، ضابط المؤقت الشرعي، والمحرك الاستباقي الموحد)، قسم الصدقات (/sadaqah)، والنطق العربي عبر المسار الصوتي الهجين (expo-audio مع احتياطي expo-speech)، تبويب «القرآن» (nafsi_quran_v2.db WAL+LRU بـ singleton init، useDualQuranAudioEngine مع setActiveForLockScreen لمنع توقف الخلفية بعد 3 دقائق، tajweed.tsx)، تبويب «الاكتشاف» بفروعه الـ 7 وبطاقة خطة الختمة والورد اليومي، تبويب «سؤال وجواب» الأوفلاين مع المشاهد الشعاعية، وتبويب «أنا» (BiometricLockGate, localBackup, 10 ثيمات).
+• تحديث المرحلة 22 (الجاهزية الشاملة 2026 لمتجر سامسونج والمتاجر المجانية): prayerPromptDb.ts (SQLite WAL متزامن لإجابات الصلاة والبطاقات)، ضبط trackingStartAtMs وpreInstallSkippedPrayers في usePrayerStreakStore لمنع احتساب صلوات سبقت التثبيت، إزالة تعارض بطاقتي الصلاة وسقوط pending في propheticDayEval.ts، مدير تحميل القراء/السور/الأجزاء أوفلاين باختيار المستخدم (QuranOfflineDownloadModal.tsx)، تحسين المحرك أوفلاين وvoiceReminder.ts، منع النسخ التلقائي android:allowBackup="false"، توحيد الورد الافتراضي (4 صفحات)، وخيار تصفير بياناتي في BackupAccountSheet.tsx.
 • الحالة والتنظيف والقفل والمؤجل: قاعدة Zustand 5 قراءة القيم البدائية فقط مع useMemo/useShallow؛ البناء والنشر مقفلان (build_and_publish_locked: false) حتى أمر المالك بعد استكمال: الاسم النهائي، SMTP، إعداد Confirm email/OTP في Supabase، google-services.json/GoogleService-Info.plist، مفاتيح Apple/HMS/Passkeys، ورابط سياسة الخصوصية والحذف العام.
 4. قيود Termux والتنفيذ
 • bash --norc --noediting + PS2='' + Paste، بحد <= 6 صناديق و<= 105 أسطر، ومنع /tmp/ وset -e وgit log بدون --no-pager.

@@ -3,8 +3,8 @@
   "bundleId": "app.nafsi.serenity",
   "sdk": "Expo 58 (~58.1.3) / React Native 0.88.2 / React 19.3.0 / TS ~6.0.3",
   "last_verified_commit": "d26db607",
-  "last_updated": "2026-12-14",
-  "current_phase": 21,
+  "last_updated": "2026-12-15",
+  "current_phase": 22,
   "build_and_publish_locked": false,
   "phases": [
     {
@@ -164,6 +164,12 @@
       "id": 21,
       "name": "تجهيز الإطلاق الرسمي للمتاجر (تنظيف الحزم، التظليل المخصص، والروابط القانونية)",
       "status": "completed"
+    },
+    {
+      "id": 22,
+      "name": "إصلاح توقيت التثبيت وثبات سؤال الصلاة ومدير تحميل القراء أوفلاين وتصفير الجهاز الجديد (استعداد متجر سامسونج)",
+      "status": "completed",
+      "notes": "prayerPromptDb.ts (SQLite WAL) + trackingStartAtMs + preInstallSkippedPrayers + إزالة pending fallback وتعارض بطاقتي الظهر + QuranOfflineDownloadModal/quranAudioCache/useDualQuranAudioEngine أوفلاين + voiceReminder.ts + allowBackup=false + توحيد الورد 4 صفحات + resetAllLocalUserDataAsync + توثيق قاعدة المالك الصارمة."
     }
   ],
   "preview_apk_authorized_by_owner": true

@@ -19,6 +19,8 @@ import { MAX_ARABIC_FONT_SCALE } from '@/lib/deviceCapability';
 import { startProactiveEngineLifecycle } from '@/lib/proactiveEngine';
 import { ensureQuranDatabaseReady } from '@/lib/quranDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
+import { usePrayerStreakStore } from '@/store/usePrayerStreakStore';
 
 if (Platform.OS !== 'web' && !I18nManager.isRTL) {
   I18nManager.allowRTL(true);
@@ -34,13 +36,17 @@ function RootNavigatorShell() {
   const theme = useNafsiTheme();
   const router = useRouter();
   const [fontsLoaded, fontError] = useFonts({ UthmanicHafs: require('../assets/fonts/UthmanicHafs.ttf') });
-  const [prefsReady, setPrefsReady] = useState(() => useAppPrefsStore.persist.hasHydrated());
+  const [prefsReady, setPrefsReady] = useState(() => useAppPrefsStore.persist.hasHydrated() && usePrayerStreakStore.persist.hasHydrated() && useNafsiStore.persist.hasHydrated());
   const startupPermissionsDone = useAppPrefsStore((s) => s.startupPermissionsDone);
   const welcomeRedirectedRef = React.useRef(false);
 
   useEffect(() => {
-    if (useAppPrefsStore.persist.hasHydrated()) { setPrefsReady(true); return; }
-    return useAppPrefsStore.persist.onFinishHydration(() => setPrefsReady(true));
+    const check = () => { if (useAppPrefsStore.persist.hasHydrated() && usePrayerStreakStore.persist.hasHydrated() && useNafsiStore.persist.hasHydrated()) setPrefsReady(true); };
+    check();
+    const u1 = useAppPrefsStore.persist.onFinishHydration(check);
+    const u2 = usePrayerStreakStore.persist.onFinishHydration(check);
+    const u3 = useNafsiStore.persist.onFinishHydration(check);
+    return () => { u1?.(); u2?.(); u3?.(); };
   }, []);
 
   useEffect(() => {

@@ -9,6 +9,7 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
+  componentStack: string;
 }
 
 export class ErrorBoundary extends Component<
@@ -20,6 +21,7 @@ export class ErrorBoundary extends Component<
     this.state = {
       hasError: false,
       errorMessage: '',
+      componentStack: '',
     };
   }
 
@@ -27,15 +29,17 @@ export class ErrorBoundary extends Component<
     return {
       hasError: true,
       errorMessage: error.message || 'حدث خلل غير متوقع في عرض هذه الواجهة.',
+      componentStack: '',
     };
   }
 
-  componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
+  componentDidCatch(_error: Error, errorInfo: ErrorInfo): void {
+    if (errorInfo?.componentStack) this.setState({ componentStack: errorInfo.componentStack.split("\n").slice(0, 4).join(" ") });
     // حارس المعالجة الذاتية يعزل الخلل ليحفظ استقرار باقي التطبيق
   }
 
   private handleRecover = (): void => {
-    this.setState({ hasError: false, errorMessage: '' });
+    this.setState({ hasError: false, errorMessage: '', componentStack: '' });
   };
 
   render(): ReactNode {
@@ -59,7 +63,7 @@ export class ErrorBoundary extends Component<
                   className="text-xs text-slate-500 dark:text-slate-400 text-center"
                   numberOfLines={3}
                 >
-                  {this.state.errorMessage}
+                  {this.state.errorMessage}{this.state.componentStack ? `\n${this.state.componentStack}` : ""}
                 </Text>
               </View>
             ) : null}

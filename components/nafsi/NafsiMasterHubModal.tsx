@@ -37,6 +37,8 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
   const logsByDate = usePrayerStreakStore((s) => s.logsByDate);
   const excuseDates = usePrayerStreakStore((s) => s.excuseDates);
   const trackingStartDateKey = usePrayerStreakStore((s) => s.trackingStartDateKey);
+  const trackingStartAtMs = usePrayerStreakStore((s) => s.trackingStartAtMs);
+  const preInstallSkippedPrayers = usePrayerStreakStore((s) => s.preInstallSkippedPrayers);
   const manualQadaQueue = usePrayerStreakStore((s) => s.manualQadaQueue);
   const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
   const onTimeStreak = usePrayerStreakStore((s) => s.onTimeStreakDays);
@@ -50,8 +52,8 @@ export function NafsiMasterHubModal({ visible, initialSection = 'hub', theme, sn
   const startMap: Record<DailyPrayerKey, number> = { fajr: pt.fajr.getTime(), dhuhr: pt.dhuhr.getTime(), asr: pt.asr.getTime(), maghrib: pt.maghrib.getTime(), isha: pt.isha.getTime() };
   const endMap: Record<DailyPrayerKey, number> = { fajr: pt.sunrise.getTime(), dhuhr: pt.asr.getTime(), asr: pt.maghrib.getTime(), maghrib: pt.isha.getTime(), isha: pt.fajr.getTime() + 86_400_000 };
   const pendingQada = useMemo(() => computePendingQadaPrayers({
-    logsByDate, excuseDates, trackingStartDateKey, manualQadaQueue, todayKey: snapshot.gregorianDateKey, prayerEndTimesMs: endMap, nowMs, isExcuseMode,
-  }), [logsByDate, excuseDates, trackingStartDateKey, manualQadaQueue, snapshot.gregorianDateKey, pt.sunrise.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), pt.fajr.getTime(), nowMs, isExcuseMode]);
+    logsByDate, excuseDates, trackingStartDateKey, trackingStartAtMs, preInstallSkippedPrayers, manualQadaQueue, todayKey: snapshot.gregorianDateKey, prayerEndTimesMs: endMap, nowMs, isExcuseMode, todayFajrMs: pt.fajr.getTime(),
+  }), [logsByDate, excuseDates, trackingStartDateKey, trackingStartAtMs, preInstallSkippedPrayers, manualQadaQueue, snapshot.gregorianDateKey, pt.sunrise.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), pt.fajr.getTime(), nowMs, isExcuseMode]);
   const todayRec = logsByDate[snapshot.gregorianDateKey];
 
   return (

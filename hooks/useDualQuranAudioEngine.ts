@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { LogBox, Platform } from 'react-native';
 import { processAyahCompletion } from '@/lib/quranAudioCompletion';
 import { getCachedAyahAudioUriAsync, prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
-import { clearAudioLockScreen, IS_EXPO_GO, prepareStandbyAyah, updateAudioLockScreen, type EngineRuntime } from '@/lib/quranAudioDualQueue';
+import { getBundledOfflineAyahUriAsync } from '@/lib/quranOfflineAssets';
+import { clearAudioLockScreen, isAudioNetOnlineAsync, IS_EXPO_GO, prepareStandbyAyah, updateAudioLockScreen, type EngineRuntime } from '@/lib/quranAudioDualQueue';
 import { getEveryAyahUrl, getReciterMeta, getSurahAudioBundle } from '@/lib/quranAudioTimings';
 import { getAyahNeighbor, getSurahAyahs } from '@/lib/quranDb';
 import { stopExternalAudioPreview, useQuranAudioStore } from '@/store/useQuranAudioStore';
@@ -56,7 +57,9 @@ export function useDualQuranAudioEngine() {
       const meta = getReciterMeta(reciterId);
       const cachedUri = await getCachedAyahAudioUriAsync(reciterId, targetSurah, ayahObj.ayah);
       if (rt.sessionSeq !== mySeq) return;
-      const preferStream = !fastSingle && store.mode === 'continuous' && !cachedUri && Boolean(meta.qcomId);
+      const netOk = cachedUri ? true : await isAudioNetOnlineAsync();
+      if (rt.sessionSeq !== mySeq) return;
+      const preferStream = netOk && !fastSingle && store.mode === 'continuous' && !cachedUri && Boolean(meta.qcomId);
       if (preferStream) {
         if (rt.surah !== targetSurah || rt.reciterId !== reciterId || !rt.bundle) rt.bundle = await getSurahAudioBundle(reciterId, targetSurah);
         if (rt.sessionSeq !== mySeq) return;
@@ -74,9 +77,13 @@ export function useDualQuranAudioEngine() {
         }
       }
 
-      const uri = cachedUri ?? getEveryAyahUrl(reciterId, targetSurah, ayahObj.ayah);
-      if (!cachedUri && uri) void prefetchAyahAudioAsync(reciterId, targetSurah, ayahObj.ayah).catch(() => {});
-      if (!uri || rt.sessionSeq !== mySeq) { if (rt.sessionSeq === mySeq) store.syncHostState({ isLoading: false, isPlaying: false, errorMsg: 'تعذر جلب التلاوة.' }); return; }
+      const bundledUri = !cachedUri && !netOk ? await getBundledOfflineAyahUriAsync(targetSurah, ayahObj.ayah) : null;
+      const uri = cachedUri ?? (netOk ? getEveryAyahUrl(reciterId, targetSurah, ayahObj.ayah) : bundledUri);
+      if (!cachedUri && netOk && uri) void prefetchAyahAudioAsync(reciterId, targetSurah, ayahObj.ayah).catch(() => {});
+      if (!uri || rt.sessionSeq !== mySeq) {
+        if (rt.sessionSeq === mySeq) store.syncHostState({ isLoading: false, isPlaying: false, errorMsg: !netOk ? 'لا يوجد اتصال بالإنترنت ولم تُحمَّل هذه السورة بصوت هذا القارئ — حمّلها من زر «أوفلاين».' : 'تعذر جلب التلاوة.' });
+        return;
+      }
 
       rt.surah = targetSurah; rt.reciterId = reciterId; rt.isEveryAyahFallback = true;
       rt.expectedStartSec = 0; rt.expectedEndSec = 99999; rt.hasEnteredRange = false;

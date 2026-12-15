@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import {
+  deletePromptAnswerSync, readInstallMetaSync, saveInstallMetaIfMissingSync,
+  savePrayerLogSync, savePromptAnswerSync,
+} from '@/lib/prayerPromptDb';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
 
 export type DailyPrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
@@ -13,19 +17,24 @@ export interface PendingQadaEntry { uid: string; kind: 'today' | 'past' | 'manua
 export interface PrayerStreakSummary { currentStreakDays: number; longestStreakDays: number; onTimeStreakDays: number; todayCompletedCount: number; isTodayComplete: boolean; lastCompleteDateKey: string | null; }
 
 export interface PrayerStreakState {
-  logsByDate: Record<string, DailyPrayerLogRecord>; excuseDates: Record<string, boolean>; trackingStartDateKey: string | null;
+  logsByDate: Record<string, DailyPrayerLogRecord>; excuseDates: Record<string, boolean>;
+  trackingStartDateKey: string | null; trackingStartAtMs: number | null;
+  preInstallSkippedPrayers: Partial<Record<DailyPrayerKey, boolean>>;
   currentStreakDays: number; longestStreakDays: number; onTimeStreakDays: number; totalOnTimeCount: number; totalQadaDoneCount: number;
   lastCompleteDateKey: string | null; manualQadaQueue: ManualQadaItem[];
-  ensureTrackingStarted: (todayKey: string) => void;
+  answeredPromptsByDate: Record<string, Partial<Record<DailyPrayerKey, 'yes' | 'later'>>>;
+  ensureTrackingStarted: (todayKey: string, nowMs?: number, prayerEndTimesMs?: Record<DailyPrayerKey, number>) => void;
   markPrayerLogged: (dateKey: string, prayer: DailyPrayerKey, logged?: boolean, onTime?: boolean) => { isDayCompleteNow: boolean; currentStreakDays: number };
   markPrayerQadaCompleted: (dateKey: string, prayer: DailyPrayerKey) => { isDayCompleteNow: boolean; currentStreakDays: number; totalQadaDoneCount: number };
   togglePrayerLogged: (dateKey: string, prayer: DailyPrayerKey, onTime?: boolean) => { logged: boolean; isDayCompleteNow: boolean; currentStreakDays: number };
+  dismissPrayerPrompt: (dateKey: string, prayer: DailyPrayerKey) => void;
   addManualQadaItem: (prayer: DailyPrayerKey, dateKey?: string) => void;
   completeManualQadaItem: (id: string) => void;
   removeManualQadaItem: (id: string) => void;
   setExcuseDay: (dateKey: string, active: boolean) => void;
   recomputePrayerStreak: (todayKey?: string) => void;
   resetStreakIfBroken: (todayKey?: string) => void;
+  resetAllStreakState: () => void;
   getStreakSummary: (todayKey?: string) => PrayerStreakSummary;
 }
 
@@ -54,21 +63,29 @@ function computeMetrics(logs: Record<string, DailyPrayerLogRecord>, todayKey: st
 }
 
 export function computePendingQadaPrayers(p: {
-  logsByDate: Record<string, DailyPrayerLogRecord>; excuseDates: Record<string, boolean>; trackingStartDateKey: string | null;
-  manualQadaQueue: readonly ManualQadaItem[]; todayKey: string; prayerEndTimesMs: Record<DailyPrayerKey, number>; nowMs: number; isExcuseMode: boolean;
+  logsByDate: Record<string, DailyPrayerLogRecord>; excuseDates: Record<string, boolean>;
+  trackingStartDateKey: string | null; trackingStartAtMs?: number | null;
+  preInstallSkippedPrayers?: Partial<Record<DailyPrayerKey, boolean>>;
+  manualQadaQueue: readonly ManualQadaItem[]; todayKey: string;
+  prayerEndTimesMs: Record<DailyPrayerKey, number>; nowMs: number; isExcuseMode: boolean; todayFajrMs?: number;
 }): PendingQadaEntry[] {
   const out: PendingQadaEntry[] = [];
+  const beforeFajrToday = typeof p.todayFajrMs === 'number' && p.nowMs < p.todayFajrMs;
   if (p.trackingStartDateKey) {
     for (let d = 14; d >= 1; d--) {
       const dk = shiftPrayerDateKey(p.todayKey, -d);
       if (dk < p.trackingStartDateKey || p.excuseDates[dk]) continue;
       for (const k of FIVE_PRAYER_KEYS) {
+        if (dk === p.trackingStartDateKey && p.preInstallSkippedPrayers?.[k]) continue;
+        if (d === 1 && beforeFajrToday && k === 'isha') continue;
         if (!p.logsByDate[dk]?.prayers?.[k]) out.push({ uid: `past:${dk}:${k}`, kind: 'past', dateKey: dk, prayer: k, labelAr: `${PRAYER_LABELS_AR[k]} (${d === 1 ? 'أمس' : dk})` });
       }
     }
   }
-  if (!p.isExcuseMode && !p.excuseDates[p.todayKey]) {
+  if (!p.isExcuseMode && !p.excuseDates[p.todayKey] && !beforeFajrToday) {
+    const isInstallDay = p.todayKey === p.trackingStartDateKey;
     for (const k of FIVE_PRAYER_KEYS) {
+      if (isInstallDay && (p.preInstallSkippedPrayers?.[k] || (p.trackingStartAtMs && p.prayerEndTimesMs[k] <= p.trackingStartAtMs))) continue;
       if (p.nowMs >= p.prayerEndTimesMs[k] && !p.logsByDate[p.todayKey]?.prayers?.[k]) {
         out.push({ uid: `today:${p.todayKey}:${k}`, kind: 'today', dateKey: p.todayKey, prayer: k, labelAr: `${PRAYER_LABELS_AR[k]} (اليوم)` });
       }
@@ -78,15 +95,49 @@ export function computePendingQadaPrayers(p: {
   return out;
 }
 
+const INITIAL_STREAK = {
+  logsByDate: {} as Record<string, DailyPrayerLogRecord>, excuseDates: {} as Record<string, boolean>,
+  trackingStartDateKey: null as string | null, trackingStartAtMs: null as number | null,
+  preInstallSkippedPrayers: {} as Partial<Record<DailyPrayerKey, boolean>>,
+  currentStreakDays: 0, longestStreakDays: 0, onTimeStreakDays: 0, totalOnTimeCount: 0, totalQadaDoneCount: 0,
+  lastCompleteDateKey: null as string | null, manualQadaQueue: [] as ManualQadaItem[],
+  answeredPromptsByDate: {} as Record<string, Partial<Record<DailyPrayerKey, 'yes' | 'later'>>>,
+};
+
 export const usePrayerStreakStore = create<PrayerStreakState>()(persist((set, get) => ({
-  logsByDate: {}, excuseDates: {}, trackingStartDateKey: null, currentStreakDays: 0, longestStreakDays: 0, onTimeStreakDays: 0, totalOnTimeCount: 0, totalQadaDoneCount: 0, lastCompleteDateKey: null, manualQadaQueue: [],
-  ensureTrackingStarted: (todayKey) => { if (!get().trackingStartDateKey) set({ trackingStartDateKey: todayKey }); },
+  ...INITIAL_STREAK,
+  ensureTrackingStarted: (todayKey, nowMs = Date.now(), prayerEndTimesMs) => {
+    const s = get();
+    const sqliteMeta = readInstallMetaSync();
+    if (sqliteMeta) {
+      if (!s.trackingStartDateKey || !s.trackingStartAtMs) {
+        set({ trackingStartDateKey: sqliteMeta.trackingStartDateKey, trackingStartAtMs: sqliteMeta.trackingStartAtMs, preInstallSkippedPrayers: sqliteMeta.preInstallSkipped });
+      }
+      return;
+    }
+    if (s.trackingStartDateKey && s.trackingStartAtMs) {
+      saveInstallMetaIfMissingSync(s.trackingStartDateKey, s.trackingStartAtMs, s.preInstallSkippedPrayers ?? {});
+      return;
+    }
+    const startKey = s.trackingStartDateKey ?? todayKey;
+    const skipped: Partial<Record<DailyPrayerKey, boolean>> = { ...(s.preInstallSkippedPrayers ?? {}) };
+    if (prayerEndTimesMs && startKey === todayKey) {
+      for (const k of FIVE_PRAYER_KEYS) if (nowMs >= prayerEndTimesMs[k] && !s.logsByDate[startKey]?.prayers?.[k]) skipped[k] = true;
+    }
+    const saved = saveInstallMetaIfMissingSync(startKey, s.trackingStartAtMs ?? nowMs, skipped);
+    set({ trackingStartDateKey: saved.trackingStartDateKey, trackingStartAtMs: saved.trackingStartAtMs, preInstallSkippedPrayers: saved.preInstallSkipped });
+  },
   markPrayerLogged: (dateKey, prayer, logged = true, onTime = true) => {
+    savePrayerLogSync(dateKey, prayer, logged, onTime);
+    if (logged) savePromptAnswerSync(dateKey, prayer, 'yes'); else deletePromptAnswerSync(dateKey, prayer);
     const s = get(); const prev = s.logsByDate[dateKey];
     const nextRec: DailyPrayerLogRecord = { prayers: { ...emptyBool(), ...(prev?.prayers ?? {}), [prayer]: logged }, onTime: { ...emptyBool(), ...(prev?.onTime ?? {}), [prayer]: logged ? onTime : false }, updatedAtMs: Date.now() };
     const nextLogs = { ...s.logsByDate, [dateKey]: nextRec };
+    const dayAns = { ...(s.answeredPromptsByDate[dateKey] ?? {}) };
+    if (logged) dayAns[prayer] = 'yes'; else delete dayAns[prayer];
+    const nextAns = { ...s.answeredPromptsByDate, [dateKey]: dayAns };
     const metrics = computeMetrics(nextLogs, formatGregorianDateKey(new Date()), s.longestStreakDays, s.excuseDates);
-    set({ trackingStartDateKey: s.trackingStartDateKey ?? dateKey, logsByDate: nextLogs, ...metrics });
+    set({ trackingStartDateKey: s.trackingStartDateKey ?? dateKey, trackingStartAtMs: s.trackingStartAtMs ?? Date.now(), logsByDate: nextLogs, answeredPromptsByDate: nextAns, ...metrics });
     return { isDayCompleteNow: isPrayerDayComplete(nextRec), currentStreakDays: metrics.currentStreakDays };
   },
   markPrayerQadaCompleted: (dateKey, prayer) => {
@@ -96,15 +147,32 @@ export const usePrayerStreakStore = create<PrayerStreakState>()(persist((set, ge
     return { isDayCompleteNow: res.isDayCompleteNow, currentStreakDays: res.currentStreakDays, totalQadaDoneCount: nextQ };
   },
   togglePrayerLogged: (dateKey, prayer, onTime = true) => { const nextVal = !Boolean(get().logsByDate[dateKey]?.prayers?.[prayer]); const res = get().markPrayerLogged(dateKey, prayer, nextVal, onTime); return { logged: nextVal, ...res }; },
+  dismissPrayerPrompt: (dateKey, prayer) => {
+    savePromptAnswerSync(dateKey, prayer, 'later');
+    const nextAns = { ...get().answeredPromptsByDate, [dateKey]: { ...(get().answeredPromptsByDate[dateKey] ?? {}), [prayer]: 'later' as const } };
+    set({ answeredPromptsByDate: nextAns });
+  },
   addManualQadaItem: (prayer, dateKey) => set((s) => ({ manualQadaQueue: [...s.manualQadaQueue, { id: `mq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, dateKey: dateKey ?? formatGregorianDateKey(new Date()), prayer, addedAtMs: Date.now() }] })),
   completeManualQadaItem: (id) => set((s) => ({ manualQadaQueue: s.manualQadaQueue.filter((x) => x.id !== id), totalQadaDoneCount: s.totalQadaDoneCount + 1 })),
   removeManualQadaItem: (id) => set((s) => ({ manualQadaQueue: s.manualQadaQueue.filter((x) => x.id !== id) })),
   setExcuseDay: (dateKey, active) => { const ne = { ...get().excuseDates }; if (active) ne[dateKey] = true; else delete ne[dateKey]; set({ excuseDates: ne, ...computeMetrics(get().logsByDate, formatGregorianDateKey(new Date()), get().longestStreakDays, ne) }); },
   recomputePrayerStreak: (todayKey) => { const k = todayKey || formatGregorianDateKey(new Date()); set(computeMetrics(get().logsByDate, k, get().longestStreakDays, get().excuseDates)); },
   resetStreakIfBroken: (todayKey) => { const k = todayKey || formatGregorianDateKey(new Date()); set(computeMetrics(get().logsByDate, k, get().longestStreakDays, get().excuseDates)); },
+  resetAllStreakState: () => set({ ...INITIAL_STREAK }),
   getStreakSummary: (todayKey) => { const k = todayKey || formatGregorianDateKey(new Date()); const rec = get().logsByDate[k]; const m = computeMetrics(get().logsByDate, k, get().longestStreakDays, get().excuseDates); return { ...m, todayCompletedCount: countCompletedPrayersInDay(rec), isTodayComplete: isPrayerDayComplete(rec) }; },
 }), {
   name: 'nafsi-prayer-streak-v1', storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ logsByDate: s.logsByDate, excuseDates: s.excuseDates, trackingStartDateKey: s.trackingStartDateKey, currentStreakDays: s.currentStreakDays, longestStreakDays: s.longestStreakDays, onTimeStreakDays: s.onTimeStreakDays, totalOnTimeCount: s.totalOnTimeCount, totalQadaDoneCount: s.totalQadaDoneCount, lastCompleteDateKey: s.lastCompleteDateKey, manualQadaQueue: s.manualQadaQueue }),
-  merge: (p, cur) => ({ ...cur, ...((p as Partial<PrayerStreakState>) || {}), manualQadaQueue: ((p as Partial<PrayerStreakState>)?.manualQadaQueue) ?? [] }),
+  partialize: (s) => ({ logsByDate: s.logsByDate, excuseDates: s.excuseDates, trackingStartDateKey: s.trackingStartDateKey, trackingStartAtMs: s.trackingStartAtMs, preInstallSkippedPrayers: s.preInstallSkippedPrayers, currentStreakDays: s.currentStreakDays, longestStreakDays: s.longestStreakDays, onTimeStreakDays: s.onTimeStreakDays, totalOnTimeCount: s.totalOnTimeCount, totalQadaDoneCount: s.totalQadaDoneCount, lastCompleteDateKey: s.lastCompleteDateKey, manualQadaQueue: s.manualQadaQueue, answeredPromptsByDate: s.answeredPromptsByDate }),
+  merge: (p, cur) => {
+    const persisted = (p as Partial<PrayerStreakState>) || {};
+    const sqMeta = readInstallMetaSync();
+    return {
+      ...cur, ...persisted,
+      trackingStartDateKey: sqMeta?.trackingStartDateKey ?? persisted.trackingStartDateKey ?? null,
+      trackingStartAtMs: sqMeta?.trackingStartAtMs ?? persisted.trackingStartAtMs ?? null,
+      preInstallSkippedPrayers: sqMeta?.preInstallSkipped ?? persisted.preInstallSkippedPrayers ?? {},
+      manualQadaQueue: persisted.manualQadaQueue ?? [],
+      answeredPromptsByDate: persisted.answeredPromptsByDate ?? {},
+    };
+  },
 }));

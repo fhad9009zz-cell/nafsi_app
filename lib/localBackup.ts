@@ -8,7 +8,14 @@ import { useDhikrStore } from '@/store/useDhikrStore';
 import { useNafsiStore } from '@/store/useNafsiStore';
 import { useFastingStore } from '@/store/useFastingStore';
 import { usePrayerStreakStore, type DailyPrayerLogRecord } from '@/store/usePrayerStreakStore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { resetPrayerPromptDbSync } from '@/lib/prayerPromptDb';
+import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { resetWirdPlannerToFreshAsync } from '@/lib/quranPlannerDb';
+import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
+import { useMajalisStatsStore } from '@/store/useMajalisStatsStore';
 import { useQuranStore } from '@/store/useQuranStore';
+import { useTravelStore } from '@/store/useTravelStore';
 import type { AppPrefsState } from '@/types/settings';
 
 export type { NafsiBackupPayload };
@@ -145,4 +152,21 @@ export async function importLocalBackupAsync(passphrase?: string): Promise<Nafsi
   }
   useAppPrefsStore.getState().updatePrefs(parsed.prefs as Partial<AppPrefsState>);
   return parsed as NafsiBackupPayload;
+}
+
+export async function resetAllLocalUserDataAsync(): Promise<void> {
+  const today = formatGregorianDateKey(new Date());
+  resetPrayerPromptDbSync();
+  usePrayerStreakStore.getState().resetAllStreakState();
+  useNafsiStore.setState({ selectedCityId: 'riyadh', characterGender: 'male', completedWindowsByDate: {}, completedSunanByDate: {}, shareGoodCount: 0, muhasabahCount: 0, customGlbUrl: '', lastActivityFeedback: null, lastActiveDateKey: today });
+  useDhikrStore.setState({ totalTasbeehCount: 0, afterPrayerRotationIndex: 0, leftForAllahCount: 0, lastLeftForAllahDate: null, completedPresetIdsToday: [], lastCompletedDateKey: today });
+  useFastingStore.setState({ qadaOwedCount: 0, qadaCompletedCount: 0, fastedDates: {}, excuseModeActive: false, excuseStartDateKey: null, excuseLoggedDates: {} });
+  useQuranStore.setState({ lastPage: 1, lastSurah: 1, lastAyah: 1, bookmarks: [], ayahBookmarks: [] });
+  useMajalisStatsStore.setState({ totalRounds: 0, totalQuestions: 0, totalCorrect: 0, bestStreak: 0, seenIds: [], categoryStats: {}, unlockedBadges: [], todayDateKey: today, todayQuestionsCount: 0, todayBestPct: 0 });
+  useEncyclopediaStore.setState({ favoriteAsmaIds: [], favoriteDuaIds: [], favoriteHadithIds: [], dailyDhikrCounts: {}, dailyDhikrDateKey: today });
+  useTravelStore.setState({ homeCoords: null, lastDistanceKm: 0, stayIntent: 'unknown' });
+  useAppPrefsStore.getState().resetPrefsToDefaults();
+  useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true });
+  await AsyncStorage.removeItem('nafsi_answered_prompts_v1').catch(() => {});
+  await resetWirdPlannerToFreshAsync();
 }

@@ -1,4 +1,5 @@
-import { BookOpen, ChevronDown, ChevronUp, Database, Trash2 } from 'lucide-react-native';
+import { BookOpen, ChevronDown, ChevronUp, Database, Download, Trash2 } from 'lucide-react-native';
+import { QuranOfflineDownloadModal } from '@/components/quran/QuranOfflineDownloadModal';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MUSHAF_THEMES_LIST } from '@/components/quran/QuranMushafThemes';
@@ -31,6 +32,7 @@ export function QuranSettingsSheet({ visible, onClose }: { visible: boolean; onC
   const [cacheCount, setCacheCount] = useState(0);
   const [cacheMsg, setCacheMsg] = useState<string | null>(null);
   const [showAdv, setShowAdv] = useState(false);
+  const [offlineOpen, setOfflineOpen] = useState(false);
 
   const refreshStats = async () => setCacheCount((await getTafsirCacheStatsAsync()).totalCachedAyahs);
   useEffect(() => { if (visible) void refreshStats(); }, [visible]);
@@ -72,6 +74,7 @@ export function QuranSettingsSheet({ visible, onClose }: { visible: boolean; onC
       </View>
 
       <SettingToggleRow label="إبقاء الشاشة مضاءة أثناء التلاوة" value={keepScreenAwake} onValueChange={toggleKeepScreenAwake} />
+      <Pressable onPress={() => setOfflineOpen(true)} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border py-3 px-3.5 my-2 flex-row-reverse items-center justify-center gap-2"><Download size={15} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-xs font-black">إدارة تحميل أصوات القراء أوفلاين (سورة / جزء / مصحف)</Text></Pressable>
 
       <Pressable onPress={() => setShowAdv((v) => !v)} className="flex-row items-center justify-between py-3">
         <Text style={{ color: theme.textMuted }} className="text-xs font-bold">تخصيص تباعد الأسطر ولون المصحف يدوياً</Text>
@@ -107,6 +110,7 @@ export function QuranSettingsSheet({ visible, onClose }: { visible: boolean; onC
         {cacheMsg ? <Text style={{ color: theme.sage }} className="text-[11px] text-right">{cacheMsg}</Text> : null}
       </View>
       <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-2xl p-3 mt-3 flex-row items-center gap-2"><BookOpen size={14} color={theme.sage} /><Text style={{ color: theme.textSecondary }} className="flex-1 text-[11px] text-right">حفظ علامات \u06DD وحذف (لا) والاقتصار على التفاسير الخمسة.</Text></View>
+      <QuranOfflineDownloadModal visible={offlineOpen} onClose={() => setOfflineOpen(false)} />
     </SettingsBottomSheet>
   );
 }

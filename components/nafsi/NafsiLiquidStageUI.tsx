@@ -12,18 +12,20 @@ import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { PRAYER_LABELS_AR, type DailyPrayerKey, type PendingQadaEntry } from '@/store/usePrayerStreakStore';
 import type { DhikrPeriod } from '@/types/adhkar';
 
-function DisappearingPrayerQuestion({ label, glassBg, borderCol, textCol, accentSage, reduceMotion, onDone }: {
-  label: string; glassBg: string; borderCol: string; textCol: string; accentSage: string; reduceMotion: boolean; onDone: () => void;
+function DisappearingPrayerQuestion({ label, glassBg, borderCol, textCol, accentSage, reduceMotion, onCommitSync, onDone, onLater, onShowGuide }: {
+  label: string; glassBg: string; borderCol: string; textCol: string; accentSage: string; reduceMotion: boolean;
+  onCommitSync?: (kind: 'yes' | 'later') => void; onDone: () => void; onLater: () => void; onShowGuide?: () => void;
 }) {
   const op = useSharedValue(1); const sc = useSharedValue(1); const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { op.value = 1; sc.value = 1; }, [label, op, sc]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const anim = useAnimatedStyle(() => ({ opacity: op.value, transform: [{ scale: sc.value }] }));
-  const tap = () => {
-    if (reduceMotion) { onDone(); return; }
+  const runFade = (kind: 'yes' | 'later', cb: () => void) => {
+    onCommitSync?.(kind);
+    if (reduceMotion) { cb(); return; }
     if (timer.current) return;
-    op.value = withTiming(0, { duration: 220 }); sc.value = withTiming(0.84, { duration: 220 });
-    timer.current = setTimeout(() => { timer.current = null; onDone(); op.value = 1; sc.value = 1; }, 230);
+    op.value = withTiming(0, { duration: 180 }); sc.value = withTiming(0.86, { duration: 180 });
+    timer.current = setTimeout(() => { timer.current = null; cb(); op.value = 1; sc.value = 1; }, 190);
   };
   return (
     <Animated.View style={[anim, { backgroundColor: glassBg, borderColor: borderCol }]} className="rounded-3xl border px-4 py-2.5 flex-row-reverse items-center justify-between gap-2">
@@ -31,9 +33,11 @@ function DisappearingPrayerQuestion({ label, glassBg, borderCol, textCol, accent
         <Text style={{ color: borderCol }} className="text-[10px] font-black">أذّن {label} — حان وقتها</Text>
         <Text style={{ color: textCol }} className="text-xs font-black">هل صليت {label}؟</Text>
       </View>
-      <Pressable onPress={tap} style={{ backgroundColor: accentSage }} className="rounded-full px-4 py-2 flex-row-reverse items-center gap-1">
-        <Check size={12} color="#FFF" /><Text className="text-white text-xs font-black">نعم، صليت ✓</Text>
-      </Pressable>
+      <View className="flex-row-reverse items-center gap-1.5">
+        <Pressable onPress={() => runFade('yes', onDone)} style={{ backgroundColor: accentSage }} className="rounded-full px-3.5 py-2 flex-row-reverse items-center gap-1"><Check size={12} color="#FFF" /><Text className="text-white text-xs font-black">نعم، صليت ✓</Text></Pressable>
+        <Pressable onPress={() => runFade('later', onLater)} style={{ backgroundColor: "rgba(255,255,255,0.10)" }} className="rounded-full px-2.5 py-2"><Text style={{ color: textCol }} className="text-[11px] font-bold">لاحقاً</Text></Pressable>
+        {onShowGuide ? <Pressable onPress={onShowGuide} style={{ backgroundColor: "rgba(255,255,255,0.10)" }} className="rounded-full p-2"><ShieldCheck size={13} color={borderCol} /></Pressable> : null}
+      </View>
     </Animated.View>
   );
 }
@@ -53,16 +57,16 @@ function CircularOrb({ label, sub, pct, color, glassBg, textCol, onPress }: {
   );
 }
 
-export interface LivePopupSpec { id: string; badgeAr: string; titleAr: string; bodyAr: string; countdownAr?: string | null; accent: string; evidence: EvidencePayload; onComplete: () => void; }
+export interface LivePopupSpec { id: string; badgeAr: string; titleAr: string; bodyAr: string; countdownAr?: string | null; accent: string; evidence: EvidencePayload; onCommitSync?: () => void; onComplete: () => void; }
 
 export function NafsiLiquidStageUI({
   theme, skyText, activePrayerPrompt, pendingQada, popup, evaluation, currentPeriod, adhkarDone, adhkarTotal, wirdSummary, isNight,
-  onCompletePrayer, onCompleteQada, onOpenQadaHub, onOpenAdhkar, onOpenWird, onOpenMasterHub, onOpenEmergency, onShowEvidence,
+  onCommitPrayerSync, onCompletePrayer, onDismissPrayer, onShowPrayerGuide, onCompleteQada, onOpenQadaHub, onOpenAdhkar, onOpenWird, onOpenMasterHub, onOpenEmergency, onShowEvidence,
 }: {
   theme: NafsiThemePalette; skyText: string; activePrayerPrompt: { dateKey: string; prayer: DailyPrayerKey } | null;
   pendingQada: readonly PendingQadaEntry[]; popup: LivePopupSpec | null; evaluation: PropheticDayEvaluation;
   currentPeriod: DhikrPeriod; adhkarDone: number; adhkarTotal: number; wirdSummary: WirdDailySummary | null; isNight: boolean;
-  onCompletePrayer: (dateKey: string, k: DailyPrayerKey) => void; onCompleteQada: (entry: PendingQadaEntry) => void;
+  onCommitPrayerSync?: (dateKey: string, k: DailyPrayerKey, kind: 'yes' | 'later') => void; onCompletePrayer: (dateKey: string, k: DailyPrayerKey) => void; onDismissPrayer: (dateKey: string, k: DailyPrayerKey) => void; onShowPrayerGuide?: (k: DailyPrayerKey) => void; onCompleteQada: (entry: PendingQadaEntry) => void;
   onOpenQadaHub: () => void; onOpenAdhkar: () => void; onOpenWird: () => void; onOpenMasterHub: () => void;
   onOpenEmergency: () => void; onShowEvidence: (p: EvidencePayload) => void;
 }) {
@@ -74,10 +78,11 @@ export function NafsiLiquidStageUI({
   const popAnim = useAnimatedStyle(() => ({ opacity: op.value }));
   const dismissPopup = () => {
     if (!popup) return;
+    popup.onCommitSync?.();
     if (reduceMotion) { popup.onComplete(); return; }
     if (timer.current) return;
-    op.value = withTiming(0, { duration: 220 });
-    timer.current = setTimeout(() => { timer.current = null; popup.onComplete(); op.value = 1; }, 230);
+    op.value = withTiming(0, { duration: 190 });
+    timer.current = setTimeout(() => { timer.current = null; popup.onComplete(); op.value = 1; }, 200);
   };
   const adhkarPct = adhkarTotal > 0 ? Math.round((adhkarDone / adhkarTotal) * 100) : 0;
   const wirdPct = wirdSummary ? (wirdSummary.isCompletedToday ? 100 : (wirdSummary.progressPct ?? Math.round((wirdSummary.readPagesToday / Math.max(1, wirdSummary.dailyPages)) * 100))) : 0;
@@ -87,7 +92,7 @@ export function NafsiLiquidStageUI({
   return (
     <View className="gap-2.5" pointerEvents="box-none">
       {activePrayerPrompt ? (
-        <DisappearingPrayerQuestion label={PRAYER_LABELS_AR[activePrayerPrompt.prayer]} glassBg={glassBg} borderCol={theme.gold} textCol={skyText} accentSage={theme.sage} reduceMotion={reduceMotion} onDone={() => onCompletePrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} />
+        <DisappearingPrayerQuestion label={PRAYER_LABELS_AR[activePrayerPrompt.prayer]} glassBg={glassBg} borderCol={theme.gold} textCol={skyText} accentSage={theme.sage} reduceMotion={reduceMotion} onCommitSync={(kind) => onCommitPrayerSync?.(activePrayerPrompt.dateKey, activePrayerPrompt.prayer, kind)} onDone={() => onCompletePrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} onLater={() => onDismissPrayer(activePrayerPrompt.dateKey, activePrayerPrompt.prayer)} onShowGuide={onShowPrayerGuide ? () => onShowPrayerGuide(activePrayerPrompt.prayer) : undefined} />
       ) : null}
 
       {firstQada ? (

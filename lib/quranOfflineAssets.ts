@@ -1,0 +1,75 @@
+import { Asset } from 'expo-asset';
+
+const BUNDLED_AYAHS: Record<string, number> = {
+  '1:1': require('../assets/quran_offline/001001.mp3'),
+  '1:2': require('../assets/quran_offline/001002.mp3'),
+  '1:3': require('../assets/quran_offline/001003.mp3'),
+  '1:4': require('../assets/quran_offline/001004.mp3'),
+  '1:5': require('../assets/quran_offline/001005.mp3'),
+  '1:6': require('../assets/quran_offline/001006.mp3'),
+  '1:7': require('../assets/quran_offline/001007.mp3'),
+  '2:255': require('../assets/quran_offline/002255.mp3'),
+  '2:285': require('../assets/quran_offline/002285.mp3'),
+  '2:286': require('../assets/quran_offline/002286.mp3'),
+  '67:1': require('../assets/quran_offline/067001.mp3'),
+  '67:2': require('../assets/quran_offline/067002.mp3'),
+  '67:3': require('../assets/quran_offline/067003.mp3'),
+  '67:4': require('../assets/quran_offline/067004.mp3'),
+  '67:5': require('../assets/quran_offline/067005.mp3'),
+  '67:6': require('../assets/quran_offline/067006.mp3'),
+  '67:7': require('../assets/quran_offline/067007.mp3'),
+  '67:8': require('../assets/quran_offline/067008.mp3'),
+  '67:9': require('../assets/quran_offline/067009.mp3'),
+  '67:10': require('../assets/quran_offline/067010.mp3'),
+  '67:11': require('../assets/quran_offline/067011.mp3'),
+  '67:12': require('../assets/quran_offline/067012.mp3'),
+  '67:13': require('../assets/quran_offline/067013.mp3'),
+  '67:14': require('../assets/quran_offline/067014.mp3'),
+  '67:15': require('../assets/quran_offline/067015.mp3'),
+  '67:16': require('../assets/quran_offline/067016.mp3'),
+  '67:17': require('../assets/quran_offline/067017.mp3'),
+  '67:18': require('../assets/quran_offline/067018.mp3'),
+  '67:19': require('../assets/quran_offline/067019.mp3'),
+  '67:20': require('../assets/quran_offline/067020.mp3'),
+  '67:21': require('../assets/quran_offline/067021.mp3'),
+  '67:22': require('../assets/quran_offline/067022.mp3'),
+  '67:23': require('../assets/quran_offline/067023.mp3'),
+  '67:24': require('../assets/quran_offline/067024.mp3'),
+  '67:25': require('../assets/quran_offline/067025.mp3'),
+  '67:26': require('../assets/quran_offline/067026.mp3'),
+  '67:27': require('../assets/quran_offline/067027.mp3'),
+  '67:28': require('../assets/quran_offline/067028.mp3'),
+  '67:29': require('../assets/quran_offline/067029.mp3'),
+  '67:30': require('../assets/quran_offline/067030.mp3'),
+  '109:1': require('../assets/quran_offline/109001.mp3'),
+  '109:2': require('../assets/quran_offline/109002.mp3'),
+  '109:3': require('../assets/quran_offline/109003.mp3'),
+  '109:4': require('../assets/quran_offline/109004.mp3'),
+  '109:5': require('../assets/quran_offline/109005.mp3'),
+  '109:6': require('../assets/quran_offline/109006.mp3'),
+  '112:1': require('../assets/quran_offline/112001.mp3'),
+  '112:2': require('../assets/quran_offline/112002.mp3'),
+  '112:3': require('../assets/quran_offline/112003.mp3'),
+  '112:4': require('../assets/quran_offline/112004.mp3'),
+  '113:1': require('../assets/quran_offline/113001.mp3'),
+  '113:2': require('../assets/quran_offline/113002.mp3'),
+  '113:3': require('../assets/quran_offline/113003.mp3'),
+  '113:4': require('../assets/quran_offline/113004.mp3'),
+  '113:5': require('../assets/quran_offline/113005.mp3'),
+  '114:1': require('../assets/quran_offline/114001.mp3'),
+  '114:2': require('../assets/quran_offline/114002.mp3'),
+  '114:3': require('../assets/quran_offline/114003.mp3'),
+  '114:4': require('../assets/quran_offline/114004.mp3'),
+  '114:5': require('../assets/quran_offline/114005.mp3'),
+  '114:6': require('../assets/quran_offline/114006.mp3'),
+};
+
+export async function getBundledOfflineAyahUriAsync(surah: number, ayah: number): Promise<string | null> {
+  const mod = BUNDLED_AYAHS[`${surah}:${ayah}`];
+  if (!mod) return null;
+  try {
+    const asset = Asset.fromModule(mod);
+    if (!asset.localUri) await asset.downloadAsync();
+    return asset.localUri ?? asset.uri ?? null;
+  } catch { return null; }
+}

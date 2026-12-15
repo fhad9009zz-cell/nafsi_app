@@ -80,8 +80,8 @@ export async function ensurePlannerReady(): Promise<void> {
       );
     `);
     await db.runAsync(
-      'INSERT OR IGNORE INTO wird_plan (id, preset, current_page, daily_pages, reminder_hour, wifi_only_audio, last_completed_hijri, tajweed_stage) VALUES (1, ?, 1, 20, 6, 1, ?, 1)',
-      ['khatmah_30', '']
+      'INSERT OR IGNORE INTO wird_plan (id, preset, current_page, daily_pages, reminder_hour, wifi_only_audio, last_completed_hijri, tajweed_stage) VALUES (1, ?, 1, ?, 6, 1, ?, 1)',
+      ['daily_surahs', Math.max(1, Math.min(60, useAppPrefsStore.getState().dailyWirdTargetPages || 4)), '']
     );
     try { await db.execAsync('ALTER TABLE wird_plan ADD COLUMN progress_page INTEGER NOT NULL DEFAULT 0'); } catch {}
     try { await db.execAsync('ALTER TABLE wird_plan ADD COLUMN completed_wirds_count INTEGER NOT NULL DEFAULT 0'); } catch {}
@@ -271,4 +271,12 @@ export async function pauseWirdProgressAsync(currentPage: number, _progressPct?:
 export async function getWirdProgressStatsAsync(): Promise<{ readPages: number; remainingPages: number; progressPct: number; isPausedToday: boolean; resumePage: number; dailyPages: number }> {
   const s = await getWirdDailySummaryAsync();
   return { readPages: s.readPagesToday, remainingPages: s.remainingPages, progressPct: s.progressPct, isPausedToday: s.isPausedToday, resumePage: s.resumePage, dailyPages: s.dailyPages };
+}
+
+export async function resetWirdPlannerToFreshAsync(): Promise<void> {
+  await ensurePlannerReady();
+  const db = await getDb();
+  const defPages = Math.max(1, Math.min(60, useAppPrefsStore.getState().dailyWirdTargetPages || 4));
+  await db.runAsync("UPDATE wird_plan SET preset = 'daily_surahs', current_page = 1, daily_pages = ?, progress_page = 0, last_completed_hijri = '', paused_hijri = '', paused_surah = 0, paused_ayah = 0, tajweed_stage = 1, completed_wirds_count = 0 WHERE id = 1", [defPages]);
+  await db.runAsync('DELETE FROM hifz_srs');
 }

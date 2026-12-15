@@ -35,9 +35,10 @@ export function formatDurationCompactAr(ms: number): string {
 export function evaluatePropheticStations(params: {
   snapshot: PropheticDaySnapshot; completedStationIds: readonly StationId[];
   prayersLogged: Partial<Record<DailyPrayerKey, boolean>>; wirdDoneToday: boolean;
-  rawatibCountToday: number; isExcuseMode: boolean; now?: Date;
+  rawatibCountToday: number; isExcuseMode: boolean; now?: Date; trackingStartDateKey?: string | null; trackingStartAtMs?: number | null;
 }): PropheticDayEvaluation {
-  const { snapshot, completedStationIds, prayersLogged, wirdDoneToday, isExcuseMode, now = new Date() } = params;
+  const { snapshot, completedStationIds, prayersLogged, wirdDoneToday, isExcuseMode, now = new Date(), trackingStartDateKey = null, trackingStartAtMs = null } = params;
+  const isInstallDay = Boolean(trackingStartDateKey && trackingStartAtMs && snapshot.gregorianDateKey === trackingStartDateKey);
   const nowMs = now.getTime(); const pt = snapshot.prayerTimes;
   const fajrMs = pt.fajr.getTime(); const sunriseMs = pt.sunrise.getTime();
   const dhuhrMs = pt.dhuhr.getTime(); const asrMs = pt.asr.getTime();
@@ -74,12 +75,12 @@ export function evaluatePropheticStations(params: {
     if (isExcuseMode && EXCUSE_EXEMPT.has(spec.id)) continue;
     const w = win(spec.id); const done = isDoneFn(spec.id);
     let status: StationRuntimeStatus = 'pending';
-    if (done) status = 'completed'; else if (w.active) status = 'active'; else if (w.past) status = spec.canMakeUpQada ? 'missed_qada' : 'expired_timed';
+    if (done) status = 'completed'; else if (w.active) status = 'active'; else if (w.past) status = (spec.canMakeUpQada && !(isInstallDay && w.end !== null && w.end <= (trackingStartAtMs ?? 0))) ? 'missed_qada' : 'expired_timed';
     stations.push({ spec, status, windowLabelAr: w.label, isWithinWindow: w.active, startsAtMs: w.start, endsAtMs: w.end });
   }
 
   const activeCandidates = stations.filter((s) => s.status === 'active');
-  const activeStation = (isBeforeFajr ? activeCandidates.find((s) => s.spec.id === 'witr_tahajjud') : null) ?? activeCandidates.find((s) => s.spec.id !== 'quran_wird') ?? activeCandidates[0] ?? stations.find((s) => s.status === 'pending') ?? null;
+  const activeStation = (isBeforeFajr ? activeCandidates.find((s) => s.spec.id === 'witr_tahajjud') : null) ?? activeCandidates.find((s) => s.spec.id !== 'quran_wird') ?? activeCandidates[0] ?? null;
   const pendingStations = stations.filter((s) => s.status === 'pending' || (s.status === 'active' && s.spec.id !== activeStation?.spec.id));
   const completedStations = stations.filter((s) => s.status === 'completed');
   const missedQadaStations = stations.filter((s) => s.status === 'missed_qada');

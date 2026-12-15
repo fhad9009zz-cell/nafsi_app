@@ -2,6 +2,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Download,
   Pause,
   Play,
   Repeat,
@@ -18,6 +19,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { QuranOfflineDownloadModal } from '@/components/quran/QuranOfflineDownloadModal';
 import { getReciterMeta, QURAN_RECITERS } from '@/lib/quranAudioTimings';
 import { getSurahMeta } from '@/lib/quranDb';
 import { useQuranAudioStore } from '@/store/useQuranAudioStore';
@@ -85,6 +87,7 @@ export function QuranPagePlayerBar({
   const setRepeatTarget = useQuranAudioStore((s) => s.setRepeatTarget);
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [offlineOpen, setOfflineOpen] = useState(false);
   const [hifzOpen, setHifzOpen] = useState(false);
   const [rangeStart, setRangeStart] = useState<number>(1);
   const [rangeEnd, setRangeEnd] = useState<number>(1);
@@ -217,6 +220,7 @@ export function QuranPagePlayerBar({
             </Text>
           ) : null}
 
+          <Pressable onPress={() => setOfflineOpen(true)} accessibilityLabel="تنزيل التلاوات أوفلاين" className="rounded-lg px-2 py-1 bg-black/5 flex-row items-center gap-1"><Download size={11} color={accentSage} /><Text style={{ color: accentSage }} className="text-[10px] font-bold">أوفلاين</Text></Pressable>
           <Pressable
             onPress={() => setPickerOpen(true)}
             className="flex-row items-center gap-1 rounded-lg px-2 py-1 bg-black/5"
@@ -341,6 +345,8 @@ export function QuranPagePlayerBar({
           </View>
         </Pressable>
       </Modal>
+
+      <QuranOfflineDownloadModal visible={offlineOpen} onClose={() => setOfflineOpen(false)} />
 
       <Modal
         visible={hifzOpen}

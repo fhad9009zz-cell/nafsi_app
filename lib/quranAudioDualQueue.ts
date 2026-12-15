@@ -2,6 +2,7 @@ import type { AudioPlayer } from 'expo-audio';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { getCachedAyahAudioUriAsync, prefetchAyahAudioAsync } from '@/lib/quranAudioCache';
+import { getBundledOfflineAyahUriAsync } from '@/lib/quranOfflineAssets';
 import { getEveryAyahUrl, getReciterMeta, type SurahAudioBundle } from '@/lib/quranAudioTimings';
 import { getSurahMeta } from '@/lib/quranDb';
 import type { QuranAyahRecord, QuranReciterId } from '@/types/quran';
@@ -81,6 +82,14 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
   } catch { rt.lockScreenOn = false; rt.lockScreenFailed = true; }
 }
 
+let netCacheMs = 0; let netCacheVal = true;
+export async function isAudioNetOnlineAsync(): Promise<boolean> {
+  if (Platform.OS === 'web') return true;
+  if (Date.now() - netCacheMs < 8000) return netCacheVal;
+  try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 1100); const r = await fetch('https://everyayah.com/data/Alafasy_128kbps/001001.mp3', { method: 'HEAD', signal: c.signal }); clearTimeout(t); netCacheVal = r.ok; } catch { netCacheVal = false; }
+  netCacheMs = Date.now(); return netCacheVal;
+}
+
 export function clearAudioLockScreen(rt: EngineRuntime, player: AudioPlayer) {
   if (Platform.OS === 'web') return;
   rt.lockScreenOn = false;
@@ -100,17 +109,19 @@ export async function prepareStandbyAyah(params: {
   const { rt, sessionSeq, standbySlot, standbyPlayer, surah, nextAyah, reciterId } = params;
   const surahAyahCount = getSurahMeta(surah).ayahCount;
   if (nextAyah > surahAyahCount || !getEveryAyahUrl(reciterId, surah, nextAyah)) return;
-  for (const offset of [1, 2]) {
-    const target = nextAyah + offset;
-    if (target <= surahAyahCount) {
-      void prefetchAyahAudioAsync(reciterId, surah, target).catch(() => {});
-    } else if (surah < 114) {
-      void prefetchAyahAudioAsync(reciterId, surah + 1, target - surahAyahCount).catch(() => {});
+  let cached = await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah);
+  const netOk = cached ? true : await isAudioNetOnlineAsync();
+  if (!cached && netOk) {
+    for (const offset of [1, 2]) {
+      const target = nextAyah + offset;
+      if (target <= surahAyahCount) void prefetchAyahAudioAsync(reciterId, surah, target).catch(() => {});
+      else if (surah < 114) void prefetchAyahAudioAsync(reciterId, surah + 1, target - surahAyahCount).catch(() => {});
     }
+    await prefetchAyahAudioAsync(reciterId, surah, nextAyah).catch(() => {});
+    cached = await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah);
   }
-  await prefetchAyahAudioAsync(reciterId, surah, nextAyah).catch(() => {});
-  const cached = await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah);
-  const standbyUri = cached ?? getEveryAyahUrl(reciterId, surah, nextAyah);
+  const bundled = !cached && !netOk ? await getBundledOfflineAyahUriAsync(surah, nextAyah) : null;
+  const standbyUri = cached ?? (netOk ? getEveryAyahUrl(reciterId, surah, nextAyah) : bundled);
   if (!standbyUri || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
   try { standbyPlayer.pause(); standbyPlayer.replace({ uri: standbyUri }); rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri: standbyUri }; } catch {}
 }
