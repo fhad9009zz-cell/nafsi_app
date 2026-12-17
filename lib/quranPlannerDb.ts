@@ -49,6 +49,16 @@ const PLANNER_DB_NAME = 'nafsi_quran_planner_v1.db';
 const DB_OPTS = { useNewConnection: true } as const;
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 let readyPromise: Promise<void> | null = null;
+let wirdCompletionQueue: Promise<unknown> = Promise.resolve();
+
+function runSerializedCompletion<T>(fn: () => Promise<T>): Promise<T> {
+  const next = wirdCompletionQueue.then(fn, fn);
+  wirdCompletionQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) dbPromise = SQLite.openDatabaseAsync(PLANNER_DB_NAME, DB_OPTS);
@@ -109,7 +119,14 @@ export async function getWirdPlanStateAsync(): Promise<WirdPlanState> {
   };
 }
 
-export async function saveWirdPlanSelectionAsync(preset: WirdPresetId, startPage: number, reminderHour: number, wifiOnlyAudio: boolean, precompletedWirdsCount?: number, customDailyPages?: number): Promise<WirdPlanState> {
+export async function saveWirdPlanSelectionAsync(
+  preset: WirdPresetId,
+  startPage: number,
+  reminderHour: number,
+  wifiOnlyAudio: boolean,
+  precompletedWirdsCount?: number,
+  customDailyPages?: number
+): Promise<WirdPlanState> {
   await ensurePlannerReady();
   const db = await getDb();
   const cur = await getWirdPlanStateAsync();
@@ -126,34 +143,44 @@ export async function saveWirdPlanSelectionAsync(preset: WirdPresetId, startPage
       await ensureAdhanPermissionsAndChannel('chime', false);
       await Notifications.scheduleNotificationAsync({
         identifier: 'nafsi-daily-wird-plan',
-        content: { title: `وردك اليومي (${meta.titleAr})`, body: `مقدار اليوم: من ص ${safePage} (${meta.dailyPages} صفحة).` },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.max(0, Math.min(23, reminderHour)), minute: 0, channelId: NAFILAH_CHANNEL_ID },
+        content: { title: `وردك اليومي (${meta.titleAr})`, body: `مقدار اليوم: من ص ${safePage} (${safeDaily} صفحة).` },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DAILY,
+          hour: Math.max(0, Math.min(23, reminderHour)),
+          minute: 0,
+          ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}),
+        },
       });
     } catch { /* ignore on unsupported */ }
   }
   return getWirdPlanStateAsync();
 }
 
-export async function checkAndAutoCompleteWirdOnPageAsync(viewedPage: number): Promise<boolean> {
-  const plan = await getWirdPlanStateAsync();
-  const todayHijri = getTodayHijriKey();
-  if (plan.lastCompletedHijri === todayHijri) return false;
-  const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
-  const db = await getDb();
-  if (viewedPage < targetEnd) {
-    if (viewedPage >= plan.currentPage && viewedPage > plan.progressPage) {
-      await db.runAsync('UPDATE wird_plan SET progress_page = ? WHERE id = 1', [viewedPage]);
+export function checkAndAutoCompleteWirdOnPageAsync(viewedPage: number): Promise<boolean> {
+  return runSerializedCompletion(async () => {
+    const plan = await getWirdPlanStateAsync();
+    const todayHijri = getTodayHijriKey();
+    if (plan.lastCompletedHijri === todayHijri) return false;
+    const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
+    const db = await getDb();
+    if (viewedPage < targetEnd) {
+      if (viewedPage >= plan.currentPage && viewedPage > plan.progressPage) {
+        await db.runAsync('UPDATE wird_plan SET progress_page = ? WHERE id = 1', [viewedPage]);
+      }
+      return false;
     }
-    return false;
-  }
-  const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
-  await db.runAsync("UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1", [nextPage, Math.max(0, nextPage - 1), todayHijri]);
-  const gKey = formatGregorianDateKey(new Date());
-  const store = useNafsiStore.getState();
-  if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
-    store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي ورحلة القارئ المتقن');
-  }
-  return true;
+    const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
+    await db.runAsync(
+      "UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1 AND last_completed_hijri != ?",
+      [nextPage, Math.max(0, nextPage - 1), todayHijri, todayHijri]
+    );
+    const gKey = formatGregorianDateKey(new Date());
+    const store = useNafsiStore.getState();
+    if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
+      store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي ورحلة القارئ المتقن');
+    }
+    return true;
+  });
 }
 
 export async function unlockTajweedStageAsync(completedStage: number): Promise<number> {
@@ -207,6 +234,7 @@ export interface WirdDailySummary {
   pausedSurah?: number;
   pausedAyah?: number;
 }
+
 export function computeWirdDailySummary(plan: WirdPlanState): WirdDailySummary {
   const meta = WIRD_PRESETS.find((p) => p.id === plan.preset) ?? WIRD_PRESETS[0];
   const todayKey = getTodayHijriKey();
@@ -221,22 +249,37 @@ export function computeWirdDailySummary(plan: WirdPlanState): WirdDailySummary {
   const progressPct = Math.min(100, Math.round((readPagesToday / Math.max(1, totalToday)) * 100));
   return { preset: plan.preset, presetTitleAr, completedWirdsCount: plan.completedWirdsCount, startPage: plan.currentPage, targetEndPage, resumePage, dailyPages: totalToday, readPagesToday, remainingPages, progressPct, isCompletedToday, isPausedToday, pausedSurah: plan.pausedSurah || undefined, pausedAyah: plan.pausedAyah || undefined };
 }
+
 export async function getWirdDailySummaryAsync(): Promise<WirdDailySummary> {
   return computeWirdDailySummary(await getWirdPlanStateAsync());
 }
-export async function completeTodayWirdManuallyAsync(): Promise<WirdDailySummary> {
-  const plan = await getWirdPlanStateAsync();
-  const todayHijri = getTodayHijriKey();
-  const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
-  const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
-  const db = await getDb();
-  await db.runAsync("UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1", [nextPage, Math.max(0, nextPage - 1), todayHijri]);
-  const gKey = formatGregorianDateKey(new Date());
-  const store = useNafsiStore.getState();
-  if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
-    store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي');
-  }
-  return computeWirdDailySummary({ ...plan, currentPage: nextPage, progressPage: Math.max(0, nextPage - 1), lastCompletedHijri: todayHijri, pausedHijri: '', completedWirdsCount: plan.completedWirdsCount + 1 });
+
+export function completeTodayWirdManuallyAsync(): Promise<WirdDailySummary> {
+  return runSerializedCompletion(async () => {
+    const plan = await getWirdPlanStateAsync();
+    const todayHijri = getTodayHijriKey();
+    const gKey = formatGregorianDateKey(new Date());
+    const store = useNafsiStore.getState();
+
+    if (plan.lastCompletedHijri === todayHijri) {
+      if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
+        store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي');
+      }
+      return computeWirdDailySummary(plan);
+    }
+
+    const targetEnd = Math.min(604, plan.currentPage + plan.dailyPages - 1);
+    const nextPage = targetEnd >= 604 ? 1 : targetEnd + 1;
+    const db = await getDb();
+    await db.runAsync(
+      "UPDATE wird_plan SET current_page = ?, progress_page = ?, last_completed_hijri = ?, paused_hijri = '', paused_surah = 0, paused_ayah = 0, completed_wirds_count = completed_wirds_count + 1 WHERE id = 1 AND last_completed_hijri != ?",
+      [nextPage, Math.max(0, nextPage - 1), todayHijri, todayHijri]
+    );
+    if (!(store.completedWindowsByDate[gKey] ?? []).includes('daily_wird')) {
+      store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي');
+    }
+    return computeWirdDailySummary({ ...plan, currentPage: nextPage, progressPage: Math.max(0, nextPage - 1), lastCompletedHijri: todayHijri, pausedHijri: '', completedWirdsCount: plan.completedWirdsCount + 1 });
+  });
 }
 
 export async function syncDailyWirdTargetPagesAsync(dailyPages: number): Promise<void> {

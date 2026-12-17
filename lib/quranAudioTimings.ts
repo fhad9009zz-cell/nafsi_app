@@ -23,21 +23,21 @@ export interface ReciterCatalogItem {
 }
 
 export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
-  { id: 'Alafasy_128kbps', label: 'مشاري العفاسي', badge: 'متصل • آية بآية', qcomId: 7, mp3QuranReadId: 123, mp3QuranServer: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/', everyAyahFolder: 'Alafasy_128kbps' },
-  { id: 'MaherAlMuaiqly128kbps', label: 'ماهر المعيقلي', badge: 'متصل • آية بآية', mp3QuranReadId: 133, mp3QuranServer: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r3/', everyAyahFolder: 'MaherAlMuaiqly128kbps' },
-  { id: 'Yasser_Ad-Dussary_128kbps', label: 'ياسر الدوسري', badge: 'متصل • آية بآية', mp3QuranReadId: 92, mp3QuranServer: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/', everyAyahFolder: 'Yasser_Ad-Dussary_128kbps' },
-  { id: 'Saood_ash-Shuraym_128kbps', label: 'سعود الشريم', badge: 'مرتل نقي • متصل', qcomId: 10, mp3QuranReadId: 31, mp3QuranServer: 'https://cdn.mp3quran.net/audio/saud-shuraim/r1/', everyAyahFolder: 'Saood_ash-Shuraym_128kbps' },
-  { id: 'Abdurrahmaan_As-Sudais_192kbps', label: 'عبد الرحمن السديس', badge: 'متصل • آية بآية', qcomId: 3, mp3QuranReadId: 54, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/', everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps' },
-  { id: 'Nasser_Alqatami_128kbps', label: 'ناصر القطامي', badge: 'متصل • آية بآية', mp3QuranReadId: 86, mp3QuranServer: 'https://cdn.mp3quran.net/audio/nasser-qatami/r1/', everyAyahFolder: 'Nasser_Alqatami_128kbps' },
-  { id: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps', label: 'عبد الله عواد الجهني', badge: 'متصل • آية بآية', mp3QuranReadId: 62, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdullah-juhani/r1/', everyAyahFolder: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps' },
-  { id: 'Salah_Al_Budair_128kbps', label: 'صلاح البدير', badge: 'متصل • آية بآية', mp3QuranReadId: 43, mp3QuranServer: 'https://cdn.mp3quran.net/audio/salah-budair/r1/', everyAyahFolder: 'Salah_Al_Budair_128kbps' },
-  { id: 'Muhsin_Al_Qasim_192kbps', label: 'عبد المحسن القاسم', badge: 'متصل • آية بآية', mp3QuranReadId: 67, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/', everyAyahFolder: 'Muhsin_Al_Qasim_192kbps' },
-  { id: 'Muhammad_Ayyoub_128kbps', label: 'محمد أيوب', badge: 'متصل • آية بآية', mp3QuranReadId: 109, mp3QuranServer: 'https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/', everyAyahFolder: 'Muhammad_Ayyoub_128kbps' },
-  { id: 'Khaalid_Abdullaah_al-Qahtaanee_192kbps', label: 'خالد القحطاني', badge: 'متصل • آية بآية', mp3QuranReadId: 21, mp3QuranServer: 'https://cdn.mp3quran.net/audio/khalid-qahtani/r1/', everyAyahFolder: 'Khaalid_Abdullaah_al-Qahtaanee_192kbps' },
-  { id: 'Husary_Muallim_128kbps', label: 'الحصري (المعلم للتجويد)', badge: 'تعليمي • متصل', qcomId: 12, everyAyahFolder: 'Husary_Muallim_128kbps' },
-  { id: 'Abdul_Basit_Murattal_192kbps', label: 'عبد الباسط (مرتل)', badge: 'متصل • آية بآية', qcomId: 2, mp3QuranReadId: 53, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps' },
-  { id: 'Minshawy_Murattal_128kbps', label: 'محمد صديق المنشاوي', badge: 'متصل • آية بآية', qcomId: 9, everyAyahFolder: 'Minshawy_Murattal_128kbps' },
-  { id: 'Husary_128kbps', label: 'محمود خليل الحصري', badge: 'متصل • آية بآية', qcomId: 6, everyAyahFolder: 'Husary_128kbps' },
+  { id: 'Alafasy_128kbps', label: 'مشاري العفاسي', badge: 'ترتيل متواصل • آية بآية', qcomId: 7, mp3QuranReadId: 123, mp3QuranServer: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/', everyAyahFolder: 'Alafasy_128kbps' },
+  { id: 'MaherAlMuaiqly128kbps', label: 'ماهر المعيقلي', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 133, mp3QuranServer: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r3/', everyAyahFolder: 'MaherAlMuaiqly128kbps' },
+  { id: 'Yasser_Ad-Dussary_128kbps', label: 'ياسر الدوسري', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 92, mp3QuranServer: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/', everyAyahFolder: 'Yasser_Ad-Dussary_128kbps' },
+  { id: 'Saood_ash-Shuraym_128kbps', label: 'سعود الشريم', badge: 'مرتل نقي • ترتيل متواصل', qcomId: 10, mp3QuranReadId: 31, mp3QuranServer: 'https://cdn.mp3quran.net/audio/saud-shuraim/r1/', everyAyahFolder: 'Saood_ash-Shuraym_128kbps' },
+  { id: 'Abdurrahmaan_As-Sudais_192kbps', label: 'عبد الرحمن السديس', badge: 'ترتيل متواصل • آية بآية', qcomId: 3, mp3QuranReadId: 54, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/', everyAyahFolder: 'Abdurrahmaan_As-Sudais_192kbps' },
+  { id: 'Nasser_Alqatami_128kbps', label: 'ناصر القطامي', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 86, mp3QuranServer: 'https://cdn.mp3quran.net/audio/nasser-qatami/r1/', everyAyahFolder: 'Nasser_Alqatami_128kbps' },
+  { id: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps', label: 'عبد الله عواد الجهني', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 62, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdullah-juhani/r1/', everyAyahFolder: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps' },
+  { id: 'Salah_Al_Budair_128kbps', label: 'صلاح البدير', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 43, mp3QuranServer: 'https://cdn.mp3quran.net/audio/salah-budair/r1/', everyAyahFolder: 'Salah_Al_Budair_128kbps' },
+  { id: 'Muhsin_Al_Qasim_192kbps', label: 'عبد المحسن القاسم', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 67, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/', everyAyahFolder: 'Muhsin_Al_Qasim_192kbps' },
+  { id: 'Muhammad_Ayyoub_128kbps', label: 'محمد أيوب', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 109, mp3QuranServer: 'https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/', everyAyahFolder: 'Muhammad_Ayyoub_128kbps' },
+  { id: 'Khaalid_Abdullaah_al-Qahtaanee_192kbps', label: 'خالد القحطاني', badge: 'ترتيل متواصل • آية بآية', mp3QuranReadId: 21, mp3QuranServer: 'https://cdn.mp3quran.net/audio/khalid-qahtani/r1/', everyAyahFolder: 'Khaalid_Abdullaah_al-Qahtaanee_192kbps' },
+  { id: 'Husary_Muallim_128kbps', label: 'الحصري (المعلم للتجويد)', badge: 'تعليمي • ترتيل متواصل', qcomId: 12, everyAyahFolder: 'Husary_Muallim_128kbps' },
+  { id: 'Abdul_Basit_Murattal_192kbps', label: 'عبد الباسط (مرتل)', badge: 'ترتيل متواصل • آية بآية', qcomId: 2, mp3QuranReadId: 53, mp3QuranServer: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/', everyAyahFolder: 'Abdul_Basit_Murattal_192kbps' },
+  { id: 'Minshawy_Murattal_128kbps', label: 'محمد صديق المنشاوي', badge: 'ترتيل متواصل • آية بآية', qcomId: 9, everyAyahFolder: 'Minshawy_Murattal_128kbps' },
+  { id: 'Husary_128kbps', label: 'محمود خليل الحصري', badge: 'ترتيل متواصل • آية بآية', qcomId: 6, everyAyahFolder: 'Husary_128kbps' },
   { id: 'Hudhaify_128kbps', label: 'علي الحذيفي', badge: 'مرتل • آية بآية', mp3QuranReadId: 74, mp3QuranServer: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/', everyAyahFolder: 'Hudhaify_128kbps' },
 ] as const;
 
@@ -78,7 +78,8 @@ async function fetchQcomSurahBundle(
   surah: number
 ): Promise<SurahAudioBundle | null> {
   try {
-    const res = await fetchWithTimeout(`https://api.quran.com/api/v4/chapter_recitations/${qcomId}/${surah}?segments=true`
+    const res = await fetchWithTimeout(
+      `https://api.quran.com/api/v4/chapter_recitations/${qcomId}/${surah}?segments=true`
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -92,7 +93,13 @@ async function fetchQcomSurahBundle(
       };
     };
     const rawAudioUrl = data.audio_file?.audio_url;
-    const url = !rawAudioUrl ? undefined : rawAudioUrl.startsWith('//') ? 'https:' + rawAudioUrl : rawAudioUrl.startsWith('http') ? rawAudioUrl : 'https://verses.quran.com/' + rawAudioUrl.replace(/^\/+/, '');
+    const url = !rawAudioUrl
+      ? undefined
+      : rawAudioUrl.startsWith('//')
+        ? 'https:' + rawAudioUrl
+        : rawAudioUrl.startsWith('http')
+          ? rawAudioUrl
+          : 'https://verses.quran.com/' + rawAudioUrl.replace(/^\/+/, '');
     const rawTs = data.audio_file?.timestamps;
     if (!url || !Array.isArray(rawTs) || rawTs.length === 0) return null;
 
@@ -129,7 +136,8 @@ async function fetchMp3QuranSurahBundle(
   const sPad = String(surah).padStart(3, '0');
   const url = `${server}${sPad}.mp3`;
   try {
-    const res = await fetchWithTimeout(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${readId}`
+    const res = await fetchWithTimeout(
+      `https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${readId}`
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {

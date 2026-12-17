@@ -3,16 +3,19 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type {
   AyahBookmark,
+  CustomInkColorId,
   MushafThemeMode,
   MushafViewMode,
   QuranReciterId,
   QuranStoreState,
   SelectedTafsirSource,
-  CustomInkColorId,
   TajweedPaletteId,
   ThematicColorScheme,
   ThematicIntensityMode,
 } from '@/types/quran';
+
+export const MIN_QURAN_FONT_SIZE = 14;
+export const MAX_QURAN_FONT_SIZE = 44;
 
 export const useQuranStore = create<QuranStoreState>()(
   persist(
@@ -84,7 +87,8 @@ export const useQuranStore = create<QuranStoreState>()(
       },
 
       setFontSize: (size) => {
-        set({ fontSize: Math.max(18, Math.min(36, size)) });
+        const safe = Number.isFinite(size) ? Math.round(size) : 25;
+        set({ fontSize: Math.max(MIN_QURAN_FONT_SIZE, Math.min(MAX_QURAN_FONT_SIZE, safe)) });
       },
 
       setViewMode: (mode: MushafViewMode) => set({ viewMode: mode }),
@@ -130,7 +134,13 @@ export const useQuranStore = create<QuranStoreState>()(
       toggleHidePlayerBar: () => set({ hidePlayerBar: !get().hidePlayerBar }),
       toggleHideBottomNav: () => set({ hideBottomNav: !get().hideBottomNav }),
       toggleHideWaqfFooter: () => set({ hideWaqfFooter: !get().hideWaqfFooter }),
-      setAllReaderBarsHidden: (hidden: boolean) => set({ hideQuickTools: hidden, hidePlayerBar: hidden, hideBottomNav: hidden, hideWaqfFooter: hidden }),
+      setAllReaderBarsHidden: (hidden: boolean) =>
+        set({
+          hideQuickTools: hidden,
+          hidePlayerBar: hidden,
+          hideBottomNav: hidden,
+          hideWaqfFooter: hidden,
+        }),
       toggleImmersiveShowZoom: () => set({ immersiveShowZoom: !get().immersiveShowZoom }),
       toggleImmersiveShowAudio: () => set({ immersiveShowAudio: !get().immersiveShowAudio }),
       toggleImmersiveShowPageNav: () => set({ immersiveShowPageNav: !get().immersiveShowPageNav }),
