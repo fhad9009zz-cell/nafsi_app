@@ -37,7 +37,14 @@ import {
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withDecay,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuranEntranceVeil } from '@/components/quran/QuranEntranceVeil';
 import {
@@ -110,6 +117,15 @@ import type {
 } from '@/types/quran';
 
 const DEBOUNCE_SAVE_MS = 800;
+const MIN_MUSHAF_ZOOM = 1;
+const MAX_MUSHAF_ZOOM = 3.2;
+const MIN_PINCH_RUBBER_ZOOM = 0.88;
+const MAX_PINCH_RUBBER_ZOOM = 3.5;
+
+function clampWorklet(value: number, min: number, max: number) {
+  'worklet';
+  return Math.min(Math.max(value, min), max);
+}
 
 const MemoAyahCardItem = React.memo(AyahCardItem);
 const MemoSurahMushafPageCard = React.memo(SurahMushafPageCard);
@@ -566,6 +582,11 @@ export default function QuranMushafScreen() {
   const sectionOffsetsRef = useRef<Map<number, number>>(new Map());
   const lastAyahInteractionAtRef = useRef(0);
   const immersiveTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingZoomTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastZoomedTapAtRef = useRef(0);
+  const lastZoomedResetAtRef = useRef(0);
+  const isZoomedRef = useRef(false);
+  const hasMountedZoomPageEffectRef = useRef(false);
   const fontSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reciterSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const positionSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -778,6 +799,103 @@ export default function QuranMushafScreen() {
   const [wirdDoneToast, setWirdDoneToast] = useState(false);
   const [quranThemeRanges, setQuranThemeRanges] = useState<QuranThemeRange[]>([]);
   const [wirdBounds, setWirdBounds] = useState<{ min: number; max: number } | null>(null);
+  const [isZoomed, setIsZoomed] = useState(false);
+
+  const viewportWidth = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  const scale = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const savedTranslateX = useSharedValue(0);
+  const savedTranslateY = useSharedValue(0);
+  const panStartX = useSharedValue(0);
+  const panStartY = useSharedValue(0);
+  const pinchFocalX = useSharedValue(0);
+  const pinchFocalY = useSharedValue(0);
+  const isPinching = useSharedValue(false);
+  const zoomedFlag = useSharedValue(false);
+
+  const cancelPendingZoomTap = useCallback(() => {
+    if (pendingZoomTapTimerRef.current) {
+      clearTimeout(pendingZoomTapTimerRef.current);
+      pendingZoomTapTimerRef.current = null;
+    }
+  }, []);
+
+  const syncZoomedState = useCallback((nextZoomed: boolean) => {
+    isZoomedRef.current = nextZoomed;
+    setIsZoomed(nextZoomed);
+    if (!nextZoomed) {
+      lastZoomedTapAtRef.current = 0;
+    }
+  }, []);
+
+  const resetZoomTo1x = useCallback(
+    (animated = true) => {
+      cancelPendingZoomTap();
+      lastZoomedTapAtRef.current = 0;
+      lastZoomedResetAtRef.current = Date.now();
+      cancelAnimation(scale);
+      cancelAnimation(translateX);
+      cancelAnimation(translateY);
+      if (animated) {
+        scale.value = withTiming(MIN_MUSHAF_ZOOM, { duration: 200 });
+        translateX.value = withTiming(0, { duration: 200 });
+        translateY.value = withTiming(0, { duration: 200 });
+      } else {
+        scale.value = MIN_MUSHAF_ZOOM;
+        translateX.value = 0;
+        translateY.value = 0;
+      }
+      savedScale.value = MIN_MUSHAF_ZOOM;
+      savedTranslateX.value = 0;
+      savedTranslateY.value = 0;
+      zoomedFlag.value = false;
+      syncZoomedState(false);
+    },
+    [
+      cancelPendingZoomTap,
+      scale,
+      translateX,
+      translateY,
+      savedScale,
+      savedTranslateX,
+      savedTranslateY,
+      zoomedFlag,
+      syncZoomedState,
+    ]
+  );
+
+  const handleDoubleTapResetJS = useCallback(() => {
+    cancelPendingZoomTap();
+    lastZoomedTapAtRef.current = 0;
+    lastZoomedResetAtRef.current = Date.now();
+    syncZoomedState(false);
+  }, [cancelPendingZoomTap, syncZoomedState]);
+
+  const runWithZoomedTapGuard = useCallback(
+    (action: () => void) => {
+      const now = Date.now();
+      if (now - lastZoomedResetAtRef.current < 320) return;
+      if (!isZoomedRef.current) {
+        action();
+        return;
+      }
+      if (lastZoomedTapAtRef.current > 0 && now - lastZoomedTapAtRef.current < 270) {
+        resetZoomTo1x(true);
+        return;
+      }
+      lastZoomedTapAtRef.current = now;
+      cancelPendingZoomTap();
+      pendingZoomTapTimerRef.current = setTimeout(() => {
+        pendingZoomTapTimerRef.current = null;
+        lastZoomedTapAtRef.current = 0;
+        action();
+      }, 260);
+    },
+    [cancelPendingZoomTap, resetZoomTo1x]
+  );
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
@@ -789,6 +907,10 @@ export default function QuranMushafScreen() {
       if (immersiveTapTimerRef.current) {
         clearTimeout(immersiveTapTimerRef.current);
         immersiveTapTimerRef.current = null;
+      }
+      if (pendingZoomTapTimerRef.current) {
+        clearTimeout(pendingZoomTapTimerRef.current);
+        pendingZoomTapTimerRef.current = null;
       }
     };
   }, [flushDebouncedSaves]);
@@ -915,6 +1037,14 @@ export default function QuranMushafScreen() {
 
   const handlePageBackgroundTap = useCallback(() => {
     if (Date.now() - lastAyahInteractionAtRef.current < 220) return;
+    if (Date.now() - lastZoomedResetAtRef.current < 320) return;
+    if (isZoomedRef.current) {
+      runWithZoomedTapGuard(() => {
+        if (Date.now() - lastAyahInteractionAtRef.current < 320) return;
+        toggleImmersiveSmooth();
+      });
+      return;
+    }
     if (immersiveTapTimerRef.current) {
       clearTimeout(immersiveTapTimerRef.current);
     }
@@ -923,7 +1053,7 @@ export default function QuranMushafScreen() {
       if (Date.now() - lastAyahInteractionAtRef.current < 220) return;
       toggleImmersiveSmooth();
     }, 55);
-  }, [toggleImmersiveSmooth]);
+  }, [toggleImmersiveSmooth, runWithZoomedTapGuard]);
 
   const stepSection = useCallback(
     (delta: 1 | -1): boolean => {
@@ -947,26 +1077,36 @@ export default function QuranMushafScreen() {
     [currentPage, isolateSurah, isolatedSurahNum, wirdBounds]
   );
 
-  const swipeGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetX([-26, 26])
-        .failOffsetY([-18, 18])
-        .runOnJS(true)
-        .onUpdate((e) => {
-          slideOffsetX.value = Math.max(-64, Math.min(64, e.translationX * 0.35));
-        })
-        .onEnd((e) => {
-          slideOffsetX.value = withTiming(0, { duration: 150 });
-          if (e.translationX > 48 || e.velocityX > 480) stepSection(1);
-          else if (e.translationX < -48 || e.velocityX < -480) stepSection(-1);
-        }),
-    [slideOffsetX, stepSection]
-  );
-
   const pageSlideStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: slideOffsetX.value }],
   }));
+
+  const zoomAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: scale.value },
+    ],
+  }));
+
+  useEffect(() => {
+    if (!hasMountedZoomPageEffectRef.current) {
+      hasMountedZoomPageEffectRef.current = true;
+      return;
+    }
+    if (zoomedFlag.value || scale.value !== 1 || translateX.value !== 0 || translateY.value !== 0) {
+      resetZoomTo1x(false);
+    }
+  }, [
+    currentPage,
+    isolateSurah,
+    isolatedSurahNum,
+    resetZoomTo1x,
+    scale,
+    translateX,
+    translateY,
+    zoomedFlag,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -1183,15 +1323,17 @@ export default function QuranMushafScreen() {
       markAyahInteraction();
       const targetAyah = ayahList.find((a) => a.surah === hit.surah && a.ayah === hit.ayah);
       if (!targetAyah) return;
-      if (hit.span) {
-        setInlineTajweedTip({ ayah: targetAyah, span: hit.span });
-        return;
-      }
-      setInlineTajweedTip(null);
-      setSelectedTajweedSpan(null);
-      setSelectedAyah(targetAyah);
+      runWithZoomedTapGuard(() => {
+        if (hit.span) {
+          setInlineTajweedTip({ ayah: targetAyah, span: hit.span });
+          return;
+        }
+        setInlineTajweedTip(null);
+        setSelectedTajweedSpan(null);
+        setSelectedAyah(targetAyah);
+      });
     },
-    [markAyahInteraction]
+    [markAyahInteraction, runWithZoomedTapGuard]
   );
 
   const isHifzMasked = hifzMaskMode !== 'off';
@@ -1199,15 +1341,17 @@ export default function QuranMushafScreen() {
   const handleCardPress = useCallback(
     (ayah: QuranAyahRecord) => {
       markAyahInteraction();
-      if (isHifzMasked) {
-        const k = `${ayah.surah}:${ayah.ayah}`;
-        setRevealedHifzKeys((prev) => ({ ...prev, [k]: !prev[k] }));
-        return;
-      }
-      setSelectedTajweedSpan(null);
-      setSelectedAyah(ayah);
+      runWithZoomedTapGuard(() => {
+        if (isHifzMasked) {
+          const k = `${ayah.surah}:${ayah.ayah}`;
+          setRevealedHifzKeys((prev) => ({ ...prev, [k]: !prev[k] }));
+          return;
+        }
+        setSelectedTajweedSpan(null);
+        setSelectedAyah(ayah);
+      });
     },
-    [isHifzMasked, markAyahInteraction]
+    [isHifzMasked, markAyahInteraction, runWithZoomedTapGuard]
   );
 
   const handleCardTajweedHit = useCallback(
@@ -1220,19 +1364,23 @@ export default function QuranMushafScreen() {
   const handleOpenTafsir = useCallback(
     (ayah: QuranAyahRecord) => {
       markAyahInteraction();
-      setSelectedTajweedSpan(null);
-      setSelectedAyah(ayah);
+      runWithZoomedTapGuard(() => {
+        setSelectedTajweedSpan(null);
+        setSelectedAyah(ayah);
+      });
     },
-    [markAyahInteraction]
+    [markAyahInteraction, runWithZoomedTapGuard]
   );
 
   const handleSelectAyah = useCallback(
     (ayah: QuranAyahRecord) => {
       markAyahInteraction();
-      setSelectedTajweedSpan(null);
-      setSelectedAyah(ayah);
+      runWithZoomedTapGuard(() => {
+        setSelectedTajweedSpan(null);
+        setSelectedAyah(ayah);
+      });
     },
-    [markAyahInteraction]
+    [markAyahInteraction, runWithZoomedTapGuard]
   );
 
   const handleAyahLayoutY = useCallback((key: string, y: number) => {
@@ -1353,6 +1501,234 @@ export default function QuranMushafScreen() {
   const useVirtualSurahCards = isolateSurah && !useVirtualSurahMushaf && pageAyahs.length > 28;
   const isThematicToolbarVisible = thematicColoringEnabled && thematicPanelOpen;
 
+  const pinchGesture = useMemo(
+    () =>
+      Gesture.Pinch()
+        .onStart((e) => {
+          'worklet';
+          cancelAnimation(scale);
+          cancelAnimation(translateX);
+          cancelAnimation(translateY);
+          isPinching.value = true;
+          savedScale.value = scale.value;
+          savedTranslateX.value = translateX.value;
+          savedTranslateY.value = translateY.value;
+          pinchFocalX.value = e.focalX - viewportWidth.value / 2;
+          pinchFocalY.value = e.focalY - viewportHeight.value / 2;
+        })
+        .onUpdate((e) => {
+          'worklet';
+          const w = viewportWidth.value;
+          const h = viewportHeight.value;
+          if (w <= 0 || h <= 0) return;
+
+          const nextScale = clampWorklet(
+            savedScale.value * e.scale,
+            MIN_PINCH_RUBBER_ZOOM,
+            MAX_PINCH_RUBBER_ZOOM
+          );
+          const ratio = savedScale.value > 0 ? nextScale / savedScale.value : 1;
+          const curFocalX = e.focalX - w / 2;
+          const curFocalY = e.focalY - h / 2;
+          const rawTx = curFocalX - ratio * (pinchFocalX.value - savedTranslateX.value);
+          const rawTy = curFocalY - ratio * (pinchFocalY.value - savedTranslateY.value);
+          const maxTx = Math.max(0, ((nextScale - 1) * w) / 2);
+          const maxTy = Math.max(0, ((nextScale - 1) * h) / 2);
+
+          scale.value = nextScale;
+          translateX.value = clampWorklet(rawTx, -maxTx, maxTx);
+          translateY.value = clampWorklet(rawTy, -maxTy, maxTy);
+        })
+        .onFinalize(() => {
+          'worklet';
+          isPinching.value = false;
+          const w = viewportWidth.value;
+          const h = viewportHeight.value;
+          if (scale.value <= 1.04) {
+            scale.value = withTiming(MIN_MUSHAF_ZOOM, { duration: 180 });
+            translateX.value = withTiming(0, { duration: 180 });
+            translateY.value = withTiming(0, { duration: 180 });
+            savedScale.value = MIN_MUSHAF_ZOOM;
+            savedTranslateX.value = 0;
+            savedTranslateY.value = 0;
+            if (zoomedFlag.value) {
+              zoomedFlag.value = false;
+              runOnJS(syncZoomedState)(false);
+            }
+            return;
+          }
+
+          const finalScale = clampWorklet(scale.value, MIN_MUSHAF_ZOOM, MAX_MUSHAF_ZOOM);
+          const maxTx = Math.max(0, ((finalScale - 1) * w) / 2);
+          const maxTy = Math.max(0, ((finalScale - 1) * h) / 2);
+          const finalTx = clampWorklet(translateX.value, -maxTx, maxTx);
+          const finalTy = clampWorklet(translateY.value, -maxTy, maxTy);
+
+          if (scale.value !== finalScale) {
+            scale.value = withTiming(finalScale, { duration: 160 });
+          }
+          if (translateX.value !== finalTx) {
+            translateX.value = withTiming(finalTx, { duration: 160 });
+          }
+          if (translateY.value !== finalTy) {
+            translateY.value = withTiming(finalTy, { duration: 160 });
+          }
+          savedScale.value = finalScale;
+          savedTranslateX.value = finalTx;
+          savedTranslateY.value = finalTy;
+          if (!zoomedFlag.value) {
+            zoomedFlag.value = true;
+            runOnJS(syncZoomedState)(true);
+          }
+        }),
+    [
+      scale,
+      savedScale,
+      translateX,
+      translateY,
+      savedTranslateX,
+      savedTranslateY,
+      pinchFocalX,
+      pinchFocalY,
+      viewportWidth,
+      viewportHeight,
+      isPinching,
+      zoomedFlag,
+      syncZoomedState,
+    ]
+  );
+
+  const zoomPanGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(isZoomed)
+        .maxPointers(1)
+        .minDistance(8)
+        .onBegin(() => {
+          'worklet';
+          cancelAnimation(translateX);
+          cancelAnimation(translateY);
+        })
+        .onStart(() => {
+          'worklet';
+          panStartX.value = translateX.value;
+          panStartY.value = translateY.value;
+        })
+        .onUpdate((e) => {
+          'worklet';
+          if (isPinching.value || scale.value <= 1.01) return;
+          const maxTx = Math.max(0, ((scale.value - 1) * viewportWidth.value) / 2);
+          const maxTy = Math.max(0, ((scale.value - 1) * viewportHeight.value) / 2);
+          translateX.value = clampWorklet(panStartX.value + e.translationX, -maxTx, maxTx);
+          translateY.value = clampWorklet(panStartY.value + e.translationY, -maxTy, maxTy);
+        })
+        .onEnd((e, success) => {
+          'worklet';
+          if (!success || isPinching.value || scale.value <= 1.01) return;
+          const maxTx = Math.max(0, ((scale.value - 1) * viewportWidth.value) / 2);
+          const maxTy = Math.max(0, ((scale.value - 1) * viewportHeight.value) / 2);
+          if (maxTx > 1) {
+            translateX.value = withDecay({
+              velocity: e.velocityX,
+              clamp: [-maxTx, maxTx],
+              deceleration: 0.994,
+            });
+          }
+          if (maxTy > 1) {
+            translateY.value = withDecay({
+              velocity: e.velocityY,
+              clamp: [-maxTy, maxTy],
+              deceleration: 0.994,
+            });
+          }
+        }),
+    [
+      isZoomed,
+      isPinching,
+      scale,
+      translateX,
+      translateY,
+      panStartX,
+      panStartY,
+      viewportWidth,
+      viewportHeight,
+    ]
+  );
+
+  const doubleTapGesture = useMemo(
+    () =>
+      Gesture.Tap()
+        .enabled(isZoomed)
+        .numberOfTaps(2)
+        .maxDelay(260)
+        .maxDistance(20)
+        .onEnd((_e, success) => {
+          'worklet';
+          if (!success || scale.value <= 1.01) return;
+          cancelAnimation(scale);
+          cancelAnimation(translateX);
+          cancelAnimation(translateY);
+          scale.value = withTiming(MIN_MUSHAF_ZOOM, { duration: 200 });
+          translateX.value = withTiming(0, { duration: 200 });
+          translateY.value = withTiming(0, { duration: 200 });
+          savedScale.value = MIN_MUSHAF_ZOOM;
+          savedTranslateX.value = 0;
+          savedTranslateY.value = 0;
+          zoomedFlag.value = false;
+          runOnJS(handleDoubleTapResetJS)();
+        }),
+    [
+      isZoomed,
+      scale,
+      translateX,
+      translateY,
+      savedScale,
+      savedTranslateX,
+      savedTranslateY,
+      zoomedFlag,
+      handleDoubleTapResetJS,
+    ]
+  );
+
+  const swipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!isZoomed && !useVirtualSurahMushaf && !useVirtualSurahCards)
+        .maxPointers(1)
+        .activeOffsetX([-26, 26])
+        .failOffsetY([-18, 18])
+        .onUpdate((e) => {
+          'worklet';
+          if (isPinching.value || scale.value > 1.02) return;
+          slideOffsetX.value = Math.max(-64, Math.min(64, e.translationX * 0.35));
+        })
+        .onEnd((e, success) => {
+          'worklet';
+          slideOffsetX.value = withTiming(0, { duration: 150 });
+          if (!success || isPinching.value || scale.value > 1.02) return;
+          if (e.translationX > 48 || e.velocityX > 480) runOnJS(stepSection)(1);
+          else if (e.translationX < -48 || e.velocityX < -480) runOnJS(stepSection)(-1);
+        })
+        .onFinalize(() => {
+          'worklet';
+          slideOffsetX.value = withTiming(0, { duration: 150 });
+        }),
+    [
+      isZoomed,
+      useVirtualSurahMushaf,
+      useVirtualSurahCards,
+      isPinching,
+      scale,
+      slideOffsetX,
+      stepSection,
+    ]
+  );
+
+  const mushafViewportGesture = useMemo(
+    () => Gesture.Simultaneous(pinchGesture, zoomPanGesture, doubleTapGesture, swipeGesture),
+    [pinchGesture, zoomPanGesture, doubleTapGesture, swipeGesture]
+  );
+
   const renderSurahMushafGroup = useCallback(
     ({ item }: { item: SurahPageGroup }) => (
       <Pressable onPress={handlePageBackgroundTap}>
@@ -1437,7 +1813,7 @@ export default function QuranMushafScreen() {
       );
     },
     [
-      focusedKey,
+focusedKey,
       selectedKey,
       playingKey,
       handlePageBackgroundTap,
@@ -2046,132 +2422,144 @@ export default function QuranMushafScreen() {
         </>
       ) : null}
 
-      {useVirtualSurahMushaf ? (
-        <View className="flex-1 px-3 pt-1.5">
-          <FlashList
-            data={surahPageGroups}
-            keyExtractor={(g) => `pg-${g.page}`}
-            getItemType={() => 'surah_page'}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{
-              paddingTop: immersiveHidden ? Math.max(8, insets.top + 2) : 0,
-              paddingBottom: immersiveHidden ? Math.max(72, insets.bottom + 66) : 20,
-            }}
-            renderItem={renderSurahMushafGroup}
-          />
-        </View>
-      ) : useVirtualSurahCards ? (
-        <View className="flex-1 px-3 pt-1.5">
-          <FlashList
-            data={pageAyahs}
-            keyExtractor={(a) => `${a.surah}:${a.ayah}`}
-            getItemType={() => 'ayah_card'}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{
-              paddingTop: immersiveHidden ? Math.max(8, insets.top + 2) : 0,
-              paddingBottom: immersiveHidden ? Math.max(72, insets.bottom + 66) : 20,
-            }}
-            renderItem={renderVirtualCardItem}
-          />
-        </View>
-      ) : (
-        <GestureDetector gesture={swipeGesture}>
-          <Animated.View style={[{ flex: 1 }, pageSlideStyle]}>
-            <ScrollView
-              ref={scrollRef}
-              removeClippedSubviews={Platform.OS === 'android' && sections.length > 1}
-              contentContainerStyle={
-                immersiveHidden
-                  ? {
-                      flexGrow: 1,
-                      paddingHorizontal: 6,
-                      paddingTop: Math.max(8, insets.top + 2),
-                      paddingBottom: Math.max(72, insets.bottom + 66),
-                    }
-                  : { flexGrow: 1, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 6 }
-              }
-              showsVerticalScrollIndicator={false}
-            >
-              <Pressable
-                onPress={handlePageBackgroundTap}
-                style={{
-                  flexGrow: 1,
-                  justifyContent: isOpeningFullFrame ? 'center' : 'space-between',
-                  borderColor: accentGold,
-                  backgroundColor: activeTheme.frameBg,
-                }}
-                className={
-                  isOpeningFullFrame
-                    ? 'rounded-3xl border-2 px-3 py-3'
-                    : 'rounded-3xl border px-2.5 py-2'
-                }
-              >
-                <View>
-                  {sections.map((section) => (
-                    <MushafSectionBlock
-                      key={`sec-${section.surah}`}
-                      section={section}
-                      isOpeningFullFrame={isOpeningFullFrame}
-                      immersiveHidden={immersiveHidden}
-                      fontSize={liveFontSize}
-                      lineMult={lineMult}
-                      viewMode={viewMode}
-                      isHifzMasked={isHifzMasked}
-                      hifzMaskMode={hifzMaskMode}
-                      revealedHifzKeys={revealedHifzKeys}
-                      tajweedEnabled={tajweedEnabled}
-                      tajweedPalette={tajweedPalette}
-                      tajweedUnderlines={tajweedUnderlines}
-                      thematicColoringEnabled={thematicColoringEnabled}
-                      thematicScheme={thematicScheme}
-                      thematicIntensity={thematicIntensity}
-                      quranThemeRanges={quranThemeRanges}
-                      isNight={isNight}
-                      paperBg={paperBg}
-                      paperSurface={paperSurface}
-                      effectiveInkColor={effectiveInkColor}
-                      mutedInk={mutedInk}
-                      borderCol={borderCol}
-                      accentSage={accentSage}
-                      accentGold={accentGold}
-                      skiaFontMgr={skiaFontMgr}
-                      focusedKey={focusedKey}
-                      selectedKey={selectedKey}
-                      playingKey={playingKey}
-                      onSectionLayoutY={handleSectionLayoutY}
-                      onSelectAyah={handleSelectAyah}
-                      onTapAyahHit={handleTapAyahHit}
-                      onCardPress={handleCardPress}
-                      onCardTajweedHit={handleCardTajweedHit}
-                      onOpenTafsir={handleOpenTafsir}
-                      onAyahLayoutY={handleAyahLayoutY}
-                    />
-                  ))}
-                </View>
-
-                {hasSajdahOnPage ? (
+      <GestureDetector gesture={mushafViewportGesture}>
+        <View
+          style={{ flex: 1, overflow: 'hidden' }}
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            viewportWidth.value = width;
+            viewportHeight.value = height;
+          }}
+        >
+          <Animated.View style={[{ flex: 1, width: '100%' }, zoomAnimatedStyle]}>
+            {useVirtualSurahMushaf ? (
+              <View className="flex-1 px-3 pt-1.5">
+                <FlashList
+                  data={surahPageGroups}
+                  keyExtractor={(g) => `pg-${g.page}`}
+                  getItemType={() => 'surah_page'}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{
+                    paddingTop: immersiveHidden ? Math.max(8, insets.top + 2) : 0,
+                    paddingBottom: immersiveHidden ? Math.max(72, insets.bottom + 66) : 20,
+                  }}
+                  renderItem={renderSurahMushafGroup}
+                />
+              </View>
+            ) : useVirtualSurahCards ? (
+              <View className="flex-1 px-3 pt-1.5">
+                <FlashList
+                  data={pageAyahs}
+                  keyExtractor={(a) => `${a.surah}:${a.ayah}`}
+                  getItemType={() => 'ayah_card'}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{
+                    paddingTop: immersiveHidden ? Math.max(8, insets.top + 2) : 0,
+                    paddingBottom: immersiveHidden ? Math.max(72, insets.bottom + 66) : 20,
+                  }}
+                  renderItem={renderVirtualCardItem}
+                />
+              </View>
+            ) : (
+              <Animated.View style={[{ flex: 1 }, pageSlideStyle]}>
+                <ScrollView
+                  ref={scrollRef}
+                  scrollEnabled={!isZoomed}
+                  removeClippedSubviews={Platform.OS === 'android' && sections.length > 1}
+                  contentContainerStyle={
+                    immersiveHidden
+                      ? {
+                          flexGrow: 1,
+                          paddingHorizontal: 6,
+                          paddingTop: Math.max(8, insets.top + 2),
+                          paddingBottom: Math.max(72, insets.bottom + 66),
+                        }
+                      : { flexGrow: 1, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 6 }
+                  }
+                  showsVerticalScrollIndicator={false}
+                >
                   <Pressable
-                    onPress={() => {
-                      markAyahInteraction();
-                      const sAyah = pageAyahs.find((a) => a.sajda);
-                      if (sAyah) setSelectedAyah(sAyah);
+                    onPress={handlePageBackgroundTap}
+                    style={{
+                      flexGrow: 1,
+                      justifyContent: isOpeningFullFrame ? 'center' : 'space-between',
+                      borderColor: accentGold,
+                      backgroundColor: activeTheme.frameBg,
                     }}
-                    style={{ backgroundColor: paperSurface, borderColor: accentGold }}
-                    className="rounded-xl border px-3 py-1.5 mt-1 flex-row items-center justify-end gap-2"
+                    className={
+                      isOpeningFullFrame
+                        ? 'rounded-3xl border-2 px-3 py-3'
+                        : 'rounded-3xl border px-2.5 py-2'
+                    }
                   >
-                    <Text style={{ color: accentGold }} className="text-[11px] font-bold text-right">
-                      تحتوي هذه الصفحة على موضع سجدة تلاوة (اضغط لعرض الآية)
-                    </Text>
-                    <Text style={{ color: accentGold }} className="text-sm">
-                      ۩
-                    </Text>
+                    <View>
+                      {sections.map((section) => (
+                        <MushafSectionBlock
+                          key={`sec-${section.surah}`}
+                          section={section}
+                          isOpeningFullFrame={isOpeningFullFrame}
+                          immersiveHidden={immersiveHidden}
+                          fontSize={liveFontSize}
+                          lineMult={lineMult}
+                          viewMode={viewMode}
+                          isHifzMasked={isHifzMasked}
+                          hifzMaskMode={hifzMaskMode}
+                          revealedHifzKeys={revealedHifzKeys}
+                          tajweedEnabled={tajweedEnabled}
+                          tajweedPalette={tajweedPalette}
+                          tajweedUnderlines={tajweedUnderlines}
+                          thematicColoringEnabled={thematicColoringEnabled}
+                          thematicScheme={thematicScheme}
+                          thematicIntensity={thematicIntensity}
+                          quranThemeRanges={quranThemeRanges}
+                          isNight={isNight}
+                          paperBg={paperBg}
+                          paperSurface={paperSurface}
+                          effectiveInkColor={effectiveInkColor}
+                          mutedInk={mutedInk}
+                          borderCol={borderCol}
+                          accentSage={accentSage}
+                          accentGold={accentGold}
+                          skiaFontMgr={skiaFontMgr}
+                          focusedKey={focusedKey}
+                          selectedKey={selectedKey}
+                          playingKey={playingKey}
+                          onSectionLayoutY={handleSectionLayoutY}
+                          onSelectAyah={handleSelectAyah}
+                          onTapAyahHit={handleTapAyahHit}
+                          onCardPress={handleCardPress}
+                          onCardTajweedHit={handleCardTajweedHit}
+                          onOpenTafsir={handleOpenTafsir}
+                          onAyahLayoutY={handleAyahLayoutY}
+                        />
+                      ))}
+                    </View>
+
+                    {hasSajdahOnPage ? (
+                      <Pressable
+                        onPress={() => {
+                          markAyahInteraction();
+                          const sAyah = pageAyahs.find((a) => a.sajda);
+                          if (sAyah) setSelectedAyah(sAyah);
+                        }}
+                        style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+                        className="rounded-xl border px-3 py-1.5 mt-1 flex-row items-center justify-end gap-2"
+                      >
+                        <Text style={{ color: accentGold }} className="text-[11px] font-bold text-right">
+                          تحتوي هذه الصفحة على موضع سجدة تلاوة (اضغط لعرض الآية)
+                        </Text>
+                        <Text style={{ color: accentGold }} className="text-sm">
+                          ۩
+                        </Text>
+                      </Pressable>
+                    ) : null}
                   </Pressable>
-                ) : null}
-              </Pressable>
-            </ScrollView>
+                </ScrollView>
+              </Animated.View>
+            )}
           </Animated.View>
-        </GestureDetector>
-      )}
+        </View>
+      </GestureDetector>
 
       {inlineTajweedTip ? (
         <View
