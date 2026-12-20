@@ -1,7 +1,18 @@
 import { useRouter } from 'expo-router';
-import { ArrowRight, Calendar, Check, CheckCircle2, Minus, Plus, ShieldCheck } from 'lucide-react-native';
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Minus,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react-native';
 import moment from 'moment-hijri';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExcuseAndFiqhCard } from '@/components/fasting/ExcuseAndFiqhCard';
@@ -13,6 +24,87 @@ import { shiftPrayerDateKey, usePrayerStreakStore } from '@/store/usePrayerStrea
 const WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] as const;
 const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'] as const;
 
+interface FastingTopicPoint {
+  heading: string;
+  detail: string;
+  reference: string;
+}
+
+interface FastingEtiquetteTopic {
+  id: string;
+  title: string;
+  subtitle: string;
+  tone: 'sage' | 'gold';
+  points: readonly FastingTopicPoint[];
+}
+
+const FASTING_ETIQUETTE_TOPICS: readonly FastingEtiquetteTopic[] = [
+  {
+    id: 'sunan',
+    title: 'سنن الصيام وذكر الفطر الصحيح',
+    subtitle: 'السحور، تعجيل الفطر، والدعاء المأثور',
+    tone: 'sage',
+    points: [
+      {
+        heading: 'السحور وتأخيره',
+        detail: 'في السحور بركة عظيمة وإعانة على الطاعة، ويُسن تأخيره إلى قبيل أذان الفجر ما لم يخشَ طلوع الفجر.',
+        reference: 'قال ﷺ: «تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» (متفق عليه).',
+      },
+      {
+        heading: 'تعجيل الفطر بعد التحقق من الغروب',
+        detail: 'يُستحب المبادرة بالإفطار فور غروب الشمس على رطب، فإن لم يجد فعلى تمر، فإن لم يجد فعلى الماء.',
+        reference: 'قال ﷺ: «لَا يَزَالُ النَّاسُ بِخَيْرٍ مَا عَجَّلُوا الْفِطْرَ» (متفق عليه).',
+      },
+      {
+        heading: 'ذكر الفطر الثابت في السنة',
+        detail: 'يقول الصائم عند إفطاره الذكر النبوي الصحيح الثابت، ويدعو الله بما شاء من خيري الدنيا والآخرة.',
+        reference: '«ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الأَجْرُ إِنْ شَاءَ اللَّهُ» (رواه أبو داود وحسنه الألباني).',
+      },
+    ],
+  },
+  {
+    id: 'contemporary',
+    title: 'أحكام المفطرات المعاصرة',
+    subtitle: 'وفق فتاوى الشيخين ابن باز وابن عثيمين واللجنة الدائمة',
+    tone: 'gold',
+    points: [
+      {
+        heading: 'بخاخ الربو',
+        detail: 'لا يفطر الصائم؛ لأنه غاز مضغوط يصل إلى الرئة لتوسيع الشعب الهوائية وليس طعاماً ولا شراباً ولا في معناهما.',
+        reference: 'فتوى الشيخ ابن باز والشيخ ابن عثيمين واللجنة الدائمة.',
+      },
+      {
+        heading: 'قطرات العين والأذن',
+        detail: 'لا تفطر الصائم على القول الراجح؛ لأن العين والأذن ليستا منفذاً معتاداً للطعام والشراب إلى المعدة. أما قطرة الأنف فيُحذر من وصولها إلى الحلق.',
+        reference: 'فتاوى ابن باز وابن عثيمين؛ لحديث: «وَبَالِغْ فِي الِاسْتِنْشَاقِ إِلَّا أَنْ تَكُونَ صَائِماً» (صححه الألباني).',
+      },
+      {
+        heading: 'سحب الدم للتحليل والإبر',
+        detail: 'سحب الدم اليسير للتحليل لا يفطر، وكذلك الإبر العلاجية غير المغذية بالعضل أو الوريد. أما الإبر والمحاليل المغذية فتفطر لأنها تقوم مقام الأكل والشرب.',
+        reference: 'فتاوى الشيخ ابن باز والشيخ ابن عثيمين واللجنة الدائمة.',
+      },
+    ],
+  },
+  {
+    id: 'etiquette',
+    title: 'صون الصيام عن اللغو والرفث',
+    subtitle: 'حفظ اللسان والجوارح وتحقيق مقصود التقوى',
+    tone: 'sage',
+    points: [
+      {
+        heading: 'ترك قول الزور والجهل',
+        detail: 'ليست حقيقة الصيام مجرد الإمساك عن الطعام والشراب، بل صون اللسان عن الكذب والغيبة والنميمة والشتم والفحش.',
+        reference: 'قال ﷺ: «مَنْ لَمْ يَدَعْ قَوْلَ الزُّورِ وَالْعَمَلَ بِهِ وَالْجَهْلَ، فَلَيْسَ لِلَّهِ حَاجَةٌ فِي أَنْ يَدَعَ طَعَامَهُ وَشَرَابَهُ» (رواه البخاري).',
+      },
+      {
+        heading: 'الحلم وكظم الغيظ عند الأذى',
+        detail: 'إذا تعرّض الصائم لإساءة أو استفزاز فلا يقابل السيئة بمثلها، بل يذكر نفسه والآخر بعظمة العبادة.',
+        reference: 'قال ﷺ: «وَإِذَا كَانَ يَوْمُ صَوْمِ أَحَدِكُمْ فَلَا يَرْفُثْ وَلَا يَصْخَبْ، فَإِنْ سَابَّهُ أَحَدٌ أَوْ قَاتَلَهُ فَلْيَقُلْ: إِنِّي امْرُؤٌ صَائِمٌ» (متفق عليه).',
+      },
+    ],
+  },
+];
+
 export default function FastingPlannerScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
@@ -21,6 +113,8 @@ export default function FastingPlannerScreen() {
   const setExcuseDay = usePrayerStreakStore((s) => s.setExcuseDay);
   const recomputePrayerStreak = usePrayerStreakStore((s) => s.recomputePrayerStreak);
   const todayKey = formatGregorianDateKey(new Date());
+
+  const [openTopicId, setOpenTopicId] = useState<string | null>('sunan');
 
   const prevExcuseActiveRef = useRef(excuseModeActive);
   const lastExcuseStartRef = useRef<string | null>(excuseStartDateKey);
@@ -104,7 +198,7 @@ export default function FastingPlannerScreen() {
           <Calendar size={22} color={theme.gold} />
           <Text style={{ color: theme.gold }} className="text-xs font-black">{ramadanInfo.inRamadan ? `مبارك عليكم شهر رمضان ${ramadanInfo.year} هـ` : `العد التنازلي لشهر رمضان ${ramadanInfo.year} هـ`}</Text>
           <Text style={{ color: theme.textPrimary }} className="text-2xl font-black">{ramadanInfo.inRamadan ? `اليوم ${ramadanInfo.dayNum} من رمضان` : `متبقي ${ramadanInfo.daysLeft} يوماً`}</Text>
-          <Text style={{ color: theme.textSecondary }} className="text-[11px] text-center">«اللهم بارك لنا في رجب وشعبان وبلغنا رمضان»</Text>
+          <Text style={{ color: theme.textSecondary }} className="text-[11px] text-center leading-5">«اللَّهُمَّ أَهِلَّهُ عَلَيْنَا بِالْيُمْنِ وَالإِيمَانِ، وَالسَّلامَةِ وَالإِسْلامِ، رَبِّي وَرَبُّكَ اللَّهُ» (رواه الترمذي وصححه الألباني)</Text>
         </View>
 
         <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-3">
@@ -133,6 +227,68 @@ export default function FastingPlannerScreen() {
         </View>
 
         <ExcuseAndFiqhCard todayKey={todayKey} inRamadan={ramadanInfo.inRamadan} />
+
+        <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2.5">
+          <View className="flex-row-reverse items-center justify-between gap-2">
+            <View className="flex-row-reverse items-center gap-2 flex-1">
+              <View style={{ backgroundColor: theme.sageSoftBg }} className="w-8 h-8 rounded-2xl items-center justify-center">
+                <BookOpen size={16} color={theme.sage} />
+              </View>
+              <View className="items-end flex-1">
+                <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">آداب الصيام وأحكام المفطرات المعاصرة</Text>
+                <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">اضغط على أي بطاقة لعرض الضوابط والأدلة الصحيحة</Text>
+              </View>
+            </View>
+          </View>
+
+          {FASTING_ETIQUETTE_TOPICS.map((topic) => {
+            const expanded = openTopicId === topic.id;
+            const accentColor = topic.tone === 'gold' ? theme.gold : theme.sage;
+            const softBg = topic.tone === 'gold' ? theme.goldSoftBg : theme.sageSoftBg;
+
+            return (
+              <View
+                key={topic.id}
+                style={{
+                  backgroundColor: expanded ? theme.surfaceElevated : theme.surfaceElevated,
+                  borderColor: expanded ? accentColor : theme.border,
+                }}
+                className="rounded-2xl border overflow-hidden"
+              >
+                <Pressable
+                  onPress={() => setOpenTopicId((prev) => (prev === topic.id ? null : topic.id))}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  className="px-3.5 py-3 flex-row items-center justify-between gap-2"
+                >
+                  <View style={{ backgroundColor: softBg }} className="w-7 h-7 rounded-xl items-center justify-center">
+                    {expanded ? <ChevronUp size={15} color={accentColor} /> : <ChevronDown size={15} color={accentColor} />}
+                  </View>
+                  <View className="flex-1 items-end">
+                    <Text style={{ color: expanded ? accentColor : theme.textPrimary }} className="text-xs font-black text-right">{topic.title}</Text>
+                    <Text style={{ color: theme.textMuted }} className="text-[10px] text-right mt-0.5">{topic.subtitle}</Text>
+                  </View>
+                </Pressable>
+
+                {expanded ? (
+                  <View style={{ borderTopColor: theme.border, backgroundColor: theme.surface }} className="border-t px-3.5 py-3 gap-2.5">
+                    {topic.points.map((pt) => (
+                      <View
+                        key={pt.heading}
+                        style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
+                        className="rounded-2xl border p-3 gap-1"
+                      >
+                        <Text style={{ color: accentColor }} className="text-xs font-black text-right">{pt.heading}</Text>
+                        <Text style={{ color: theme.textPrimary }} className="text-[11px] text-right leading-5">{pt.detail}</Text>
+                        <Text style={{ color: theme.textSecondary }} className="text-[10px] text-right leading-4 font-semibold mt-0.5">{pt.reference}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
 
         <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-4 gap-2.5">
           <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">أقرب أيام صيام السنة القادمة</Text>
