@@ -44,8 +44,8 @@ export const useQuranStore = create<QuranStoreState>()(
       hidePlayerBar: false,
       hideBottomNav: false,
       hideWaqfFooter: false,
-      immersiveShowZoom: true,
-      immersiveShowAudio: true,
+      immersiveShowZoom: false,
+      immersiveShowAudio: false,
       immersiveShowPageNav: false,
 
       setLastPosition: (page, surah, ayah) => {
