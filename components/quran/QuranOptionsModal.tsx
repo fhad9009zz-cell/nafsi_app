@@ -49,6 +49,7 @@ import { MAX_QURAN_FONT_SIZE, MIN_QURAN_FONT_SIZE, useQuranStore } from '@/store
 import type {
   CustomInkColorId,
   MushafThemeMode,
+  SelectedTafsirSource,
   TajweedPaletteId,
   ThematicColorScheme,
   ThematicIntensityMode,
@@ -114,8 +115,18 @@ export interface QuranOptionsModalProps {
 
 type ViewModeKey = ReturnType<typeof useQuranStore.getState>['viewMode'];
 type HifzModeKey = ReturnType<typeof useQuranAudioStore.getState>['hifzMaskMode'];
-type QuickTone = 'cream' | 'white' | 'night';
+type QuickTone = 'cream' | 'white' | 'pink' | 'night';
 type SectionId = 1 | 2 | 3 | 4;
+
+const DEFAULT_QURAN_FONT_SIZE = 25;
+
+const TAFSIR_SOURCES: readonly { id: SelectedTafsirSource; label: string; desc: string }[] = [
+  { id: 'muyassar', label: 'التفسير الميسر', desc: 'بيان موجز ميسر لمعاني الآيات' },
+  { id: 'saadi', label: 'تفسير السعدي', desc: 'تيسير الكريم الرحمن بأسلوب تربوي واضح' },
+  { id: 'ibn_kathir', label: 'تفسير ابن كثير', desc: 'تفسير القرآن العظيم بالمأثور' },
+  { id: 'baghawi', label: 'تفسير البغوي', desc: 'معالم التنزيل في التفسير والآثار' },
+  { id: 'tabari', label: 'تفسير الطبري', desc: 'جامع البيان عن تأويل آي القرآن' },
+];
 
 const TAJWEED_PALETTES: readonly { id: TajweedPaletteId; label: string }[] = [
   { id: 'calm_nafsi', label: 'ألوان هادئة' },
@@ -140,10 +151,10 @@ const REPEAT_CHOICES: readonly { val: number; label: string }[] = [
 ];
 
 const SECTION_PILLS: readonly { id: SectionId; label: string }[] = [
-  { id: 1, label: '١ القراءة' },
-  { id: 2, label: '٢ التجويد' },
-  { id: 3, label: '٣ الحفظ' },
-  { id: 4, label: '٤ التلاوة' },
+  { id: 1, label: '١ الخط والورق' },
+  { id: 2, label: '٢ التلاوة والحفظ' },
+  { id: 3, label: '٣ التفسير والتجويد' },
+  { id: 4, label: '٤ الشاشة والعين' },
 ];
 
 const DEFAULT_PREVIEW_AYAH = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
@@ -280,6 +291,8 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
   const viewMode = useQuranStore((s) => s.viewMode);
   const setViewMode = useQuranStore((s) => s.setViewMode);
   const mushafTheme = useQuranStore((s) => s.mushafTheme);
+  const tafsirSource = useQuranStore((s) => s.tafsirSource);
+  const setTafsirSource = useQuranStore((s) => s.setTafsirSource);
   const storeThematicScheme = useQuranStore((s) => s.thematicScheme);
   const setStoreThematicScheme = useQuranStore((s) => s.setThematicScheme);
   const storeThematicIntensity = useQuranStore((s) => s.thematicIntensity);
@@ -296,7 +309,6 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
   const switchReciterLive = useQuranAudioStore((s) => s.switchReciterLive);
 
   const [activeSectionPill, setActiveSectionPill] = useState<SectionId>(1);
-  const [barsCustomizerOpen, setBarsCustomizerOpen] = useState(false);
   const [reciterListOpen, setReciterListOpen] = useState(false);
   const [hifzTestRevealed, setHifzTestRevealed] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
@@ -333,6 +345,10 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
         id: 'white_black' as MushafThemeMode,
         preset: getMushafThemePreset('white_black'),
       },
+      pink: {
+        id: 'pink_blossom' as MushafThemeMode,
+        preset: getMushafThemePreset('pink_blossom'),
+      },
       night: {
         id: 'slate_night' as MushafThemeMode,
         preset: getMushafThemePreset('slate_night'),
@@ -343,6 +359,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
 
   const activeQuickTone: QuickTone = useMemo(() => {
     if (p.isPaperDark) return 'night';
+    if (mushafTheme === 'pink_blossom') return 'pink';
     if (mushafTheme === 'white_black' || mushafTheme === 'white_blue') return 'white';
     return 'cream';
   }, [p.isPaperDark, mushafTheme]);
@@ -409,6 +426,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
   const clampedPreviewFontSize = Math.max(14, Math.min(38, p.fontSize));
   const atMinFont = p.fontSize <= MIN_QURAN_FONT_SIZE;
   const atMaxFont = p.fontSize >= MAX_QURAN_FONT_SIZE;
+  const isDefaultFont = p.fontSize === DEFAULT_QURAN_FONT_SIZE;
 
   return (
     <>
@@ -451,7 +469,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                   إعدادات المصحف الموحدة
                 </Text>
                 <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                  تحكم كامل بالقراءة والتجويد والحفظ والتلاوة في مكان واحد
+                  مرتبة حسب أولوية القراءة اليومية: الخط والورق، التلاوة والحفظ، التفسير والتجويد، الشاشة
                 </Text>
               </View>
             </View>
@@ -459,7 +477,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
             {/* شريط التنقل السريع بين الأقسام الأربعة */}
             <View
               style={{ borderBottomColor: p.borderCol, backgroundColor: p.paperSurface }}
-              className="flex-row-reverse items-center gap-1.5 px-4 py-2 border-b"
+              className="flex-row-reverse items-center gap-1.5 px-3.5 py-2 border-b"
             >
               {SECTION_PILLS.map((sec) => {
                 const selected = activeSectionPill === sec.id;
@@ -471,12 +489,12 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                       backgroundColor: selected ? p.accentGold : p.paperBg,
                       borderColor: selected ? p.accentGold : p.borderCol,
                     }}
-                    className="flex-1 rounded-xl border py-1.5 items-center"
+                    className="flex-1 rounded-xl border py-1.5 px-1 items-center"
                   >
                     <Text
                       numberOfLines={1}
                       style={{ color: selected ? onGoldText : p.mutedInk }}
-                      className="text-[11px] font-bold"
+                      className="text-[10px] font-bold"
                     >
                       {sec.label}
                     </Text>
@@ -491,12 +509,12 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
               showsVerticalScrollIndicator={false}
             >
               {/* ============================================================
-                  القسم ١ — القراءة والخط
+                  القسم ١ — الأولوية القصوى: الخط، ورق المصحف، الحبر، ونمط العرض
                  ============================================================ */}
               <SectionCard
                 index={1}
-                title="١. القراءة والخط"
-                subtitle="حجم الخط، خلفية الورق، ونمط عرض الصفحة"
+                title="١. الخط وورق المصحف"
+                subtitle="التحكم السريع بحجم الخط، نمط ولون الورق، الحبر المخصص، وتخطيط العرض"
                 icon={<Type size={18} color={p.accentGold} />}
                 accent={p.accentGold}
                 surface={p.paperSurface}
@@ -505,7 +523,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                 muted={p.mutedInk}
                 onLayoutY={handleLayoutSection}
               >
-                {/* حجم الخط + معاينة فورية */}
+                {/* حجم الخط + تكبير / تصغير / إعادة ضبط + معاينة فورية */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2.5"
@@ -528,7 +546,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                       </Pressable>
                       <View
                         style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
-                        className="min-w-[44px] h-9 rounded-xl border items-center justify-center px-2"
+                        className="min-w-[42px] h-9 rounded-xl border items-center justify-center px-2"
                       >
                         <Text style={{ color: p.accentGold }} className="text-xs font-black">
                           {p.fontSize}
@@ -548,14 +566,30 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                       >
                         <Plus size={15} color={p.inkColor} />
                       </Pressable>
+                      <Pressable
+                        onPress={() => p.onChangeFontSize(DEFAULT_QURAN_FONT_SIZE)}
+                        disabled={isDefaultFont}
+                        accessibilityRole="button"
+                        accessibilityLabel="إعادة ضبط حجم الخط"
+                        style={{
+                          backgroundColor: p.paperSurface,
+                          borderColor: p.borderCol,
+                          opacity: isDefaultFont ? 0.45 : 1,
+                        }}
+                        className="h-9 rounded-xl border px-2.5 items-center justify-center"
+                      >
+                        <Text style={{ color: p.accentSage }} className="text-[10px] font-bold">
+                          إعادة ضبط
+                        </Text>
+                      </Pressable>
                     </View>
 
                     <View className="flex-1 items-end">
                       <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                        حجم الخط مع معاينة فورية ({MIN_QURAN_FONT_SIZE}–{MAX_QURAN_FONT_SIZE})
+                        حجم الخط ({MIN_QURAN_FONT_SIZE}–{MAX_QURAN_FONT_SIZE})
                       </Text>
-                      <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                        كبّر أو صغّر النص القرآني وشاهد النتيجة مباشرة
+                      <Text style={{ color: p.mutedInk }} className="text-[10px] text-right mt-0.5">
+                        معاينة مباشرة للنص
                       </Text>
                     </View>
                   </View>
@@ -579,17 +613,17 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                   </View>
                 </View>
 
-                {/* لون خلفية المصحف: كريمي (ivory_day) / أبيض (white_black) / ليلي داكن (slate_night) + المزيد */}
+                {/* نمط ولون ورق المصحف */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2.5"
                 >
                   <View className="items-end">
                     <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                      خلفية صفحة المصحف
+                      نمط ولون ورق المصحف
                     </Text>
                     <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                      اختر مظهر الورق الأنسب لإضاءة الغرفة لراحة العينين
+                      اختر مظهر الورق الأنسب لإضاءة الغرفة أو تصفح كل الأنماط
                     </Text>
                   </View>
 
@@ -609,8 +643,14 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                           icon: <Sun size={12} color="#64748B" />,
                         },
                         {
+                          id: 'pink' as const,
+                          label: 'وردي ناعم',
+                          swatch: themeTargets.pink.preset.paperBg,
+                          icon: <Sun size={12} color="#A84A69" />,
+                        },
+                        {
                           id: 'night' as const,
-                          label: 'ليلي داكن',
+                          label: 'ليلي',
                           swatch: themeTargets.night.preset.paperBg,
                           icon: <Moon size={12} color="#E2E8F0" />,
                         },
@@ -625,7 +665,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                             backgroundColor: active ? `${p.accentGold}1A` : p.paperSurface,
                             borderColor: active ? p.accentGold : p.borderCol,
                           }}
-                          className="flex-1 rounded-xl border py-2 px-1.5 items-center gap-1"
+                          className="flex-1 rounded-xl border py-2 px-1 items-center gap-1"
                         >
                           <View
                             style={{
@@ -639,7 +679,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                           <Text
                             numberOfLines={1}
                             style={{ color: active ? p.accentGold : p.inkColor }}
-                            className="text-[11px] font-bold"
+                            className="text-[10px] font-bold"
                           >
                             {bgOpt.label}
                           </Text>
@@ -661,21 +701,21 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                       >
                         <Palette size={12} color={p.accentSage} />
                       </View>
-                      <Text style={{ color: p.accentSage }} className="text-[11px] font-bold">
+                      <Text style={{ color: p.accentSage }} className="text-[10px] font-bold">
                         المزيد
                       </Text>
                     </Pressable>
                   </View>
                 </View>
 
-                {/* لون خط المصحف */}
+                {/* لون الحبر المخصص */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2"
                 >
                   <View className="items-end">
                     <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                      لون الحبر القرآني
+                      لون الحبر المخصص
                     </Text>
                     <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
                       اختر درجة لون الخط بحرية لتتباين بوضوح مع أي خلفية
@@ -710,7 +750,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                   </View>
                 </View>
 
-                {/* نمط العرض: مصحف متصل أو بطاقات الآيات */}
+                {/* نمط عرض صفحة المصحف */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2.5"
@@ -769,174 +809,16 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                     })}
                   </View>
                 </View>
-
-                {/* عرض السورة كاملة */}
-                <OptionSwitchRow
-                  label="عرض السورة كاملة بمفردها"
-                  hint="تقرأ آيات السورة متصلة في قائمة واحدة دون التقيد بحدود الصفحات"
-                  value={p.isolateSurah}
-                  onChange={p.onToggleIsolateSurah}
-                  bg={p.paperBg}
-                  border={p.borderCol}
-                  ink={p.inkColor}
-                  muted={p.mutedInk}
-                  accent={p.accentGold}
-                />
-
-                {/* القراءة الصافية وتخصيص الأشرطة */}
-                <View
-                  style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
-                  className="rounded-2xl border p-3.5 gap-2.5"
-                >
-                  <View className="flex-row items-center justify-between gap-2">
-                    <Pressable
-                      onPress={p.onEnterImmersive}
-                      style={{ backgroundColor: p.accentGold }}
-                      className="rounded-xl px-3 py-2 flex-row-reverse items-center gap-1.5"
-                    >
-                      <EyeOff size={13} color={onGoldText} />
-                      <Text style={{ color: onGoldText }} className="text-[11px] font-black">
-                        قراءة صافية
-                      </Text>
-                    </Pressable>
-
-                    <View className="flex-1 items-end">
-                      <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                        القراءة الصافية وتخصيص الأشرطة
-                      </Text>
-                      <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                        أخفِ جميع القوائم لصفاء الشاشة، أو خصّص الأزرار الظاهرة
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    onPress={() => {
-                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                      setBarsCustomizerOpen((v) => !v);
-                    }}
-                    style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
-                    className="rounded-xl border px-3 py-2 flex-row items-center justify-between"
-                  >
-                    {barsCustomizerOpen ? (
-                      <ChevronUp size={14} color={p.mutedInk} />
-                    ) : (
-                      <ChevronDown size={14} color={p.mutedInk} />
-                    )}
-                    <View className="flex-row-reverse items-center gap-1.5">
-                      <Settings2 size={13} color={p.accentSage} />
-                      <Text style={{ color: p.inkColor }} className="text-[11px] font-bold">
-                        {barsCustomizerOpen
-                          ? 'إخفاء تخصيص الأشرطة والأزرار'
-                          : 'تخصيص الأشرطة والأزرار الظاهرة'}
-                      </Text>
-                    </View>
-                  </Pressable>
-
-                  {barsCustomizerOpen ? (
-                    <View className="gap-2 pt-1">
-                      <Text
-                        style={{ color: p.accentGold }}
-                        className="text-[11px] font-bold text-right"
-                      >
-                        أثناء وضع القراءة الصافية (ملء الشاشة):
-                      </Text>
-                      <OptionSwitchRow
-                        label="أزرار حجم الخط (− / +)"
-                        hint="إبقاء أدوات التكبير والتصغير في متناول يدك أثناء الإخفاء"
-                        value={p.immersiveShowZoom}
-                        onChange={p.onToggleImmersiveShowZoom}
-                        bg={p.paperSurface}
-                        border={p.borderCol}
-                        ink={p.inkColor}
-                        muted={p.mutedInk}
-                        accent={p.accentSage}
-                      />
-                      <OptionSwitchRow
-                        label="أزرار التلاوة وتقليب الآيات"
-                        hint="تشغيل التلاوة والانتقال للآية السابقة أو التالية أثناء الإخفاء"
-                        value={p.immersiveShowAudio}
-                        onChange={p.onToggleImmersiveShowAudio}
-                        bg={p.paperSurface}
-                        border={p.borderCol}
-                        ink={p.inkColor}
-                        muted={p.mutedInk}
-                        accent={p.accentGold}
-                      />
-                      <OptionSwitchRow
-                        label="أزرار تقليب الصفحات"
-                        hint="التنقل باللمس بين الصفحات بجانب السحب يميناً ويساراً"
-                        value={p.immersiveShowPageNav}
-                        onChange={p.onToggleImmersiveShowPageNav}
-                        bg={p.paperSurface}
-                        border={p.borderCol}
-                        ink={p.inkColor}
-                        muted={p.mutedInk}
-                        accent={p.accentSage}
-                      />
-
-                      <Text
-                        style={{ color: p.accentSage }}
-                        className="text-[11px] font-bold text-right pt-1"
-                      >
-                        في الوضع العادي للشاشة:
-                      </Text>
-                      <OptionSwitchRow
-                        label="إخفاء شريط التلاوة السفلي"
-                        hint="للقراءة الصامتة دون إظهار مشغّل التلاوة"
-                        value={p.hidePlayerBar}
-                        onChange={p.onToggleHidePlayerBar}
-                        bg={p.paperSurface}
-                        border={p.borderCol}
-                        ink={p.inkColor}
-                        muted={p.mutedInk}
-                        accent={p.accentSage}
-                      />
-                      <OptionSwitchRow
-                        label="إخفاء أزرار التنقل السفلية"
-                        hint="الاكتفاء بالسحب يميناً ويساراً لتقليب الصفحات"
-                        value={p.hideBottomNav}
-                        onChange={p.onToggleHideBottomNav}
-                        bg={p.paperSurface}
-                        border={p.borderCol}
-                        ink={p.inkColor}
-                        muted={p.mutedInk}
-                        accent={p.accentSage}
-                      />
-
-                      <View className="flex-row-reverse gap-2 pt-0.5">
-                        <Pressable
-                          onPress={() => p.onSetAllBarsHidden(true)}
-                          style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
-                          className="flex-1 rounded-xl border py-2 items-center"
-                        >
-                          <Text style={{ color: p.inkColor }} className="text-[11px] font-bold">
-                            إخفاء الأشرطة السفلية
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => p.onSetAllBarsHidden(false)}
-                          style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
-                          className="flex-1 rounded-xl border py-2 items-center"
-                        >
-                          <Text style={{ color: p.accentSage }} className="text-[11px] font-bold">
-                            إظهار كل الأشرطة
-                          </Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
               </SectionCard>
 
               {/* ============================================================
-                  القسم ٢ — التجويد والتفسير
+                  القسم ٢ — ثانياً: التلاوة والقارئ ووضع التسميع والحفظ
                  ============================================================ */}
               <SectionCard
                 index={2}
-                title="٢. التجويد والتفسير"
-                subtitle="تمييز أحكام التلاوة، والتظليل الموضوعي للآيات"
-                icon={<Sparkles size={18} color={p.accentSage} />}
+                title="٢. التلاوة والقارئ والحفظ"
+                subtitle="اختيار القارئ، وضع التشغيل والتكرار، وضع التسميع، وخطة الورد"
+                icon={<Volume2 size={18} color={p.accentSage} />}
                 accent={p.accentSage}
                 surface={p.paperSurface}
                 border={p.borderCol}
@@ -944,7 +826,401 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                 muted={p.mutedInk}
                 onLayoutY={handleLayoutSection}
               >
-                {/* تلوين أحكام التجويد */}
+                {/* اختيار القارئ */}
+                <View
+                  style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
+                  className="rounded-2xl border p-3.5 gap-2"
+                >
+                  <Pressable
+                    onPress={() => {
+                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                      setReciterListOpen((v) => !v);
+                    }}
+                    className="flex-row items-center justify-between gap-2"
+                  >
+                    <View className="flex-row items-center gap-1.5">
+                      {reciterListOpen ? (
+                        <ChevronUp size={15} color={p.mutedInk} />
+                      ) : (
+                        <ChevronDown size={15} color={p.mutedInk} />
+                      )}
+                      <View
+                        style={{ backgroundColor: `${p.accentSage}1E` }}
+                        className="rounded-lg px-2 py-1"
+                      >
+                        <Text style={{ color: p.accentSage }} className="text-[10px] font-bold">
+                          {activeReciter.label}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-1 items-end">
+                      <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
+                        اختيار القارئ
+                      </Text>
+                      <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                        اضغط لاختيار صوت القارئ المفضل من {QURAN_RECITERS.length} قارئاً
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  {reciterListOpen ? (
+                    <View
+                      style={{ borderTopColor: p.borderCol }}
+                      className="pt-2 border-t gap-1"
+                    >
+                      {QURAN_RECITERS.map((r) => {
+                        const selected = r.id === activeReciter.id;
+                        return (
+                          <Pressable
+                            key={r.id}
+                            onPress={() => {
+                              setStoredReciterId(r.id);
+                              switchReciterLive(r.id);
+                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              setReciterListOpen(false);
+                            }}
+                            style={{
+                              backgroundColor: selected ? p.accentSage : p.paperSurface,
+                              borderColor: selected ? p.accentSage : p.borderCol,
+                            }}
+                            className="flex-row items-center justify-between rounded-xl border px-3 py-2"
+                          >
+                            <Text
+                              style={{ color: selected ? '#E2F2E9' : p.mutedInk }}
+                              className="text-[10px] font-semibold"
+                            >
+                              {r.badge}
+                            </Text>
+                            <View className="flex-row-reverse items-center gap-1.5">
+                              {selected ? <Check size={12} color={onSageText} /> : null}
+                              <Text
+                                style={{ color: selected ? onSageText : p.inkColor }}
+                                className="text-xs font-bold text-right"
+                              >
+                                {r.label}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* وضع التشغيل والتكرار */}
+                <View
+                  style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
+                  className="rounded-2xl border p-3.5 gap-2.5"
+                >
+                  <View className="items-end">
+                    <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
+                      وضع التشغيل والوقفة بين الآيات
+                    </Text>
+                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                      اختر التلاوة المتواصلة أو التوقف ثانية بعد كل آية للترديد خلف القارئ
+                    </Text>
+                  </View>
+
+                  <View className="flex-row-reverse gap-1.5">
+                    <Pressable
+                      onPress={() => setGapStyle('gapless')}
+                      style={{
+                        backgroundColor: gapStyle === 'gapless' ? p.accentSage : p.paperSurface,
+                        borderColor: gapStyle === 'gapless' ? p.accentSage : p.borderCol,
+                      }}
+                      className="flex-1 rounded-xl border py-2 items-center"
+                    >
+                      <Text
+                        style={{ color: gapStyle === 'gapless' ? onSageText : p.inkColor }}
+                        className="text-[11px] font-bold"
+                      >
+                        متصل بلا توقف
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setGapStyle('pause_after_ayah')}
+                      style={{
+                        backgroundColor:
+                          gapStyle === 'pause_after_ayah' ? p.accentGold : p.paperSurface,
+                        borderColor:
+                          gapStyle === 'pause_after_ayah' ? p.accentGold : p.borderCol,
+                      }}
+                      className="flex-1 rounded-xl border py-2 items-center"
+                    >
+                      <Text
+                        style={{
+                          color: gapStyle === 'pause_after_ayah' ? onGoldText : p.inkColor,
+                        }}
+                        className="text-[11px] font-bold"
+                      >
+                        وقفة للترديد (1ث)
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View className="items-end pt-0.5">
+                    <View className="flex-row-reverse items-center gap-1">
+                      <Repeat size={12} color={p.accentGold} />
+                      <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
+                        نمط التكرار التلقائي
+                      </Text>
+                    </View>
+                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                      عدد مرات تكرار الآية أو المقطع عند تشغيل حلقة الحفظ والتكرار
+                    </Text>
+                  </View>
+
+                  <View className="flex-row-reverse gap-1.5">
+                    {REPEAT_CHOICES.map((c) => {
+                      const active = repeatTarget === c.val;
+                      return (
+                        <Pressable
+                          key={c.val}
+                          onPress={() => setRepeatTarget(c.val)}
+                          style={{
+                            backgroundColor: active ? p.accentGold : p.paperSurface,
+                            borderColor: active ? p.accentGold : p.borderCol,
+                          }}
+                          className="flex-1 rounded-xl border py-2 items-center"
+                        >
+                          <Text
+                            style={{ color: active ? onGoldText : p.inkColor }}
+                            className="text-xs font-bold"
+                          >
+                            {c.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* التحميل للاستماع بدون إنترنت */}
+                <Pressable
+                  onPress={handleOpenOffline}
+                  style={{ backgroundColor: p.paperBg, borderColor: p.accentSage }}
+                  className="rounded-2xl border px-3.5 py-3 flex-row items-center justify-between gap-2"
+                >
+                  <ChevronLeft size={16} color={p.accentSage} />
+                  <View className="flex-1 items-end">
+                    <View className="flex-row-reverse items-center gap-1.5">
+                      <Download size={14} color={p.accentSage} />
+                      <Text style={{ color: p.accentSage }} className="text-xs font-black">
+                        التحميل للاستماع بدون إنترنت
+                      </Text>
+                    </View>
+                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                      نزّل تلاوات السور والصفحات مسبقاً لتعمل في أي وقت دون اتصال
+                    </Text>
+                  </View>
+                </Pressable>
+
+                {/* وضع التسميع والحفظ */}
+                <OptionSwitchRow
+                  label="تفعيل وضع التسميع الذكي لإخفاء الكلمات"
+                  hint="يُخفي نص الآيات على الصفحة لتسمّع غيباً وتكشف أي آية بلمسة"
+                  value={p.isHifzMasked}
+                  onChange={handleToggleHifzSwitch}
+                  bg={p.paperBg}
+                  border={p.borderCol}
+                  ink={p.inkColor}
+                  muted={p.mutedInk}
+                  accent={p.accentSage}
+                />
+
+                <View
+                  style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
+                  className="rounded-2xl border p-3.5 gap-2"
+                >
+                  <View className="items-end">
+                    <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
+                      مستوى إخفاء الكلمات
+                    </Text>
+                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                      اختر إظهار أول كلمتين للتذكير أم إخفاء الآية بالكامل
+                    </Text>
+                  </View>
+
+                  <View className="flex-row-reverse gap-1.5">
+                    {hifzModeKeys.map((modeKey) => {
+                      const active = hifzMaskMode === modeKey;
+                      return (
+                        <Pressable
+                          key={String(modeKey)}
+                          onPress={() => handleSelectHifzLevel(modeKey)}
+                          style={{
+                            backgroundColor: active ? p.accentSage : p.paperSurface,
+                            borderColor: active ? p.accentSage : p.borderCol,
+                          }}
+                          className="flex-1 rounded-xl border py-2 px-1.5 items-center"
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={{ color: active ? onSageText : p.inkColor }}
+                            className="text-[11px] font-bold"
+                          >
+                            {getHifzModeLabel(modeKey)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => setHifzTestRevealed((v) => !v)}
+                  style={{
+                    backgroundColor: p.paperBg,
+                    borderColor: p.isHifzMasked ? p.accentSage : p.borderCol,
+                  }}
+                  className="rounded-2xl border p-3.5 gap-2"
+                >
+                  <View className="flex-row items-center justify-between">
+                    <View
+                      style={{
+                        backgroundColor: hifzTestRevealed
+                          ? `${p.accentGold}22`
+                          : `${p.accentSage}1E`,
+                      }}
+                      className="rounded-lg px-2 py-0.5"
+                    >
+                      <Text
+                        style={{ color: hifzTestRevealed ? p.accentGold : p.accentSage }}
+                        className="text-[10px] font-bold"
+                      >
+                        {String(hifzMaskMode) === 'off'
+                          ? 'وضع الإظهار'
+                          : hifzTestRevealed
+                            ? 'تم الكشف — اضغط للإخفاء'
+                            : 'مخفي — اضغط للكشف'}
+                      </Text>
+                    </View>
+                    <View className="flex-row-reverse items-center gap-1.5">
+                      <CheckCircle2 size={13} color={p.accentGold} />
+                      <Text style={{ color: p.inkColor }} className="text-xs font-bold">
+                        بطاقة اختبار الحفظ
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={{ color: p.mutedInk }} className="text-[11px] text-right">
+                    جرّب التسميع مباشرة: اضغط على البطاقة لاختبار كشف الكلمات
+                  </Text>
+
+                  <View
+                    style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
+                    className="rounded-xl border px-3 py-2.5 items-center justify-center"
+                  >
+                    <Text
+                      style={{
+                        color: p.inkColor,
+                        fontFamily: 'UthmanicHafs',
+                        fontSize: Math.min(24, clampedPreviewFontSize),
+                        lineHeight: 38,
+                      }}
+                      className="text-center"
+                    >
+                      {hifzCardRenderedText}
+                    </Text>
+                  </View>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    p.onClose();
+                    p.onOpenWirdPlanner();
+                  }}
+                  style={{ backgroundColor: p.paperBg, borderColor: p.accentGold }}
+                  className="rounded-2xl border px-3.5 py-3 flex-row items-center justify-between gap-2"
+                >
+                  <ChevronLeft size={16} color={p.accentGold} />
+                  <View className="flex-1 items-end">
+                    <View className="flex-row-reverse items-center gap-1.5">
+                      <Calendar size={14} color={p.accentGold} />
+                      <Text style={{ color: p.accentGold }} className="text-xs font-black">
+                        خطة الورد اليومي والمراجعة المتباعدة (SRS)
+                      </Text>
+                    </View>
+                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                      نظّم صفحات وردك اليومي وجدولة مراجعة المحفوظ تلقائياً
+                    </Text>
+                  </View>
+                </Pressable>
+              </SectionCard>
+
+              {/* ============================================================
+                  القسم ٣ — ثالثاً: التفسير والوسائل المعينة
+                 ============================================================ */}
+              <SectionCard
+                index={3}
+                title="٣. التفسير والوسائل المعينة"
+                subtitle="اختيار كتاب التفسير، ألوان التجويد، التلوين الموضوعي، وعزل السورة"
+                icon={<Sparkles size={18} color={p.accentGold} />}
+                accent={p.accentGold}
+                surface={p.paperSurface}
+                border={p.borderCol}
+                ink={p.inkColor}
+                muted={p.mutedInk}
+                onLayoutY={handleLayoutSection}
+              >
+                {/* اختيار كتاب التفسير */}
+                <View
+                  style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
+                  className="rounded-2xl border p-3.5 gap-2"
+                >
+                  <View className="items-end">
+                    <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
+                      اختيار كتاب التفسير
+                    </Text>
+                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
+                      يُعرض تفسير الآية من الكتاب المحدد عند الضغط على أي آية
+                    </Text>
+                  </View>
+
+                  <View className="gap-1.5">
+                    {TAFSIR_SOURCES.map((src) => {
+                      const active = tafsirSource === src.id;
+                      return (
+                        <Pressable
+                          key={src.id}
+                          onPress={() => setTafsirSource(src.id)}
+                          style={{
+                            borderColor: active ? p.accentGold : p.borderCol,
+                            backgroundColor: active ? `${p.accentGold}1A` : p.paperSurface,
+                          }}
+                          className="rounded-xl border px-3 py-2 flex-row items-center justify-between gap-2"
+                        >
+                          <View className="flex-row items-center gap-1">
+                            {active ? <Check size={13} color={p.accentGold} /> : null}
+                            <Text
+                              style={{ color: active ? p.accentGold : p.mutedInk }}
+                              className="text-[10px] font-bold"
+                            >
+                              {active ? 'مختار' : 'اختيار'}
+                            </Text>
+                          </View>
+                          <View className="flex-1 items-end">
+                            <Text
+                              style={{ color: active ? p.accentGold : p.inkColor }}
+                              className="text-xs font-bold text-right"
+                            >
+                              {src.label}
+                            </Text>
+                            <Text
+                              style={{ color: p.mutedInk }}
+                              className="text-[10px] text-right mt-0.5"
+                            >
+                              {src.desc}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* ألوان التجويد */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2.5"
@@ -1041,7 +1317,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                   </View>
                 </View>
 
-                {/* شريط المصحف الموضوعي وأيسر التفاسير + درجة الوضوح */}
+                {/* التلوين الموضوعي */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2.5"
@@ -1150,164 +1426,29 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                     })}
                   </View>
                 </View>
-              </SectionCard>
 
-              {/* ============================================================
-                  القسم ٣ — الحفظ والتسميع الذكي
-                 ============================================================ */}
-              <SectionCard
-                index={3}
-                title="٣. الحفظ والتسميع الذكي"
-                subtitle="إخفاء الكلمات للتسميع، اختبار فوري، وخطة المراجعة"
-                icon={<CheckCircle2 size={18} color={p.accentGold} />}
-                accent={p.accentGold}
-                surface={p.paperSurface}
-                border={p.borderCol}
-                ink={p.inkColor}
-                muted={p.mutedInk}
-                onLayoutY={handleLayoutSection}
-              >
-                {/* تفعيل التسميع الذكي */}
+                {/* عزل السورة */}
                 <OptionSwitchRow
-                  label="تفعيل وضع التسميع الذكي لإخفاء الكلمات"
-                  hint="يُخفي نص الآيات على الصفحة لتسمّع غيباً وتكشف أي آية بلمسة"
-                  value={p.isHifzMasked}
-                  onChange={handleToggleHifzSwitch}
+                  label="عزل السورة (عرض السورة كاملة بمفردها)"
+                  hint="تقرأ آيات السورة الحالية متصلة دون التقيد بحدود الصفحات"
+                  value={p.isolateSurah}
+                  onChange={p.onToggleIsolateSurah}
                   bg={p.paperBg}
                   border={p.borderCol}
                   ink={p.inkColor}
                   muted={p.mutedInk}
-                  accent={p.accentSage}
+                  accent={p.accentGold}
                 />
-
-                {/* مستوى الإخفاء */}
-                <View
-                  style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
-                  className="rounded-2xl border p-3.5 gap-2"
-                >
-                  <View className="items-end">
-                    <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                      مستوى إخفاء الكلمات
-                    </Text>
-                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                      اختر إظهار أول كلمتين للتذكير أم إخفاء الآية بالكامل
-                    </Text>
-                  </View>
-
-                  <View className="flex-row-reverse gap-1.5">
-                    {hifzModeKeys.map((modeKey) => {
-                      const active = hifzMaskMode === modeKey;
-                      return (
-                        <Pressable
-                          key={String(modeKey)}
-                          onPress={() => handleSelectHifzLevel(modeKey)}
-                          style={{
-                            backgroundColor: active ? p.accentSage : p.paperSurface,
-                            borderColor: active ? p.accentSage : p.borderCol,
-                          }}
-                          className="flex-1 rounded-xl border py-2 px-1.5 items-center"
-                        >
-                          <Text
-                            numberOfLines={1}
-                            style={{ color: active ? onSageText : p.inkColor }}
-                            className="text-[11px] font-bold"
-                          >
-                            {getHifzModeLabel(modeKey)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {/* بطاقة اختبار الحفظ */}
-                <Pressable
-                  onPress={() => setHifzTestRevealed((v) => !v)}
-                  style={{
-                    backgroundColor: p.paperBg,
-                    borderColor: p.isHifzMasked ? p.accentSage : p.borderCol,
-                  }}
-                  className="rounded-2xl border p-3.5 gap-2"
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View
-                      style={{
-                        backgroundColor: hifzTestRevealed
-                          ? `${p.accentGold}22`
-                          : `${p.accentSage}1E`,
-                      }}
-                      className="rounded-lg px-2 py-0.5"
-                    >
-                      <Text
-                        style={{ color: hifzTestRevealed ? p.accentGold : p.accentSage }}
-                        className="text-[10px] font-bold"
-                      >
-                        {String(hifzMaskMode) === 'off'
-                          ? 'وضع الإظهار'
-                          : hifzTestRevealed
-                            ? 'تم الكشف — اضغط للإخفاء'
-                            : 'مخفي — اضغط للكشف'}
-                      </Text>
-                    </View>
-                    <Text style={{ color: p.inkColor }} className="text-xs font-bold">
-                      بطاقة اختبار الحفظ
-                    </Text>
-                  </View>
-
-                  <Text style={{ color: p.mutedInk }} className="text-[11px] text-right">
-                    جرّب التسميع مباشرة: اضغط على البطاقة لاختبار كشف الكلمات
-                  </Text>
-
-                  <View
-                    style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
-                    className="rounded-xl border px-3 py-2.5 items-center justify-center"
-                  >
-                    <Text
-                      style={{
-                        color: p.inkColor,
-                        fontFamily: 'UthmanicHafs',
-                        fontSize: Math.min(24, clampedPreviewFontSize),
-                        lineHeight: 38,
-                      }}
-                      className="text-center"
-                    >
-                      {hifzCardRenderedText}
-                    </Text>
-                  </View>
-                </Pressable>
-
-                {/* خطة الورد والمراجعة */}
-                <Pressable
-                  onPress={() => {
-                    p.onClose();
-                    p.onOpenWirdPlanner();
-                  }}
-                  style={{ backgroundColor: p.paperBg, borderColor: p.accentGold }}
-                  className="rounded-2xl border px-3.5 py-3 flex-row items-center justify-between gap-2"
-                >
-                  <ChevronLeft size={16} color={p.accentGold} />
-                  <View className="flex-1 items-end">
-                    <View className="flex-row-reverse items-center gap-1.5">
-                      <Calendar size={14} color={p.accentGold} />
-                      <Text style={{ color: p.accentGold }} className="text-xs font-black">
-                        خطة الورد اليومي والمراجعة المتباعدة (SRS)
-                      </Text>
-                    </View>
-                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                      نظّم صفحات وردك اليومي وجدولة مراجعة المحفوظ تلقائياً
-                    </Text>
-                  </View>
-                </Pressable>
               </SectionCard>
 
               {/* ============================================================
-                  القسم ٤ — التلاوة والتحميل أوفلاين
+                  القسم ٤ — رابعاً: تخصيص الشاشة ووضع العين (القراءة الغامرة)
                  ============================================================ */}
               <SectionCard
                 index={4}
-                title="٤. التلاوة والتحميل أوفلاين"
-                subtitle="اختيار القارئ، نمط التكرار، والاستماع بدون إنترنت"
-                icon={<Volume2 size={18} color={p.accentSage} />}
+                title="٤. تخصيص الشاشة ووضع العين"
+                subtitle="إظهار وإخفاء أشرطة الوضع العادي وضبط أزرار القراءة الغامرة"
+                icon={<Settings2 size={18} color={p.accentSage} />}
                 accent={p.accentSage}
                 surface={p.paperSurface}
                 border={p.borderCol}
@@ -1315,195 +1456,154 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                 muted={p.mutedInk}
                 onLayoutY={handleLayoutSection}
               >
-                {/* اختيار القارئ */}
+                {/* تفعيل وضع العين (القراءة الغامرة) */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
-                  className="rounded-2xl border p-3.5 gap-2"
+                  className="rounded-2xl border p-3.5 gap-2.5"
                 >
-                  <Pressable
-                    onPress={() => {
-                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                      setReciterListOpen((v) => !v);
-                    }}
-                    className="flex-row items-center justify-between gap-2"
-                  >
-                    <View className="flex-row items-center gap-1.5">
-                      {reciterListOpen ? (
-                        <ChevronUp size={15} color={p.mutedInk} />
-                      ) : (
-                        <ChevronDown size={15} color={p.mutedInk} />
-                      )}
-                      <View
-                        style={{ backgroundColor: `${p.accentSage}1E` }}
-                        className="rounded-lg px-2 py-1"
-                      >
-                        <Text style={{ color: p.accentSage }} className="text-[10px] font-bold">
-                          {activeReciter.label}
-                        </Text>
-                      </View>
-                    </View>
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Pressable
+                      onPress={p.onEnterImmersive}
+                      style={{ backgroundColor: p.accentGold }}
+                      className="rounded-xl px-3.5 py-2 flex-row-reverse items-center gap-1.5"
+                    >
+                      <EyeOff size={13} color={onGoldText} />
+                      <Text style={{ color: onGoldText }} className="text-[11px] font-black">
+                        تشغيل وضع العين
+                      </Text>
+                    </Pressable>
 
                     <View className="flex-1 items-end">
                       <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                        اختيار القارئ
+                        وضع العين (القراءة الصافية الغامرة)
                       </Text>
                       <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                        اضغط لاختيار صوت القارئ المفضل من {QURAN_RECITERS.length} قارئاً
+                        يُخفي كل القوائم لتقرأ المصحف بتركيز تام وصفاء كامل
                       </Text>
                     </View>
-                  </Pressable>
+                  </View>
 
-                  {reciterListOpen ? (
-                    <View
-                      style={{ borderTopColor: p.borderCol }}
-                      className="pt-2 border-t gap-1"
-                    >
-                      {QURAN_RECITERS.map((r) => {
-                        const selected = r.id === activeReciter.id;
-                        return (
-                          <Pressable
-                            key={r.id}
-                            onPress={() => {
-                              setStoredReciterId(r.id);
-                              switchReciterLive(r.id);
-                              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                              setReciterListOpen(false);
-                            }}
-                            style={{
-                              backgroundColor: selected ? p.accentSage : p.paperSurface,
-                              borderColor: selected ? p.accentSage : p.borderCol,
-                            }}
-                            className="flex-row items-center justify-between rounded-xl border px-3 py-2"
-                          >
-                            <Text
-                              style={{ color: selected ? '#E2F2E9' : p.mutedInk }}
-                              className="text-[10px] font-semibold"
-                            >
-                              {r.badge}
-                            </Text>
-                            <View className="flex-row-reverse items-center gap-1.5">
-                              {selected ? <Check size={12} color={onSageText} /> : null}
-                              <Text
-                                style={{ color: selected ? onSageText : p.inkColor }}
-                                className="text-xs font-bold text-right"
-                              >
-                                {r.label}
-                              </Text>
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  ) : null}
+                  <Text
+                    style={{ color: p.accentGold }}
+                    className="text-[11px] font-bold text-right pt-0.5"
+                  >
+                    أزرار اختيارية داخل وضع العين:
+                  </Text>
+                  <OptionSwitchRow
+                    label="إظهار أزرار حجم الخط (− / +)"
+                    hint="إبقاء أزرار التكبير والتصغير ظاهرة أثناء وضع القراءة الصافية"
+                    value={p.immersiveShowZoom}
+                    onChange={p.onToggleImmersiveShowZoom}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentSage}
+                  />
+                  <OptionSwitchRow
+                    label="إظهار أزرار التلاوة وتقليب الآيات"
+                    hint="تشغيل التلاوة والانتقال للآية السابقة أو التالية داخل وضع العين"
+                    value={p.immersiveShowAudio}
+                    onChange={p.onToggleImmersiveShowAudio}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentGold}
+                  />
+                  <OptionSwitchRow
+                    label="إظهار أزرار تقليب الصفحات"
+                    hint="التنقل باللمس بين الصفحات بجانب السحب يميناً ويساراً"
+                    value={p.immersiveShowPageNav}
+                    onChange={p.onToggleImmersiveShowPageNav}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentSage}
+                  />
                 </View>
 
-                {/* نمط التلاوة والتكرار */}
+                {/* تخصيص الأشرطة في الوضع العادي */}
                 <View
                   style={{ backgroundColor: p.paperBg, borderColor: p.borderCol }}
                   className="rounded-2xl border p-3.5 gap-2.5"
                 >
                   <View className="items-end">
-                    <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                      أسلوب التلاوة والوقفة
+                    <Text style={{ color: p.accentSage }} className="text-xs font-bold text-right">
+                      تخصيص الأشرطة في الوضع العادي
                     </Text>
                     <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                      اختر التلاوة المتواصلة أو التوقف ثانية بعد كل آية للترديد خلف القارئ
+                      تحكم بإخفاء أو إظهار أي شريط من شاشة المصحف العادية
                     </Text>
                   </View>
 
-                  <View className="flex-row-reverse gap-1.5">
+                  <OptionSwitchRow
+                    label="إخفاء شريط الأدوات السريع"
+                    hint="إخفاء صف الاختصارات السريعة أعلى أو حول الصفحة"
+                    value={p.hideQuickTools}
+                    onChange={p.onToggleHideQuickTools}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentSage}
+                  />
+                  <OptionSwitchRow
+                    label="إخفاء شريط التلاوة السفلي"
+                    hint="للقراءة الصامتة دون إظهار مشغّل التلاوة"
+                    value={p.hidePlayerBar}
+                    onChange={p.onToggleHidePlayerBar}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentSage}
+                  />
+                  <OptionSwitchRow
+                    label="إخفاء أزرار التنقل السفلية"
+                    hint="الاكتفاء بالسحب يميناً ويساراً لتقليب الصفحات"
+                    value={p.hideBottomNav}
+                    onChange={p.onToggleHideBottomNav}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentSage}
+                  />
+                  <OptionSwitchRow
+                    label="إخفاء شريط علامات الوقف السفلي"
+                    hint="إخفاء تذييل علامات الوقف أسفل صفحة المصحف"
+                    value={p.hideWaqfFooter}
+                    onChange={p.onToggleHideWaqfFooter}
+                    bg={p.paperSurface}
+                    border={p.borderCol}
+                    ink={p.inkColor}
+                    muted={p.mutedInk}
+                    accent={p.accentSage}
+                  />
+
+                  <View className="flex-row-reverse gap-2 pt-0.5">
                     <Pressable
-                      onPress={() => setGapStyle('gapless')}
-                      style={{
-                        backgroundColor: gapStyle === 'gapless' ? p.accentSage : p.paperSurface,
-                        borderColor: gapStyle === 'gapless' ? p.accentSage : p.borderCol,
-                      }}
+                      onPress={() => p.onSetAllBarsHidden(true)}
+                      style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
                       className="flex-1 rounded-xl border py-2 items-center"
                     >
-                      <Text
-                        style={{ color: gapStyle === 'gapless' ? onSageText : p.inkColor }}
-                        className="text-[11px] font-bold"
-                      >
-                        متصل بلا توقف
+                      <Text style={{ color: p.inkColor }} className="text-[11px] font-bold">
+                        إخفاء كل الأشرطة
                       </Text>
                     </Pressable>
                     <Pressable
-                      onPress={() => setGapStyle('pause_after_ayah')}
-                      style={{
-                        backgroundColor:
-                          gapStyle === 'pause_after_ayah' ? p.accentGold : p.paperSurface,
-                        borderColor:
-                          gapStyle === 'pause_after_ayah' ? p.accentGold : p.borderCol,
-                      }}
+                      onPress={() => p.onSetAllBarsHidden(false)}
+                      style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
                       className="flex-1 rounded-xl border py-2 items-center"
                     >
-                      <Text
-                        style={{
-                          color: gapStyle === 'pause_after_ayah' ? onGoldText : p.inkColor,
-                        }}
-                        className="text-[11px] font-bold"
-                      >
-                        وقفة للترديد (1ث)
+                      <Text style={{ color: p.accentSage }} className="text-[11px] font-bold">
+                        إظهار كل الأشرطة
                       </Text>
                     </Pressable>
-                  </View>
-
-                  <View className="items-end pt-0.5">
-                    <View className="flex-row-reverse items-center gap-1">
-                      <Repeat size={12} color={p.accentGold} />
-                      <Text style={{ color: p.inkColor }} className="text-xs font-bold text-right">
-                        نمط التكرار التلقائي
-                      </Text>
-                    </View>
-                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                      عدد مرات تكرار الآية أو المقطع عند تشغيل حلقة الحفظ والتكرار
-                    </Text>
-                  </View>
-
-                  <View className="flex-row-reverse gap-1.5">
-                    {REPEAT_CHOICES.map((c) => {
-                      const active = repeatTarget === c.val;
-                      return (
-                        <Pressable
-                          key={c.val}
-                          onPress={() => setRepeatTarget(c.val)}
-                          style={{
-                            backgroundColor: active ? p.accentGold : p.paperSurface,
-                            borderColor: active ? p.accentGold : p.borderCol,
-                          }}
-                          className="flex-1 rounded-xl border py-2 items-center"
-                        >
-                          <Text
-                            style={{ color: active ? onGoldText : p.inkColor }}
-                            className="text-xs font-bold"
-                          >
-                            {c.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
                   </View>
                 </View>
-
-                {/* التحميل للاستماع بدون إنترنت */}
-                <Pressable
-                  onPress={handleOpenOffline}
-                  style={{ backgroundColor: p.paperBg, borderColor: p.accentSage }}
-                  className="rounded-2xl border px-3.5 py-3 flex-row items-center justify-between gap-2"
-                >
-                  <ChevronLeft size={16} color={p.accentSage} />
-                  <View className="flex-1 items-end">
-                    <View className="flex-row-reverse items-center gap-1.5">
-                      <Download size={14} color={p.accentSage} />
-                      <Text style={{ color: p.accentSage }} className="text-xs font-black">
-                        التحميل للاستماع بدون إنترنت
-                      </Text>
-                    </View>
-                    <Text style={{ color: p.mutedInk }} className="text-[11px] text-right mt-0.5">
-                      نزّل تلاوات السور والصفحات مسبقاً لتعمل في أي وقت دون اتصال
-                    </Text>
-                  </View>
-                </Pressable>
               </SectionCard>
             </ScrollView>
           </View>
