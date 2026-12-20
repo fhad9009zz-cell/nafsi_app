@@ -14,7 +14,7 @@ export type MushafViewMode = 'mushaf_page' | 'verse_cards' | 'compact_flow';
 
 export type MushafThemeMode =
   | 'ivory_day' | 'white_black' | 'white_blue' | 'marble_warm' | 'madinah_cream'
-  | 'mint_calm' | 'olive_parchment' | 'sky_soft' | 'sand_rose'
+  | 'mint_calm' | 'olive_parchment' | 'sky_soft' | 'sand_rose' | 'pink_blossom'
   | 'slate_night' | 'navy_night' | 'emerald_night' | 'obsidian_amber' | 'amoled_gold';
 
 export type TajweedPaletteId = 'calm_nafsi' | 'open_arabic' | 'easy_quran';

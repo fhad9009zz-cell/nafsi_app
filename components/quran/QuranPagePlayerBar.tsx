@@ -37,7 +37,13 @@ interface QuranPagePlayerBarProps {
   accentGold: string;
 }
 
-const REPEAT_CYCLE = [1, 3, 5, 7, 0] as const;
+const REPEAT_OPTIONS: readonly { value: number; label: string }[] = [
+  { value: 3, label: '3×' },
+  { value: 5, label: '5×' },
+  { value: 10, label: '10×' },
+  { value: 15, label: '15×' },
+  { value: 0, label: 'لا نهائي ∞' },
+];
 
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -105,18 +111,31 @@ export function QuranPagePlayerBar({
 
   const reciter = getReciterMeta(storedReciterId);
   const onSageText = getReadableTextOnAccent(accentSage, '#FFFFFF');
+  const onGoldText = getReadableTextOnAccent(accentGold, '#FFFFFF');
+
   const firstPageAyah = ayahs[0];
-  const firstSurahAyahs = firstPageAyah
-    ? ayahs.filter((a) => a.surah === firstPageAyah.surah)
-    : [];
-  const minPageAyah = firstSurahAyahs[0]?.ayah ?? 1;
-  const maxPageAyah =
-    firstSurahAyahs[firstSurahAyahs.length - 1]?.ayah ?? minPageAyah;
+  const surahTarget = selectedAyah?.surah ?? firstPageAyah?.surah ?? 1;
+  const targetSurahMeta = getSurahMeta(surahTarget);
+  const minSurahAyah = 1;
+  const maxSurahAyah = Math.max(1, targetSurahMeta.ayahCount);
+
+  const targetSurahPageAyahs = ayahs.filter((a) => a.surah === surahTarget);
+  const defaultPageMinAyah = targetSurahPageAyahs[0]?.ayah ?? 1;
+  const defaultPageMaxAyah =
+    targetSurahPageAyahs[targetSurahPageAyahs.length - 1]?.ayah ?? maxSurahAyah;
 
   useEffect(() => {
-    setRangeStart(selectedAyah?.ayah ?? minPageAyah);
-    setRangeEnd(maxPageAyah);
-  }, [minPageAyah, maxPageAyah, selectedAyah?.surah, selectedAyah?.ayah]);
+    const initialStart = Math.min(
+      maxSurahAyah,
+      Math.max(minSurahAyah, selectedAyah?.ayah ?? defaultPageMinAyah)
+    );
+    const initialEnd = Math.min(
+      maxSurahAyah,
+      Math.max(initialStart, defaultPageMaxAyah)
+    );
+    setRangeStart(initialStart);
+    setRangeEnd(initialEnd);
+  }, [surahTarget, maxSurahAyah, defaultPageMinAyah, defaultPageMaxAyah, selectedAyah?.ayah]);
 
   const handleMainButton = () => {
     if (isActive) {
@@ -128,25 +147,39 @@ export function QuranPagePlayerBar({
     startContinuousFrom(target, storedReciterId);
   };
 
-  const handleCycleRepeat = () => {
-    const idx = REPEAT_CYCLE.indexOf(repeatTarget as (typeof REPEAT_CYCLE)[number]);
-    const next = REPEAT_CYCLE[(idx + 1) % REPEAT_CYCLE.length];
-    setRepeatTarget(next);
+  const adjustRangeStart = (delta: number) => {
+    setRangeStart((prev) => {
+      const next = Math.min(maxSurahAyah, Math.max(minSurahAyah, prev + delta));
+      if (next > rangeEnd) setRangeEnd(next);
+      return next;
+    });
+  };
+
+  const adjustRangeEnd = (delta: number) => {
+    setRangeEnd((prev) => {
+      const next = Math.min(maxSurahAyah, Math.max(minSurahAyah, prev + delta));
+      if (next < rangeStart) setRangeStart(next);
+      return next;
+    });
   };
 
   const handleStartLoop = () => {
-    if (!firstPageAyah) return;
-    const surahTarget = selectedAyah?.surah ?? firstPageAyah.surah;
+    if (!firstPageAyah && !selectedAyah) return;
     const startAyah = Math.min(rangeStart, rangeEnd);
     const endAyah = Math.max(rangeStart, rangeEnd);
     startHifzLoop({
       surah: surahTarget,
-      page: selectedAyah?.page ?? firstPageAyah.page,
+      page: selectedAyah?.page ?? firstPageAyah?.page ?? targetSurahMeta.startPage,
       startAyah,
       endAyah,
       repeatTarget,
       reciterId: storedReciterId,
     });
+    setHifzOpen(false);
+  };
+
+  const handleStopLoop = () => {
+    stopAudio();
     setHifzOpen(false);
   };
 
@@ -343,7 +376,7 @@ export function QuranPagePlayerBar({
         </Pressable>
       </Modal>
 
-      {/* نافذة تحديد نطاق الآيات لتكرار التسميع */}
+      {/* نافذة تحديد نطاق الآيات لتكرار التسميع عبر السورة كاملة */}
       <Modal
         visible={hifzOpen}
         transparent
@@ -363,106 +396,224 @@ export function QuranPagePlayerBar({
               <Pressable onPress={() => setHifzOpen(false)}>
                 <X size={18} color={inkColor} />
               </Pressable>
-              <Text style={{ color: inkColor }} className="text-sm font-black">
-                تكرار مقطع للحفظ في الصفحة
-              </Text>
+              <View className="items-end">
+                <Text style={{ color: inkColor }} className="text-sm font-black">
+                  التكرار المقطعي الذكي للتحفيظ
+                </Text>
+                <Text style={{ color: mutedInk }} className="text-[11px] font-semibold mt-0.5">
+                  {targetSurahMeta.name} • من آية 1 إلى {maxSurahAyah}
+                </Text>
+              </View>
             </View>
 
-            <View className="flex-row-reverse items-center justify-between gap-2">
-              <View className="flex-1 items-center gap-1">
-                <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
-                  من آية
-                </Text>
-                <View className="flex-row items-center gap-2">
+            <View className="gap-2">
+              <View
+                style={{ backgroundColor: 'rgba(128,128,128,0.08)' }}
+                className="rounded-2xl px-3 py-2.5 gap-2"
+              >
+                <View className="flex-row-reverse items-center justify-between">
+                  <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
+                    من آية
+                  </Text>
+                  <Text style={{ color: mutedInk }} className="text-[10px] font-semibold">
+                    1 – {maxSurahAyah}
+                  </Text>
+                </View>
+                <View className="flex-row items-center justify-center gap-1.5">
                   <Pressable
-                    onPress={() =>
-                      setRangeStart((v) => Math.max(minPageAyah, v - 1))
-                    }
-                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                    onPress={() => adjustRangeStart(-5)}
+                    disabled={rangeStart <= minSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeStart <= minSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-10 h-8 rounded-xl items-center justify-center"
                   >
-                    <Text style={{ color: inkColor }} className="font-bold">
-                      -
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      -5
                     </Text>
                   </Pressable>
-                  <Text style={{ color: accentGold }} className="text-base font-black">
-                    {rangeStart}
-                  </Text>
                   <Pressable
-                    onPress={() =>
-                      setRangeStart((v) => {
-                        const next = Math.min(maxPageAyah, v + 1);
-                        if (next > rangeEnd) setRangeEnd(next);
-                        return next;
-                      })
-                    }
-                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                    onPress={() => adjustRangeStart(-1)}
+                    disabled={rangeStart <= minSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeStart <= minSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-9 h-8 rounded-xl items-center justify-center"
                   >
-                    <Text style={{ color: inkColor }} className="font-bold">
-                      +
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      -1
+                    </Text>
+                  </Pressable>
+                  <View className="min-w-[46px] items-center justify-center px-1">
+                    <Text style={{ color: accentGold }} className="text-base font-black">
+                      {rangeStart}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => adjustRangeStart(1)}
+                    disabled={rangeStart >= maxSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeStart >= maxSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-9 h-8 rounded-xl items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      +1
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => adjustRangeStart(5)}
+                    disabled={rangeStart >= maxSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeStart >= maxSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-10 h-8 rounded-xl items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      +5
                     </Text>
                   </Pressable>
                 </View>
               </View>
 
-              <View className="flex-1 items-center gap-1">
-                <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
-                  إلى آية
-                </Text>
-                <View className="flex-row items-center gap-2">
+              <View
+                style={{ backgroundColor: 'rgba(128,128,128,0.08)' }}
+                className="rounded-2xl px-3 py-2.5 gap-2"
+              >
+                <View className="flex-row-reverse items-center justify-between">
+                  <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
+                    إلى آية
+                  </Text>
+                  <Text style={{ color: mutedInk }} className="text-[10px] font-semibold">
+                    1 – {maxSurahAyah}
+                  </Text>
+                </View>
+                <View className="flex-row items-center justify-center gap-1.5">
                   <Pressable
-                    onPress={() =>
-                      setRangeEnd((v) => {
-                        const next = Math.max(minPageAyah, v - 1);
-                        if (next < rangeStart) setRangeStart(next);
-                        return next;
-                      })
-                    }
-                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                    onPress={() => adjustRangeEnd(-5)}
+                    disabled={rangeEnd <= minSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeEnd <= minSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-10 h-8 rounded-xl items-center justify-center"
                   >
-                    <Text style={{ color: inkColor }} className="font-bold">
-                      -
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      -5
                     </Text>
                   </Pressable>
-                  <Text style={{ color: accentGold }} className="text-base font-black">
-                    {rangeEnd}
-                  </Text>
                   <Pressable
-                    onPress={() =>
-                      setRangeEnd((v) => Math.min(maxPageAyah, v + 1))
-                    }
-                    className="w-8 h-8 rounded-xl bg-black/10 items-center justify-center"
+                    onPress={() => adjustRangeEnd(-1)}
+                    disabled={rangeEnd <= minSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeEnd <= minSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-9 h-8 rounded-xl items-center justify-center"
                   >
-                    <Text style={{ color: inkColor }} className="font-bold">
-                      +
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      -1
+                    </Text>
+                  </Pressable>
+                  <View className="min-w-[46px] items-center justify-center px-1">
+                    <Text style={{ color: accentGold }} className="text-base font-black">
+                      {rangeEnd}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => adjustRangeEnd(1)}
+                    disabled={rangeEnd >= maxSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeEnd >= maxSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-9 h-8 rounded-xl items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      +1
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => adjustRangeEnd(5)}
+                    disabled={rangeEnd >= maxSurahAyah}
+                    style={{
+                      backgroundColor: 'rgba(128,128,128,0.14)',
+                      opacity: rangeEnd >= maxSurahAyah ? 0.4 : 1,
+                    }}
+                    className="w-10 h-8 rounded-xl items-center justify-center"
+                  >
+                    <Text style={{ color: inkColor }} className="text-xs font-bold">
+                      +5
                     </Text>
                   </Pressable>
                 </View>
               </View>
             </View>
 
-            <Pressable
-              onPress={handleCycleRepeat}
-              style={{ backgroundColor: 'rgba(184,146,74,0.14)' }}
-              className="rounded-xl py-2 px-3 flex-row-reverse items-center justify-between"
-            >
-              <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
-                عدد التكرار (اضغط للتبديل):
-              </Text>
-              <Text style={{ color: accentGold }} className="text-xs font-black">
-                {formatRepeatBadge(repeatTarget)}
-              </Text>
-            </Pressable>
+            <View className="gap-2">
+              <View className="flex-row-reverse items-center justify-between">
+                <Text style={{ color: mutedInk }} className="text-[11px] font-bold">
+                  عدد التكرار:
+                </Text>
+                <Text style={{ color: accentGold }} className="text-[11px] font-black">
+                  {formatRepeatBadge(repeatTarget)}
+                </Text>
+              </View>
+              <View className="flex-row-reverse items-center justify-between gap-1.5">
+                {REPEAT_OPTIONS.map((opt) => {
+                  const active = repeatTarget === opt.value;
+                  return (
+                    <Pressable
+                      key={opt.value}
+                      onPress={() => setRepeatTarget(opt.value)}
+                      style={{
+                        backgroundColor: active ? accentGold : 'rgba(128,128,128,0.12)',
+                        flexGrow: opt.value === 0 ? 1.6 : 1,
+                      }}
+                      className="rounded-xl py-2 px-2 items-center justify-center"
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: active ? onGoldText : inkColor }}
+                        className="text-[11px] font-bold"
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
 
-            <Pressable
-              onPress={handleStartLoop}
-              style={{ backgroundColor: accentSage }}
-              className="rounded-2xl py-3 items-center flex-row justify-center gap-2"
-            >
-              <Repeat size={15} color={onSageText} />
-              <Text style={{ color: onSageText }} className="text-xs font-bold">
-                بدء تكرار المقطع الآن
-              </Text>
-            </Pressable>
+            <View className="gap-2">
+              <Pressable
+                onPress={handleStartLoop}
+                style={{ backgroundColor: accentSage }}
+                className="rounded-2xl py-3 items-center flex-row justify-center gap-2"
+              >
+                <Repeat size={15} color={onSageText} />
+                <Text style={{ color: onSageText }} className="text-xs font-bold">
+                  بدء تكرار المقطع الآن
+                </Text>
+              </Pressable>
+
+              {isLoopActive ? (
+                <Pressable
+                  onPress={handleStopLoop}
+                  style={{ backgroundColor: 'rgba(194,109,91,0.16)' }}
+                  className="rounded-2xl py-2.5 items-center flex-row justify-center gap-2"
+                >
+                  <Square size={13} color="#C26D5B" />
+                  <Text style={{ color: '#C26D5B' }} className="text-xs font-bold">
+                    إيقاف التكرار
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
