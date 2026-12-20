@@ -1940,260 +1940,49 @@ focusedKey,
             </Pressable>
           </View>
 
-          <View
-            style={{
-              position: 'absolute',
-              bottom: Math.max(10, insets.bottom + 6),
-              left: 10,
-              right: 10,
-              zIndex: 40,
-              backgroundColor: paperSurface,
-              borderColor: borderCol,
-              opacity: 0.96,
+          <ImmersiveQuickDockBar
+            insetsBottom={insets.bottom}
+            paperBg={paperBg}
+            paperSurface={paperSurface}
+            borderCol={borderCol}
+            inkColor={inkColor}
+            mutedInk={mutedInk}
+            accentSage={accentSage}
+            accentGold={accentGold}
+            onSageText={onSageText}
+            onGoldText={onGoldText}
+            isNight={isNight}
+            liveFontSize={liveFontSize}
+            isAudioPlaying={isAudioPlaying}
+            isAudioActive={isAudioActive}
+            activeReciterLabel={activeReciterMeta.label}
+            isWirdDoneToday={isWirdDoneToday}
+            isHifzMasked={isHifzMasked}
+            isBookmarked={isBookmarked}
+            immersiveShowAudio={immersiveShowAudio}
+            immersiveShowZoom={immersiveShowZoom}
+            immersiveShowPageNav={immersiveShowPageNav}
+            onStepAyah={(delta) => {
+              void handleImmersiveStepAyah(delta);
             }}
-            className="rounded-2xl border py-1.5"
-          >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{
-                flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse',
-                alignItems: 'center',
-                paddingHorizontal: 8,
-                gap: 6,
-              }}
-            >
-              {immersiveShowAudio ? (
-                <>
-                  <Pressable
-                    onPress={() => {
-                      void handleImmersiveStepAyah(-1);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="الآية السابقة"
-                    style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                    className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-                  >
-                    <ChevronRight size={13} color={inkColor} />
-                    <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                      السابقة
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={handleImmersivePlayPause}
-                    accessibilityRole="button"
-                    accessibilityLabel={isAudioPlaying ? 'إيقاف التلاوة مؤقتاً' : 'تشغيل التلاوة'}
-                    style={{
-                      backgroundColor: isAudioPlaying || isAudioActive ? accentSage : paperBg,
-                      borderColor: isAudioPlaying || isAudioActive ? accentSage : borderCol,
-                    }}
-                    className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-                  >
-                    {isAudioPlaying ? (
-                      <Pause size={13} color={onSageText} />
-                    ) : (
-                      <Play size={13} color={isAudioActive ? onSageText : accentSage} />
-                    )}
-                    <Text
-                      style={{ color: isAudioPlaying || isAudioActive ? onSageText : inkColor }}
-                      className="text-[10px] font-bold"
-                    >
-                      {isAudioPlaying ? 'إيقاف' : 'التلاوة'}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      void handleImmersiveStepAyah(1);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="الآية التالية"
-                    style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                    className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-                  >
-                    <ChevronLeft size={13} color={inkColor} />
-                    <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                      التالية
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => setImmersiveReciterOpen(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="تغيير القارئ"
-                    style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                    className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-                  >
-                    <Volume2 size={13} color={accentGold} />
-                    <Text numberOfLines={1} style={{ color: inkColor }} className="text-[10px] font-bold">
-                      {activeReciterMeta.label}
-                    </Text>
-                  </Pressable>
-                </>
-              ) : null}
-
-              {immersiveShowZoom ? (
-                <View
-                  style={{ borderColor: borderCol, backgroundColor: paperBg }}
-                  className="flex-row items-center rounded-xl border px-1.5 py-1 gap-1.5"
-                >
-                  <Pressable
-                    onPress={() => handleFontSizeInstant(liveFontSize + 2)}
-                    accessibilityRole="button"
-                    accessibilityLabel="تكبير الخط"
-                    className="px-1.5"
-                  >
-                    <Text style={{ color: inkColor }} className="text-xs font-black">
-                      +
-                    </Text>
-                  </Pressable>
-                  <Text style={{ color: accentGold }} className="text-[10px] font-black">
-                    {liveFontSize}
-                  </Text>
-                  <Pressable
-                    onPress={() => handleFontSizeInstant(liveFontSize - 2)}
-                    accessibilityRole="button"
-                    accessibilityLabel="تصغير الخط"
-                    className="px-1.5"
-                  >
-                    <Text style={{ color: inkColor }} className="text-xs font-black">
-                      −
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              <Pressable
-                onPress={() => {
-                  setNavigatorTab('surahs');
-                  setNavigatorOpen(true);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="فهرس السور"
-                style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-              >
-                <List size={13} color={accentSage} />
-                <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                  فهرس السور
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleMarkWirdDone}
-                accessibilityRole="button"
-                accessibilityLabel="توثيق الورد اليومي في نفسي"
-                style={{
-                  backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : paperBg,
-                  borderColor: isWirdDoneToday ? accentSage : borderCol,
-                }}
-                className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-              >
-                <CheckCircle2 size={13} color={accentSage} />
-                <Text
-                  style={{ color: isWirdDoneToday ? accentSage : inkColor }}
-                  className="text-[10px] font-bold"
-                >
-                  {isWirdDoneToday ? 'الورد ✓' : 'وثّق وردك'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleCycleHifzMask}
-                accessibilityRole="button"
-                accessibilityLabel="تبديل التسميع الذكي"
-                style={{
-                  backgroundColor: isHifzMasked ? accentSage : paperBg,
-                  borderColor: isHifzMasked ? accentSage : borderCol,
-                }}
-                className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-              >
-                <CheckCircle2 size={13} color={isHifzMasked ? onSageText : accentSage} />
-                <Text
-                  style={{ color: isHifzMasked ? onSageText : inkColor }}
-                  className="text-[10px] font-bold"
-                >
-                  {isHifzMasked ? 'التسميع ✓' : 'التسميع'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleImmersiveOpenTafsir}
-                accessibilityRole="button"
-                accessibilityLabel="عرض التفسير"
-                style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-              >
-                <BookOpen size={13} color={accentGold} />
-                <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                  التفسير
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  triggerSelectionHapticFast();
-                  toggleBookmarkPage(currentPage);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="حفظ علامة للصفحة"
-                style={{
-                  backgroundColor: isBookmarked ? `${accentGold}24` : paperBg,
-                  borderColor: isBookmarked ? accentGold : borderCol,
-                }}
-                className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-              >
-                <Bookmark size={13} color={isBookmarked ? accentGold : mutedInk} />
-                <Text
-                  style={{ color: isBookmarked ? accentGold : inkColor }}
-                  className="text-[10px] font-bold"
-                >
-                  {isBookmarked ? 'علامة ✓' : 'حفظ علامة'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleToggleNightCream}
-                accessibilityRole="button"
-                accessibilityLabel="التبديل بين الوضع الليلي والكريمي"
-                style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                className="rounded-xl border px-2.5 py-1.5 flex-row-reverse items-center gap-1"
-              >
-                {isNight ? (
-                  <Sun size={13} color={accentGold} />
-                ) : (
-                  <Moon size={13} color={accentGold} />
-                )}
-                <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                  {isNight ? 'كريمي' : 'ليلي'}
-                </Text>
-              </Pressable>
-
-              {immersiveShowPageNav ? (
-                <View className="flex-row-reverse items-center gap-1">
-                  <Pressable
-                    onPress={() => stepSection(-1)}
-                    style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                    className="rounded-xl border px-2 py-1.5"
-                  >
-                    <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                      ص سابقة
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => stepSection(1)}
-                    style={{ backgroundColor: paperBg, borderColor: borderCol }}
-                    className="rounded-xl border px-2 py-1.5"
-                  >
-                    <Text style={{ color: inkColor }} className="text-[10px] font-bold">
-                      ص تالية
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </ScrollView>
-          </View>
+            onPlayPause={handleImmersivePlayPause}
+            onChangeFontSize={handleFontSizeInstant}
+            onOpenThemes={() => setIsThemePickerOpen(true)}
+            onOpenReciter={() => setImmersiveReciterOpen(true)}
+            onOpenTafsir={handleImmersiveOpenTafsir}
+            onCycleHifzMask={handleCycleHifzMask}
+            onToggleBookmark={() => {
+              triggerSelectionHapticFast();
+              toggleBookmarkPage(currentPage);
+            }}
+            onMarkWirdDone={handleMarkWirdDone}
+            onOpenSurahs={() => {
+              setNavigatorTab('surahs');
+              setNavigatorOpen(true);
+            }}
+            onToggleNightCream={handleToggleNightCream}
+            onStepPage={stepSection}
+          />
         </>
       )}
 
@@ -2626,50 +2415,115 @@ focusedKey,
           ) : null}
 
           {!hideBottomNav ? (
-            <View
-              style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }}
-              className="items-center justify-between gap-2"
-            >
-              <Pressable
-                onPress={() => stepSection(-1)}
-                style={{ backgroundColor: paperSurface, borderColor: borderCol }}
-                className="flex-row items-center gap-1 rounded-xl border px-3 py-1.5"
+            <View className="gap-1.5">
+              {/* الصف الأول: تكبير وتصغير الخط + الأنماط والألوان + توثيق الورد اليومي */}
+              <View
+                style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }}
+                className="items-center justify-between gap-1.5"
               >
-                <ChevronRight size={15} color={inkColor} />
-                <Text style={{ color: inkColor }} className="text-xs font-bold">
-                  السابقة
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleMarkWirdDone}
-                accessibilityRole="button"
-                accessibilityLabel="وثق وردك اليومي"
-                style={{
-                  backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : accentSage,
-                  borderColor: isWirdDoneToday ? accentSage : 'transparent',
-                }}
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border py-1.5"
-              >
-                <CheckCircle2 size={14} color={isWirdDoneToday ? accentSage : onSageText} />
-                <Text
-                  style={{ color: isWirdDoneToday ? accentSage : onSageText }}
-                  className="text-xs font-bold"
+                <View
+                  style={{ borderColor: borderCol, backgroundColor: paperSurface }}
+                  className="flex-row items-center rounded-xl border h-8 px-1.5 gap-1.5"
                 >
-                  {isWirdDoneToday ? 'تم توثيق وردك اليوم ✓' : 'وثّق وردك اليومي'}
-                </Text>
-              </Pressable>
+                  <Pressable
+                    onPress={() => handleFontSizeInstant(liveFontSize + 2)}
+                    accessibilityRole="button"
+                    accessibilityLabel="تكبير الخط"
+                    className="px-1.5 py-0.5"
+                  >
+                    <Text style={{ color: inkColor }} className="text-xs font-black">
+                      +
+                    </Text>
+                  </Pressable>
+                  <Text style={{ color: accentGold }} className="text-[11px] font-black min-w-[20px] text-center">
+                    {liveFontSize}
+                  </Text>
+                  <Pressable
+                    onPress={() => handleFontSizeInstant(liveFontSize - 2)}
+                    accessibilityRole="button"
+                    accessibilityLabel="تصغير الخط"
+                    className="px-1.5 py-0.5"
+                  >
+                    <Text style={{ color: inkColor }} className="text-xs font-black">
+                      −
+                    </Text>
+                  </Pressable>
+                </View>
 
-              <Pressable
-                onPress={() => stepSection(1)}
-                style={{ backgroundColor: paperSurface, borderColor: borderCol }}
-                className="flex-row items-center gap-1 rounded-xl border px-3 py-1.5"
+                <Pressable
+                  onPress={() => setIsThemePickerOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="أنماط وألوان المصحف"
+                  style={{ backgroundColor: paperSurface, borderColor: borderCol }}
+                  className="h-8 flex-row-reverse items-center gap-1 rounded-xl border px-2.5"
+                >
+                  {isNight ? (
+                    <Sun size={13} color={accentGold} />
+                  ) : (
+                    <Moon size={13} color={accentGold} />
+                  )}
+                  <Text style={{ color: inkColor }} className="text-[11px] font-bold">
+                    الأنماط
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleMarkWirdDone}
+                  accessibilityRole="button"
+                  accessibilityLabel="وثق وردك اليومي"
+                  style={{
+                    backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : accentSage,
+                    borderColor: isWirdDoneToday ? accentSage : 'transparent',
+                  }}
+                  className="flex-1 h-8 flex-row-reverse items-center justify-center gap-1 rounded-xl border px-2"
+                >
+                  <CheckCircle2 size={13} color={isWirdDoneToday ? accentSage : onSageText} />
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: isWirdDoneToday ? accentSage : onSageText }}
+                    className="text-[11px] font-bold"
+                  >
+                    {isWirdDoneToday ? 'تم توثيق وردك ✓' : 'وثّق وردك اليومي'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {/* الصف الثاني: التنقل بين الصفحات (السابقة / مؤشر الصفحة / التالية) */}
+              <View
+                style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }}
+                className="items-center justify-between gap-2"
               >
-                <Text style={{ color: inkColor }} className="text-xs font-bold">
-                  التالية
-                </Text>
-                <ChevronLeft size={15} color={inkColor} />
-              </Pressable>
+                <Pressable
+                  onPress={() => stepSection(-1)}
+                  style={{ backgroundColor: paperSurface, borderColor: borderCol }}
+                  className="flex-row items-center gap-1 rounded-xl border px-3 py-1.5"
+                >
+                  <ChevronRight size={15} color={inkColor} />
+                  <Text style={{ color: inkColor }} className="text-xs font-bold">
+                    السابقة
+                  </Text>
+                </Pressable>
+
+                <View
+                  style={{ backgroundColor: paperSurface, borderColor: borderCol }}
+                  className="flex-1 rounded-xl border py-1.5 px-2 items-center justify-center"
+                >
+                  <Text numberOfLines={1} style={{ color: mutedInk }} className="text-[11px] font-bold">
+                    {isolateSurah ? headerSurah.name : `صفحة ${currentPage} / 604`}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => stepSection(1)}
+                  style={{ backgroundColor: paperSurface, borderColor: borderCol }}
+                  className="flex-row items-center gap-1 rounded-xl border px-3 py-1.5"
+                >
+                  <Text style={{ color: inkColor }} className="text-xs font-bold">
+                    التالية
+                  </Text>
+                  <ChevronLeft size={15} color={inkColor} />
+                </Pressable>
+              </View>
             </View>
           ) : null}
         </View>
@@ -2870,5 +2724,398 @@ focusedKey,
         borderCol={borderCol}
       />
     </SafeAreaView>
+  );
+}
+
+interface ImmersiveQuickDockBarProps {
+  insetsBottom: number;
+  paperBg: string;
+  paperSurface: string;
+  borderCol: string;
+  inkColor: string;
+  mutedInk: string;
+  accentSage: string;
+  accentGold: string;
+  onSageText: string;
+  onGoldText: string;
+  isNight: boolean;
+  liveFontSize: number;
+  isAudioPlaying: boolean;
+  isAudioActive: boolean;
+  activeReciterLabel: string;
+  isWirdDoneToday: boolean;
+  isHifzMasked: boolean;
+  isBookmarked: boolean;
+  immersiveShowAudio: boolean;
+  immersiveShowZoom: boolean;
+  immersiveShowPageNav: boolean;
+  onStepAyah: (delta: 1 | -1) => void;
+  onPlayPause: () => void;
+  onChangeFontSize: (next: number) => void;
+  onOpenThemes: () => void;
+  onOpenReciter: () => void;
+  onOpenTafsir: () => void;
+  onCycleHifzMask: () => void;
+  onToggleBookmark: () => void;
+  onMarkWirdDone: () => void;
+  onOpenSurahs: () => void;
+  onToggleNightCream: () => void;
+  onStepPage: (delta: 1 | -1) => void;
+}
+
+function ImmersiveQuickDockBar({
+  insetsBottom,
+  paperBg,
+  paperSurface,
+  borderCol,
+  inkColor,
+  mutedInk,
+  accentSage,
+  accentGold,
+  onSageText,
+  onGoldText,
+  isNight,
+  liveFontSize,
+  isAudioPlaying,
+  isAudioActive,
+  activeReciterLabel,
+  isWirdDoneToday,
+  isHifzMasked,
+  isBookmarked,
+  immersiveShowAudio,
+  immersiveShowZoom,
+  immersiveShowPageNav,
+  onStepAyah,
+  onPlayPause,
+  onChangeFontSize,
+  onOpenThemes,
+  onOpenReciter,
+  onOpenTafsir,
+  onCycleHifzMask,
+  onToggleBookmark,
+  onMarkWirdDone,
+  onOpenSurahs,
+  onToggleNightCream,
+  onStepPage,
+}: ImmersiveQuickDockBarProps) {
+  const [quickDockOpen, setQuickDockOpen] = useState(false);
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        bottom: Math.max(10, insetsBottom + 6),
+        left: 10,
+        right: 10,
+        zIndex: 40,
+        alignItems: 'center',
+      }}
+    >
+      {quickDockOpen ? (
+        <View
+          style={{
+            backgroundColor: paperSurface,
+            borderColor: borderCol,
+            opacity: 0.98,
+          }}
+          className="w-full rounded-3xl border p-3 mb-2 gap-2.5"
+        >
+          <View className="flex-row items-center justify-between">
+            <Pressable
+              onPress={() => setQuickDockOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="إغلاق لوحة الاختصارات السريعة"
+              style={{ backgroundColor: paperBg, borderColor: borderCol }}
+              className="w-7 h-7 rounded-full border items-center justify-center"
+            >
+              <X size={13} color={inkColor} />
+            </Pressable>
+            <Text style={{ color: inkColor }} className="text-xs font-black">
+              لوحة الاختصارات السريعة
+            </Text>
+          </View>
+
+          <View className="flex-row-reverse flex-wrap gap-1.5">
+            <Pressable
+              onPress={() => {
+                setQuickDockOpen(false);
+                onOpenThemes();
+              }}
+              style={{ backgroundColor: paperBg, borderColor: borderCol }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              {isNight ? (
+                <Sun size={13} color={accentGold} />
+              ) : (
+                <Moon size={13} color={accentGold} />
+              )}
+              <Text style={{ color: inkColor }} className="text-[11px] font-bold">
+                الأنماط والألوان
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setQuickDockOpen(false);
+                onOpenReciter();
+              }}
+              style={{ backgroundColor: paperBg, borderColor: borderCol }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              <Volume2 size={13} color={accentGold} />
+              <Text numberOfLines={1} style={{ color: inkColor }} className="text-[11px] font-bold">
+                {activeReciterLabel}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setQuickDockOpen(false);
+                onOpenTafsir();
+              }}
+              style={{ backgroundColor: paperBg, borderColor: borderCol }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              <BookOpen size={13} color={accentGold} />
+              <Text style={{ color: inkColor }} className="text-[11px] font-bold">
+                التفسير
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onCycleHifzMask}
+              style={{
+                backgroundColor: isHifzMasked ? accentSage : paperBg,
+                borderColor: isHifzMasked ? accentSage : borderCol,
+              }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              <CheckCircle2 size={13} color={isHifzMasked ? onSageText : accentSage} />
+              <Text
+                style={{ color: isHifzMasked ? onSageText : inkColor }}
+                className="text-[11px] font-bold"
+              >
+                {isHifzMasked ? 'التسميع الذكي ✓' : 'التسميع الذكي'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onToggleBookmark}
+              style={{
+                backgroundColor: isBookmarked ? `${accentGold}24` : paperBg,
+                borderColor: isBookmarked ? accentGold : borderCol,
+              }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              <Bookmark size={13} color={isBookmarked ? accentGold : mutedInk} />
+              <Text
+                style={{ color: isBookmarked ? accentGold : inkColor }}
+                className="text-[11px] font-bold"
+              >
+                {isBookmarked ? 'علامة ✓' : 'حفظ علامة'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onMarkWirdDone}
+              style={{
+                backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : paperBg,
+                borderColor: isWirdDoneToday ? accentSage : borderCol,
+              }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              <CheckCircle2 size={13} color={accentSage} />
+              <Text
+                style={{ color: isWirdDoneToday ? accentSage : inkColor }}
+                className="text-[11px] font-bold"
+              >
+                {isWirdDoneToday ? 'تم الورد ✓' : 'توثيق الورد'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setQuickDockOpen(false);
+                onOpenSurahs();
+              }}
+              style={{ backgroundColor: paperBg, borderColor: borderCol }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              <List size={13} color={accentSage} />
+              <Text style={{ color: inkColor }} className="text-[11px] font-bold">
+                فهرس السور
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onToggleNightCream}
+              style={{ backgroundColor: paperBg, borderColor: borderCol }}
+              className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
+            >
+              {isNight ? (
+                <Sun size={13} color={accentGold} />
+              ) : (
+                <Moon size={13} color={accentGold} />
+              )}
+              <Text style={{ color: inkColor }} className="text-[11px] font-bold">
+                {isNight ? 'كريمي' : 'ليلي'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      <View
+        style={{
+          backgroundColor: paperSurface,
+          borderColor: borderCol,
+          opacity: 0.96,
+          maxWidth: '100%',
+        }}
+        className="rounded-2xl border py-1.5 px-2"
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          {immersiveShowAudio ? (
+            <View
+              style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }}
+              className="items-center gap-1"
+            >
+              <Pressable
+                onPress={() => onStepAyah(-1)}
+                accessibilityRole="button"
+                accessibilityLabel="الآية السابقة"
+                style={{ backgroundColor: paperBg, borderColor: borderCol }}
+                className="w-8 h-8 rounded-xl border items-center justify-center"
+              >
+                <ChevronRight size={14} color={inkColor} />
+              </Pressable>
+
+              <Pressable
+                onPress={onPlayPause}
+                accessibilityRole="button"
+                accessibilityLabel={isAudioPlaying ? 'إيقاف التلاوة مؤقتاً' : 'تشغيل التلاوة'}
+                style={{
+                  backgroundColor: isAudioPlaying || isAudioActive ? accentSage : paperBg,
+                  borderColor: isAudioPlaying || isAudioActive ? accentSage : borderCol,
+                }}
+                className="h-8 rounded-xl border px-2.5 flex-row-reverse items-center gap-1"
+              >
+                {isAudioPlaying ? (
+                  <Pause size={13} color={onSageText} />
+                ) : (
+                  <Play size={13} color={isAudioActive ? onSageText : accentSage} />
+                )}
+                <Text
+                  style={{ color: isAudioPlaying || isAudioActive ? onSageText : inkColor }}
+                  className="text-[10px] font-bold"
+                >
+                  {isAudioPlaying ? 'إيقاف' : 'تلاوة'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => onStepAyah(1)}
+                accessibilityRole="button"
+                accessibilityLabel="الآية التالية"
+                style={{ backgroundColor: paperBg, borderColor: borderCol }}
+                className="w-8 h-8 rounded-xl border items-center justify-center"
+              >
+                <ChevronLeft size={14} color={inkColor} />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {immersiveShowZoom ? (
+            <View
+              style={{ borderColor: borderCol, backgroundColor: paperBg }}
+              className="flex-row items-center rounded-xl border h-8 px-1.5 gap-1.5"
+            >
+              <Pressable
+                onPress={() => onChangeFontSize(liveFontSize + 2)}
+                accessibilityRole="button"
+                accessibilityLabel="تكبير الخط"
+                className="px-1.5"
+              >
+                <Text style={{ color: inkColor }} className="text-xs font-black">
+                  +
+                </Text>
+              </Pressable>
+              <Text style={{ color: accentGold }} className="text-[10px] font-black">
+                {liveFontSize}
+              </Text>
+              <Pressable
+                onPress={() => onChangeFontSize(liveFontSize - 2)}
+                accessibilityRole="button"
+                accessibilityLabel="تصغير الخط"
+                className="px-1.5"
+              >
+                <Text style={{ color: inkColor }} className="text-xs font-black">
+                  −
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {immersiveShowPageNav ? (
+            <View className="flex-row-reverse items-center gap-1">
+              <Pressable
+                onPress={() => onStepPage(-1)}
+                style={{ backgroundColor: paperBg, borderColor: borderCol }}
+                className="h-8 rounded-xl border px-2 items-center justify-center"
+              >
+                <Text style={{ color: inkColor }} className="text-[10px] font-bold">
+                  ص سابقة
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => onStepPage(1)}
+                style={{ backgroundColor: paperBg, borderColor: borderCol }}
+                className="h-8 rounded-xl border px-2 items-center justify-center"
+              >
+                <Text style={{ color: inkColor }} className="text-[10px] font-bold">
+                  ص تالية
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <Pressable
+            onPress={() => setQuickDockOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={quickDockOpen ? 'إغلاق لوحة الاختصارات' : 'فتح لوحة الاختصارات'}
+            style={{
+              backgroundColor: quickDockOpen ? accentGold : paperBg,
+              borderColor: quickDockOpen ? accentGold : borderCol,
+            }}
+            className="h-8 rounded-xl border px-2.5 flex-row-reverse items-center justify-center gap-1"
+          >
+            {quickDockOpen ? (
+              <X size={13} color={onGoldText} />
+            ) : (
+              <Text style={{ color: accentGold }} className="text-sm font-black">
+                +
+              </Text>
+            )}
+            {!immersiveShowAudio && !immersiveShowZoom && !immersiveShowPageNav ? (
+              <Text
+                style={{ color: quickDockOpen ? onGoldText : inkColor }}
+                className="text-[10px] font-bold"
+              >
+                {quickDockOpen ? 'إغلاق' : 'اختصارات'}
+              </Text>
+            ) : null}
+          </Pressable>
+        </ScrollView>
+      </View>
+    </View>
   );
 }
