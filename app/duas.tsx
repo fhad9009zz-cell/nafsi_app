@@ -1,5 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, BookOpen, Hand, HandHeart, Search, X } from 'lucide-react-native';
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  Hand,
+  HandHeart,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +25,7 @@ import { useNafsiTheme } from '@/constants/theme';
 import { ADHKAR_DAILY_ENTRIES } from '@/data/adhkarDaily';
 import { ASMA_ALLAH_99 } from '@/data/asmaAllah';
 import { ALL_DUAS_ENCYCLOPEDIA } from '@/data/duasEncyclopedia';
+import { PROPHETIC_SUNAN_BANK } from '@/data/propheticSunan';
 import { WARNING_OBSERVER_ITEMS } from '@/data/warningObserver';
 import { getEncyclopediaGradeMeta, normalizeArabicForSearch } from '@/lib/arabicNormalize';
 import { searchEncyclopediaOffline } from '@/lib/encyclopediaDb';
@@ -23,14 +33,17 @@ import { getAyahPageNumber } from '@/lib/quranDb';
 import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import type { EncyclopediaSearchHit } from '@/types/adhkar';
+import type { PropheticSunnahItem } from '@/types/phase2';
 
-type PortalTabId = 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
+type StorePortalTabId = 'asma' | 'builder' | 'duas' | 'adhkar' | 'radar';
+type PortalTabId = StorePortalTabId | 'sunan';
 
 const PORTAL_TABS: readonly { id: PortalTabId; label: string }[] = [
   { id: 'asma', label: 'الأسماء الحسنى (99)' },
   { id: 'builder', label: 'مُنشئ الدعاء' },
   { id: 'duas', label: 'موسوعة الأدعية' },
   { id: 'adhkar', label: 'الأذكار اليومية' },
+  { id: 'sunan', label: 'السنن المهجورة' },
   { id: 'radar', label: 'مرصد التحذير' },
 ];
 
@@ -110,32 +123,50 @@ export default function DuasEncyclopediaPortalScreen() {
   const hydrateDb = useEncyclopediaStore((s) => s.hydrateEncyclopediaDb);
   const isDbReady = useEncyclopediaStore((s) => s.isDbReady);
 
-  const activeTab = useEncyclopediaStore((s) => s.activePortalTab);
-  const setActiveTab = useEncyclopediaStore((s) => s.setActivePortalTab);
+  const storeActiveTab = useEncyclopediaStore((s) => s.activePortalTab);
+  const setStoreActiveTab = useEncyclopediaStore((s) => s.setActivePortalTab);
   const setQuranReturnContext = useEncyclopediaStore((s) => s.setQuranReturnContext);
   const selectedAdhkarGroupId = useEncyclopediaStore((s) => s.selectedAdhkarGroupId);
+
+  const [isSunanTab, setIsSunanTab] = useState(false);
+  const [selectedSunanCategory, setSelectedSunanCategory] = useState<string>('الكل');
+  const [appliedSunanIds, setAppliedSunanIds] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<EncyclopediaSearchHit[]>([]);
   const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
+
+  const activeTab: PortalTabId = isSunanTab ? 'sunan' : storeActiveTab;
+
+  const setActiveTab = (tab: PortalTabId) => {
+    if (tab === 'sunan') {
+      setIsSunanTab(true);
+    } else {
+      setIsSunanTab(false);
+      setStoreActiveTab(tab);
+    }
+  };
 
   useEffect(() => {
     void hydrateDb();
   }, [hydrateDb]);
 
   useEffect(() => {
-    if (
+    if (params.tab === 'sunan') {
+      setIsSunanTab(true);
+    } else if (
       params.tab === 'asma' ||
       params.tab === 'builder' ||
       params.tab === 'duas' ||
       params.tab === 'adhkar' ||
       params.tab === 'radar'
     ) {
-      setActiveTab(params.tab);
+      setIsSunanTab(false);
+      setStoreActiveTab(params.tab);
     }
     if (typeof params.q === 'string' && params.q.trim().length > 0) {
       setSearchQuery(params.q.trim());
     }
-  }, [params.tab, params.q]);
+  }, [params.tab, params.q, setStoreActiveTab]);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +195,42 @@ export default function DuasEncyclopediaPortalScreen() {
 
   const isSearching = useMemo(() => searchQuery.trim().length > 0, [searchQuery]);
 
+  const sunanSearchHits = useMemo<PropheticSunnahItem[]>(() => {
+    const q = normalizeArabicForSearch(searchQuery);
+    if (!q) return [];
+    return PROPHETIC_SUNAN_BANK.filter(
+      (item) =>
+        normalizeArabicForSearch(item.titleAr).includes(q) ||
+        normalizeArabicForSearch(item.authenticText).includes(q) ||
+        normalizeArabicForSearch(item.shortActionAr).includes(q) ||
+        normalizeArabicForSearch(item.categoryLabel).includes(q)
+    ).slice(0, 20);
+  }, [searchQuery]);
+
+  const sunanCategories = useMemo<string[]>(() => {
+    const unique = new Set<string>();
+    for (const item of PROPHETIC_SUNAN_BANK) {
+      if (item.categoryLabel) unique.add(item.categoryLabel);
+    }
+    return ['الكل', ...Array.from(unique)];
+  }, []);
+
+  const filteredSunan = useMemo<readonly PropheticSunnahItem[]>(() => {
+    if (selectedSunanCategory === 'الكل') return PROPHETIC_SUNAN_BANK;
+    return PROPHETIC_SUNAN_BANK.filter(
+      (item) => item.categoryLabel === selectedSunanCategory
+    );
+  }, [selectedSunanCategory]);
+
+  const appliedSunanCount = useMemo(
+    () => Object.values(appliedSunanIds).filter(Boolean).length,
+    [appliedSunanIds]
+  );
+
+  const toggleSunanApplied = (id: string) => {
+    setAppliedSunanIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   const entityTypeBadgeLabel = (t: EncyclopediaSearchHit['entityType']): string => {
     if (t === 'ASMA') return 'اسم حسنى';
     if (t === 'DUA') return 'دعاء';
@@ -177,6 +244,12 @@ export default function DuasEncyclopediaPortalScreen() {
     else if (t === 'DUA') setActiveTab('duas');
     else if (t === 'DHIKR') setActiveTab('adhkar');
     else setActiveTab('radar');
+  };
+
+  const jumpToSunnahHit = (item: PropheticSunnahItem) => {
+    setSearchQuery('');
+    setSelectedSunanCategory(item.categoryLabel || 'الكل');
+    setActiveTab('sunan');
   };
 
   return (
@@ -235,7 +308,7 @@ export default function DuasEncyclopediaPortalScreen() {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="ابحث بدون تشكيل في الأسماء الـ 99 والأدعية والأذكار..."
+            placeholder="ابحث بدون تشكيل في الأسماء الـ 99 والأدعية والأذكار والسنن..."
             placeholderTextColor={theme.textMuted}
             maxFontSizeMultiplier={1.3}
             style={{ color: theme.textPrimary, textAlign: 'right', minHeight: 40, paddingVertical: 6, fontSize: 13, lineHeight: 20, textAlignVertical: 'center' }}
@@ -281,11 +354,51 @@ export default function DuasEncyclopediaPortalScreen() {
           keyExtractor={(item) => `${item.entityType}:${item.entityId}`}
           contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
           ListEmptyComponent={
-            <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-6 items-center">
-              <Text style={{ color: theme.textMuted }} className="text-xs text-center">
-                لا توجد نتائج مطابقة لعبارة «{searchQuery}» في الموسوعة.
-              </Text>
-            </View>
+            sunanSearchHits.length === 0 ? (
+              <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-6 items-center">
+                <Text style={{ color: theme.textMuted }} className="text-xs text-center">
+                  لا توجد نتائج مطابقة لعبارة «{searchQuery}» في الموسوعة.
+                </Text>
+              </View>
+            ) : undefined
+          }
+          ListFooterComponent={
+            sunanSearchHits.length > 0 ? (
+              <View className="gap-3 mt-1">
+                {sunanSearchHits.map((sunnah) => {
+                  const isWeak = sunnah.grade === 'weak_rejected';
+                  return (
+                    <Pressable
+                      key={sunnah.id}
+                      onPress={() => jumpToSunnahHit(sunnah)}
+                      style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+                      className="rounded-3xl border p-4 gap-1.5"
+                    >
+                      <View className="flex-row items-center justify-between gap-2">
+                        <View className="flex-row items-center gap-1.5">
+                          <View style={{ backgroundColor: isWeak ? theme.goldSoftBg : theme.sageSoftBg }} className="rounded-xl px-2 py-0.5">
+                            <Text style={{ color: isWeak ? theme.gold : theme.sage }} className="text-[10px] font-bold">
+                              {isWeak ? 'تنبيه حديثي' : 'سنة ثابتة'}
+                            </Text>
+                          </View>
+                          <View style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2 py-0.5">
+                            <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold">
+                              سنة مهجورة
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={{ color: theme.gold }} className="text-xs font-bold text-right flex-1">
+                          {sunnah.titleAr}
+                        </Text>
+                      </View>
+                      <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right">
+                        {sunnah.shortActionAr}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : undefined
           }
           renderItem={({ item }) => {
             const badge = getEncyclopediaGradeMeta(item.grade);
@@ -351,6 +464,201 @@ export default function DuasEncyclopediaPortalScreen() {
         <DuasEncyclopediaSection onOpenEvidence={setEvidencePayload} />
       ) : activeTab === 'adhkar' ? (
         <AdhkarDailySection onOpenEvidence={setEvidencePayload} />
+      ) : activeTab === 'sunan' ? (
+        <FlatList
+          data={filteredSunan}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+          ListHeaderComponent={
+            <View className="gap-3 mb-3">
+              <View
+                style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+                className="rounded-3xl border p-4 gap-2"
+              >
+                <View className="flex-row-reverse items-center justify-between gap-2">
+                  <View className="flex-row-reverse items-center gap-1.5">
+                    <Sparkles size={16} color={theme.gold} />
+                    <Text style={{ color: theme.textPrimary }} className="text-sm font-bold text-right">
+                      دليل السنن النبوية المهجورة
+                    </Text>
+                  </View>
+                  <View
+                    style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                    className="rounded-xl border px-2.5 py-1"
+                  >
+                    <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+                      طبّقت اليوم: {appliedSunanCount} / {PROPHETIC_SUNAN_BANK.length}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={{ color: theme.textMuted }} className="text-xs leading-5 text-right">
+                  مرتبة حسب أوقات اليوم السبعة والمواقف اليومية مع الشرح المبسط والضوابط الفقهية الموثقة.
+                </Text>
+
+                {appliedSunanCount > 0 ? (
+                  <Pressable
+                    onPress={() => setAppliedSunanIds({})}
+                    style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
+                    className="self-end rounded-xl border px-3 py-1"
+                  >
+                    <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold">
+                      تصفير متابعة اليوم
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              <View className="flex-row-reverse flex-wrap gap-1.5">
+                {sunanCategories.map((category) => {
+                  const active = selectedSunanCategory === category;
+                  return (
+                    <Pressable
+                      key={category}
+                      onPress={() => setSelectedSunanCategory(category)}
+                      style={{
+                        backgroundColor: active ? theme.sage : theme.surface,
+                        borderColor: active ? theme.sage : theme.border,
+                      }}
+                      className="rounded-2xl border px-3 py-1.5"
+                    >
+                      <Text
+                        maxFontSizeMultiplier={1.2}
+                        style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
+                        className="text-[11px] font-bold"
+                      >
+                        {category === 'الكل'
+                          ? `الكل (${PROPHETIC_SUNAN_BANK.length})`
+                          : category}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          }
+          ListEmptyComponent={
+            <View
+              style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+              className="rounded-3xl border p-6 items-center"
+            >
+              <Text style={{ color: theme.textMuted }} className="text-xs text-center">
+                لا توجد سنن ضمن هذا التصنيف حالياً.
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const isApplied = Boolean(appliedSunanIds[item.id]);
+            const isWeakAlert = item.grade === 'weak_rejected';
+            return (
+              <View
+                style={{
+                  backgroundColor: theme.surface,
+                  borderColor: isApplied ? theme.sage : theme.border,
+                }}
+                className="rounded-3xl border p-4 mb-3 gap-2.5"
+              >
+                <View className="flex-row-reverse items-start justify-between gap-2">
+                  <View className="flex-1 items-end gap-1">
+                    <Text style={{ color: theme.gold }} className="text-sm font-bold text-right">
+                      {item.titleAr}
+                    </Text>
+                    <View
+                      style={{ backgroundColor: theme.surfaceElevated }}
+                      className="rounded-xl px-2.5 py-0.5"
+                    >
+                      <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold">
+                        {item.categoryLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      backgroundColor: isWeakAlert ? theme.goldSoftBg : theme.sageSoftBg,
+                    }}
+                    className="rounded-xl px-2.5 py-1"
+                  >
+                    <Text
+                      style={{ color: isWeakAlert ? theme.gold : theme.sage }}
+                      className="text-[10px] font-bold"
+                    >
+                      {isWeakAlert ? 'مرصد التنقية' : 'سنة صحيحة'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  style={{ backgroundColor: theme.surfaceElevated }}
+                  className="rounded-2xl p-3 gap-1.5"
+                >
+                  <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold text-right">
+                    النص النبوي الثابت:
+                  </Text>
+                  <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right">
+                    {item.authenticText}
+                  </Text>
+                  <Text style={{ color: theme.textMuted }} className="text-[11px] leading-5 text-right">
+                    المصدر: {item.sourceCitation}
+                  </Text>
+                </View>
+
+                <View
+                  style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                  className="rounded-2xl border p-3 gap-1"
+                >
+                  <Text style={{ color: theme.sage }} className="text-xs font-bold text-right">
+                    ببساطة ووش تسوي اليوم:
+                  </Text>
+                  <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right">
+                    {item.shortActionAr}
+                  </Text>
+                </View>
+
+                <View className="gap-1 px-0.5">
+                  <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">
+                    الفائدة والضوابط الفقهية:
+                  </Text>
+                  <Text style={{ color: theme.textMuted }} className="text-xs leading-6 text-right">
+                    {item.whyEvidenceAr}
+                  </Text>
+                </View>
+
+                {item.disputeNote ? (
+                  <View
+                    style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+                    className="rounded-2xl border p-3 gap-1"
+                  >
+                    <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">
+                      تنبيه الخلاف والتحقيق:
+                    </Text>
+                    <Text style={{ color: theme.textPrimary }} className="text-xs leading-5 text-right">
+                      {item.disputeNote}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <Pressable
+                  onPress={() => toggleSunanApplied(item.id)}
+                  style={{
+                    backgroundColor: isApplied ? theme.sage : theme.surfaceElevated,
+                    borderColor: isApplied ? theme.sage : theme.border,
+                  }}
+                  className="rounded-2xl border px-4 py-2.5 flex-row-reverse items-center justify-center gap-1.5 mt-0.5"
+                >
+                  <Check size={15} color={isApplied ? '#FFFFFF' : theme.sage} />
+                  <Text
+                    style={{ color: isApplied ? '#FFFFFF' : theme.textPrimary }}
+                    className="text-xs font-bold"
+                  >
+                    {isApplied ? 'طبّقتُها اليوم ✓ (مكتملة)' : 'طبّقتُها اليوم ✓'}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          }}
+        />
       ) : (
         <WarningRadarSection />
       )}
