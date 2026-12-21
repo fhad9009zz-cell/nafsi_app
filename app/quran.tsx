@@ -3034,7 +3034,7 @@ export default function QuranMushafScreen() {
         customInkColor={customInkColor}
         onSelectCustomInkColor={setCustomInkColor}
         isPaperDark={isNight}
-        onSelectMushafTheme={setMushafTheme}
+        onSelectMushafTheme={(t) => { setMushafTheme(t); setCustomInkColor('auto'); }}
         onOpenTajweedGuide={() => setGuideOpen(true)}
         onOpenThemes={() => setIsThemePickerOpen(true)}
         onOpenWirdPlanner={() => setWirdModalOpen(true)}
@@ -3078,7 +3078,7 @@ export default function QuranMushafScreen() {
       <QuranThemePickerModal
         visible={isThemePickerOpen}
         activeTheme={activeTheme}
-        onSelectTheme={setMushafTheme}
+        onSelectTheme={(t) => { setMushafTheme(t); setCustomInkColor('auto'); }}
         onClose={() => setIsThemePickerOpen(false)}
       />
 
