@@ -139,19 +139,351 @@ function triggerSelectionHapticFast() {
   });
 }
 
+interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface SmartContrastHints {
+  paperSurface?: string;
+  inkColor?: string;
+  mutedInk?: string;
+  borderCol?: string;
+  accentGold?: string;
+  accentSage?: string;
+  isDark?: boolean;
+}
+
+export interface SmartContrastColors {
+  isDark: boolean;
+  bg: string;
+  surfaceBg: string;
+  textColor: string;
+  mutedTextColor: string;
+  surfaceInkColor: string;
+  surfaceMutedInk: string;
+  activeTextColor: string;
+  activeBg: string;
+  activeCardSurface: string;
+  activeMutedInk: string;
+  ayahNumberColor: string;
+  borderColor: string;
+  surfaceBorderColor: string;
+  accentGoldColor: string;
+  accentSageColor: string;
+  onGoldText: '#FFFFFF' | '#101413';
+  onSageText: '#FFFFFF' | '#101413';
+}
+
+function parseColorToRgb(color?: string | null): RgbColor | null {
+  if (!color) return null;
+  const trimmed = color.trim();
+  if (trimmed.startsWith('#')) {
+    const clean = trimmed.slice(1);
+    if (clean.length === 3 || clean.length === 4) {
+      const r = parseInt(clean[0] + clean[0], 16);
+      const g = parseInt(clean[1] + clean[1], 16);
+      const b = parseInt(clean[2] + clean[2], 16);
+      if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+      return { r, g, b };
+    }
+    if (clean.length === 6 || clean.length === 8) {
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+      return { r, g, b };
+    }
+    return null;
+  }
+  const rgbMatch = trimmed.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i
+  );
+  if (rgbMatch) {
+    const r = Math.min(255, Math.max(0, Math.round(Number(rgbMatch[1]))));
+    const g = Math.min(255, Math.max(0, Math.round(Number(rgbMatch[2]))));
+    const b = Math.min(255, Math.max(0, Math.round(Number(rgbMatch[3]))));
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+    return { r, g, b };
+  }
+  return null;
+}
+
+function rgbToHex({ r, g, b }: RgbColor): string {
+  const toHex = (n: number) =>
+    Math.min(255, Math.max(0, Math.round(n)))
+      .toString(16)
+      .padStart(2, '0')
+      .toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function normalizeHexColor(color: string | undefined | null, fallback: string): string {
+  const parsed = parseColorToRgb(color);
+  if (parsed) return rgbToHex(parsed);
+  const parsedFallback = parseColorToRgb(fallback);
+  return parsedFallback ? rgbToHex(parsedFallback) : '#FDFBF7';
+}
+
+function mixHexColors(colorA: string, colorB: string, weightB: number): string {
+  const a = parseColorToRgb(colorA) ?? { r: 253, g: 251, b: 247 };
+  const b = parseColorToRgb(colorB) ?? { r: 15, g: 23, b: 42 };
+  const w = Math.min(1, Math.max(0, weightB));
+  return rgbToHex({
+    r: a.r + (b.r - a.r) * w,
+    g: a.g + (b.g - a.g) * w,
+    b: a.b + (b.b - a.b) * w,
+  });
+}
+
+function colorWithAlpha(color: string, alpha: number, fallbackHex = '#B8924A'): string {
+  const rgb =
+    parseColorToRgb(color) ?? parseColorToRgb(fallbackHex) ?? { r: 184, g: 146, b: 74 };
+  const clampedAlpha = Math.min(1, Math.max(0, alpha));
+  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${clampedAlpha})`;
+}
+
+function getRelativeLuminance(color: string): number {
+  const rgb = parseColorToRgb(color);
+  if (!rgb) return 0.9;
+  const channel = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
+}
+
+function getPerceivedBrightness(color: string): number {
+  const rgb = parseColorToRgb(color);
+  if (!rgb) return 235;
+  return (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+}
+
+function getContrastRatio(fg: string, bg: string): number {
+  const l1 = getRelativeLuminance(fg);
+  const l2 = getRelativeLuminance(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function ensureReadableColor(
+  candidate: string,
+  bg: string,
+  minRatio: number,
+  targetLight: string,
+  targetDark: string
+): string {
+  const safeCandidate = normalizeHexColor(candidate, targetDark);
+  const safeBg = normalizeHexColor(bg, '#FDFBF7');
+  if (getContrastRatio(safeCandidate, safeBg) >= minRatio) {
+    return safeCandidate;
+  }
+  const isBgDark = getRelativeLuminance(safeBg) < 0.18 || getPerceivedBrightness(safeBg) < 128;
+  const primaryTarget = isBgDark ? targetLight : targetDark;
+  const fallbackTarget = isBgDark ? targetDark : targetLight;
+
+  if (getContrastRatio(primaryTarget, safeBg) >= minRatio) {
+    let low = 0;
+    let high = 1;
+    let best = primaryTarget;
+    for (let i = 0; i < 12; i++) {
+      const mid = (low + high) / 2;
+      const mixed = mixHexColors(safeCandidate, primaryTarget, mid);
+      if (getContrastRatio(mixed, safeBg) >= minRatio) {
+        best = mixed;
+        high = mid;
+      } else {
+        low = mid;
+      }
+    }
+    return best;
+  }
+
+  return getContrastRatio(primaryTarget, safeBg) >= getContrastRatio(fallbackTarget, safeBg)
+    ? primaryTarget
+    : fallbackTarget;
+}
+
 function getReadableTextOnAccent(
   hex: string,
   fallback: '#FFFFFF' | '#101413'
 ): '#FFFFFF' | '#101413' {
-  const clean = hex.replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  if (full.length < 6) return fallback;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback;
-  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-  return brightness < 145 ? '#FFFFFF' : '#101413';
+  const rgb = parseColorToRgb(hex);
+  if (!rgb) return fallback;
+  const whiteContrast = getContrastRatio('#FFFFFF', hex);
+  const darkContrast = getContrastRatio('#101413', hex);
+  return whiteContrast >= darkContrast ? '#FFFFFF' : '#101413';
+}
+
+export function resolveSmartContrastColors(
+  bg: string,
+  hints?: SmartContrastHints
+): SmartContrastColors {
+  const safeBg = normalizeHexColor(bg, '#FDFBF7');
+  const bgRgb = parseColorToRgb(safeBg) ?? { r: 253, g: 251, b: 247 };
+  const bgLum = getRelativeLuminance(safeBg);
+  const bgBrightness = getPerceivedBrightness(safeBg);
+  const isDark = bgLum < 0.18 || bgBrightness < 128;
+  const isWarmBg = bgRgb.r - bgRgb.b >= 10;
+
+  const preferredLightText = isWarmBg ? '#FEF3C7' : '#F8FAFC';
+  const preferredDarkText = isWarmBg ? '#1C1917' : '#0F172A';
+  let textColor: string;
+
+  if (isDark) {
+    const hintInk = hints?.inkColor ? normalizeHexColor(hints.inkColor, preferredLightText) : null;
+    const hintLum = hintInk ? getRelativeLuminance(hintInk) : 0;
+    const hintContrast = hintInk ? getContrastRatio(hintInk, safeBg) : 0;
+    if (hintInk && hintLum >= 0.85 && hintContrast >= 11) {
+      textColor = hintInk;
+    } else {
+      textColor = ensureReadableColor(preferredLightText, safeBg, 10, '#F8FAFC', '#0F172A');
+    }
+  } else {
+    const hintInk = hints?.inkColor ? normalizeHexColor(hints.inkColor, preferredDarkText) : null;
+    const hintLum = hintInk ? getRelativeLuminance(hintInk) : 1;
+    const hintContrast = hintInk ? getContrastRatio(hintInk, safeBg) : 0;
+    if (hintInk && hintLum <= 0.035 && hintContrast >= 11) {
+      textColor = hintInk;
+    } else {
+      textColor = ensureReadableColor(preferredDarkText, safeBg, 10, '#F8FAFC', '#0F172A');
+    }
+  }
+
+  const parsedSurface = parseColorToRgb(hints?.paperSurface);
+  const surfaceBg = parsedSurface
+    ? rgbToHex(parsedSurface)
+    : isDark
+      ? mixHexColors(safeBg, '#FFFFFF', 0.07)
+      : mixHexColors(safeBg, '#000000', 0.03);
+  const surfaceLum = getRelativeLuminance(surfaceBg);
+  const surfaceBrightness = getPerceivedBrightness(surfaceBg);
+  const isSurfaceDark = surfaceLum < 0.18 || surfaceBrightness < 128;
+
+  const surfaceInkColor = ensureReadableColor(
+    isSurfaceDark ? preferredLightText : preferredDarkText,
+    surfaceBg,
+    10,
+    '#F8FAFC',
+    '#0F172A'
+  );
+
+  const mutedBase = isDark ? '#CBD5E1' : '#475569';
+  const mutedTextColor = ensureReadableColor(
+    hints?.mutedInk ?? mutedBase,
+    safeBg,
+    5.5,
+    '#E2E8F0',
+    '#334155'
+  );
+  const surfaceMutedInk = ensureReadableColor(
+    hints?.mutedInk ?? (isSurfaceDark ? '#CBD5E1' : '#475569'),
+    surfaceBg,
+    5.5,
+    '#E2E8F0',
+    '#334155'
+  );
+
+  const goldSeed = hints?.accentGold ?? (isDark ? '#FBBF24' : '#9A6B16');
+  const ayahNumberColor = ensureReadableColor(
+    goldSeed,
+    safeBg,
+    isDark ? 6.0 : 4.8,
+    '#FDE68A',
+    '#6B4408'
+  );
+  const accentGoldColor = ensureReadableColor(
+    ensureReadableColor(goldSeed, safeBg, 4.6, '#FDE68A', '#6D4908'),
+    surfaceBg,
+    4.5,
+    '#FDE68A',
+    '#6D4908'
+  );
+
+  const sageSeed = hints?.accentSage ?? (isDark ? '#4ADE80' : '#2E6F51');
+  const accentSageColor = ensureReadableColor(
+    ensureReadableColor(sageSeed, safeBg, 4.5, '#86EFAC', '#1E563B'),
+    surfaceBg,
+    4.5,
+    '#86EFAC',
+    '#1E563B'
+  );
+
+  const highlightTint = isDark ? '#FBBF24' : '#B8924A';
+  const highlightAlpha = isDark ? 0.22 : 0.21;
+  const activeBg = colorWithAlpha(highlightTint, highlightAlpha);
+  const activeCompositeBg = mixHexColors(safeBg, highlightTint, highlightAlpha);
+  const activeCardSurface = mixHexColors(surfaceBg, highlightTint, isDark ? 0.2 : 0.18);
+
+  const desiredActiveText = isDark ? (isWarmBg ? '#FFFFFF' : '#FEF08A') : '#451A03';
+  const activeTextColor = ensureReadableColor(
+    ensureReadableColor(desiredActiveText, activeCompositeBg, 7.2, '#FFFBEB', '#1C1917'),
+    activeCardSurface,
+    7.0,
+    '#FFFBEB',
+    '#1C1917'
+  );
+  const activeMutedInk = ensureReadableColor(
+    mutedTextColor,
+    activeCardSurface,
+    5.0,
+    '#FEF3C7',
+    '#1C1917'
+  );
+
+  const pageFrameSeed =
+    hints?.borderCol && getContrastRatio(hints.borderCol, safeBg) >= 2.6
+      ? hints.borderCol
+      : (hints?.accentGold ?? (isDark ? '#D4AF37' : '#B8924A'));
+  const borderColor = ensureReadableColor(
+    pageFrameSeed,
+    safeBg,
+    isDark ? 3.2 : 2.5,
+    '#E5C77A',
+    '#8A6628'
+  );
+
+  const subtleBorderFallback = mixHexColors(
+    safeBg,
+    isDark ? '#F8FAFC' : '#0F172A',
+    isDark ? 0.18 : 0.14
+  );
+  const surfaceBorderSeed = hints?.borderCol
+    ? normalizeHexColor(hints.borderCol, subtleBorderFallback)
+    : subtleBorderFallback;
+  const surfaceBorderColor = ensureReadableColor(
+    ensureReadableColor(surfaceBorderSeed, safeBg, 1.45, '#64748B', '#94A3B8'),
+    surfaceBg,
+    1.35,
+    '#64748B',
+    '#94A3B8'
+  );
+
+  const onGoldText = getReadableTextOnAccent(accentGoldColor, isDark ? '#101413' : '#FFFFFF');
+  const onSageText = getReadableTextOnAccent(accentSageColor, '#FFFFFF');
+
+  return {
+    isDark,
+    bg: safeBg,
+    surfaceBg,
+    textColor,
+    mutedTextColor,
+    surfaceInkColor,
+    surfaceMutedInk,
+    activeTextColor,
+    activeBg,
+    activeCardSurface,
+    activeMutedInk,
+    ayahNumberColor,
+    borderColor,
+    surfaceBorderColor,
+    accentGoldColor,
+    accentSageColor,
+    onGoldText,
+    onSageText,
+  };
 }
 
 interface MushafSectionBlockProps {
@@ -179,6 +511,14 @@ interface MushafSectionBlockProps {
   borderCol: string;
   accentSage: string;
   accentGold: string;
+  activeTextColor: string;
+  activeBg: string;
+  activeCardSurface: string;
+  activeMutedInk: string;
+  ayahNumberColor: string;
+  pageBorderColor: string;
+  surfaceInkColor: string;
+  surfaceMutedInk: string;
   skiaFontMgr: ReturnType<typeof useQuranSkiaFont>;
   focusedKey: string | null;
   selectedKey: string | null;
@@ -217,6 +557,14 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
   borderCol,
   accentSage,
   accentGold,
+  activeTextColor,
+  activeBg,
+  activeCardSurface,
+  activeMutedInk,
+  ayahNumberColor,
+  pageBorderColor,
+  surfaceInkColor,
+  surfaceMutedInk,
   skiaFontMgr,
   focusedKey,
   selectedKey,
@@ -242,6 +590,11 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
     ? Math.min(34, fontSize + (immersiveHidden ? 7 : 5))
     : fontSize;
 
+  const surfaceAyahGoldColor = useMemo(
+    () => ensureReadableColor(ayahNumberColor, paperSurface, 4.5, '#FDE68A', '#6B4408'),
+    [ayahNumberColor, paperSurface]
+  );
+
   const mushafSegments = useMemo<SkiaAyahSegment[]>(() => {
     if (viewMode !== 'mushaf_page' || isHifzMasked) return [];
     return displayAyahs.map((ayah) => {
@@ -263,6 +616,10 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
             }
           : baseMeta;
 
+      const resolvedThemeNumberColor = themeMeta?.color
+        ? ensureReadableColor(themeMeta.color, paperBg, 4.5, ayahNumberColor, ayahNumberColor)
+        : ayahNumberColor;
+
       return {
         key,
         surah: ayah.surah,
@@ -270,8 +627,8 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
         text: ayah.uthmaniText,
         ayahEndText: formatMadinahAyahEnd(ayah.ayah),
         isHighlighted,
-        numberColor: themeMeta?.color ?? accentGold,
-        themeBgColor: themeMeta?.bgSoft ?? null,
+        numberColor: isHighlighted ? activeTextColor : resolvedThemeNumberColor,
+        themeBgColor: isHighlighted ? activeBg : (themeMeta?.bgSoft ?? null),
       };
     });
   }, [
@@ -287,7 +644,9 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
     isNight,
     paperBg,
     quranThemeRanges,
-    accentGold,
+    ayahNumberColor,
+    activeTextColor,
+    activeBg,
   ]);
 
   const handleSkiaTap = useCallback(
@@ -317,11 +676,14 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
               labelAr: dbTheme.topicTitle,
             }
           : baseMeta;
+      const numColor = themeMeta?.color
+        ? ensureReadableColor(themeMeta.color, paperBg, 4.5, ayahNumberColor, ayahNumberColor)
+        : ayahNumberColor;
       return {
         ayah,
         key,
         isHighlighted,
-        numColor: themeMeta?.color ?? accentGold,
+        numColor,
         bgSoft: themeMeta?.bgSoft,
       };
     });
@@ -339,7 +701,7 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
     isNight,
     paperBg,
     quranThemeRanges,
-    accentGold,
+    ayahNumberColor,
   ]);
 
   return (
@@ -350,29 +712,30 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
       {startsHere ? (
         <View className="mb-2.5 items-center">
           <View
-            style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+            style={{ backgroundColor: paperSurface, borderColor: pageBorderColor }}
             className="w-full rounded-2xl border py-2.5 px-4 items-center mb-2"
           >
             <Text
               style={{
-                color: effectiveInkColor,
+                color: surfaceInkColor,
                 fontFamily: 'UthmanicHafs',
                 fontSize: isOpeningFullFrame ? 26 : 22,
               }}
             >
               {sMeta.name}
             </Text>
-            <Text style={{ color: mutedInk }} className="text-[10px] mt-0.5">
+            <Text style={{ color: surfaceMutedInk }} className="text-[10px] mt-0.5">
               {sMeta.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} • {sMeta.ayahCount} آية
             </Text>
             {isFatihah && fatihahBismillah ? (
               <Pressable
                 onPress={() => onSelectAyah(fatihahBismillah)}
-                className="mt-2 pt-2 border-t border-sand/30 w-full items-center"
+                style={{ borderTopColor: borderCol }}
+                className="mt-2 pt-2 border-t w-full items-center"
               >
                 <Text
                   style={{
-                    color: accentGold,
+                    color: surfaceAyahGoldColor,
                     fontFamily: 'UthmanicHafs',
                     fontSize: Math.min(30, effectiveSize + 1),
                     lineHeight: 46,
@@ -387,7 +750,7 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
           {!isFatihah && section.surah !== 9 ? (
             <Text
               style={{
-                color: accentGold,
+                color: ayahNumberColor,
                 fontFamily: 'UthmanicHafs',
                 fontSize: Math.min(28, effectiveSize + 1),
                 lineHeight: 42,
@@ -407,7 +770,7 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
             fontSize={effectiveSize}
             lineMultiplier={lineMult}
             inkColor={effectiveInkColor}
-            ayahNumberColor={accentGold}
+            ayahNumberColor={ayahNumberColor}
             paletteId={tajweedPalette}
             isNight={isNight}
             tajweedEnabled
@@ -432,13 +795,14 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
                 key={key}
                 onPress={() => onSelectAyah(ayah)}
                 style={{
-                  backgroundColor: isHighlighted ? 'rgba(184, 146, 74, 0.24)' : bgSoft,
+                  color: isHighlighted ? activeTextColor : effectiveInkColor,
+                  backgroundColor: isHighlighted ? activeBg : bgSoft,
                 }}
               >
                 {ayah.uthmaniText}{' '}
                 <Text
                   style={{
-                    color: numColor,
+                    color: isHighlighted ? activeTextColor : numColor,
                     fontFamily: 'UthmanicHafs',
                     fontSize: Math.max(18, effectiveSize),
                   }}
@@ -465,12 +829,12 @@ const MushafSectionBlock = React.memo(function MushafSectionBlock({
                 isRevealed={Boolean(revealedHifzKeys[ayahKey])}
                 hifzMaskMode={hifzMaskMode}
                 fontSize={fontSize}
-                inkColor={effectiveInkColor}
-                mutedInk={mutedInk}
-                paperSurface={paperSurface}
-                borderCol={borderCol}
+                inkColor={isHighlighted ? activeTextColor : effectiveInkColor}
+                mutedInk={isHighlighted ? activeMutedInk : mutedInk}
+                paperSurface={isHighlighted ? activeCardSurface : paperSurface}
+                borderCol={isHighlighted ? pageBorderColor : borderCol}
                 accentSage={accentSage}
-                accentGold={accentGold}
+                accentGold={isHighlighted ? activeTextColor : accentGold}
                 thematicColoringEnabled={thematicColoringEnabled}
                 tajweedEnabled={tajweedEnabled}
                 tajweedPalette={tajweedPalette}
@@ -544,7 +908,7 @@ const ReciterPickerModal = React.memo(function ReciterPickerModal({
                   className="flex-row items-center justify-between rounded-2xl px-3.5 py-2.5 mb-1"
                 >
                   <Text
-                    style={{ color: selected ? '#E2F2E9' : mutedInk }}
+                    style={{ color: selected ? onSageText : mutedInk }}
                     className="text-[10px] font-semibold"
                   >
                     {r.badge}
@@ -1195,19 +1559,64 @@ export default function QuranMushafScreen() {
 
   const hasSajdahOnPage = useMemo(() => pageAyahs.some((a) => a.sajda), [pageAyahs]);
   const activeTheme = getMushafThemePreset(mushafTheme);
-  const {
-    isDark: isNight,
-    paperBg,
-    paperSurface,
-    inkColor,
-    mutedInk,
-    borderCol,
-    accentSage,
-    accentGold,
-  } = activeTheme;
-  const effectiveInkColor = resolveMushafInkColor(customInkColor, inkColor);
-  const onGoldText = getReadableTextOnAccent(accentGold, isNight ? '#101413' : '#FFFFFF');
-  const onSageText = getReadableTextOnAccent(accentSage, '#FFFFFF');
+  const pageBgRaw = activeTheme.frameBg || activeTheme.paperBg;
+
+  const pageColors = useMemo(
+    () =>
+      resolveSmartContrastColors(pageBgRaw, {
+        paperSurface: activeTheme.paperSurface,
+        inkColor: activeTheme.inkColor,
+        mutedInk: activeTheme.mutedInk,
+        borderCol: activeTheme.borderCol,
+        accentGold: activeTheme.accentGold,
+        accentSage: activeTheme.accentSage,
+        isDark: activeTheme.isDark,
+      }),
+    [pageBgRaw, activeTheme]
+  );
+
+  const barColors = useMemo(
+    () =>
+      resolveSmartContrastColors(activeTheme.paperBg, {
+        paperSurface: activeTheme.paperSurface,
+        inkColor: activeTheme.inkColor,
+        mutedInk: activeTheme.mutedInk,
+        borderCol: activeTheme.borderCol,
+        accentGold: activeTheme.accentGold,
+        accentSage: activeTheme.accentSage,
+        isDark: activeTheme.isDark,
+      }),
+    [activeTheme]
+  );
+
+  const effectiveInkColor = useMemo(() => {
+    const candidate = resolveMushafInkColor(customInkColor, pageColors.textColor);
+    return getContrastRatio(candidate, pageColors.bg) >= 4.5 ? candidate : pageColors.textColor;
+  }, [customInkColor, pageColors.textColor, pageColors.bg]);
+
+  const isNight = pageColors.isDark;
+  const paperBg = barColors.bg;
+  const paperSurface = barColors.surfaceBg;
+  const inkColor = barColors.surfaceInkColor;
+  const mutedInk = barColors.surfaceMutedInk;
+  const borderCol = barColors.surfaceBorderColor;
+  const accentSage = barColors.accentSageColor;
+  const accentGold = barColors.accentGoldColor;
+  const onGoldText = barColors.onGoldText;
+  const onSageText = barColors.onSageText;
+
+  const wirdDoneTintBg = useMemo(() => colorWithAlpha(accentSage, 0.16), [accentSage]);
+  const wirdDoneTextColor = useMemo(
+    () =>
+      ensureReadableColor(
+        accentSage,
+        mixHexColors(paperBg, accentSage, 0.16),
+        4.5,
+        '#86EFAC',
+        '#164E35'
+      ),
+    [accentSage, paperBg]
+  );
 
   const quickCreamAndNight: { cream: MushafThemeMode; night: MushafThemeMode } = useMemo(
     () => ({
@@ -1735,12 +2144,12 @@ export default function QuranMushafScreen() {
         <MemoSurahMushafPageCard
           group={item}
           effectiveSize={liveFontSize}
-          frameBg={activeTheme.frameBg}
-          paperSurface={paperSurface}
+          frameBg={pageColors.bg}
+          paperSurface={pageColors.surfaceBg}
           inkColor={effectiveInkColor}
-          mutedInk={mutedInk}
-          borderCol={borderCol}
-          accentGold={accentGold}
+          mutedInk={pageColors.mutedTextColor}
+          borderCol={pageColors.borderColor}
+          accentGold={pageColors.ayahNumberColor}
           isNight={isNight}
           thematicColoringEnabled={thematicColoringEnabled}
           tajweedEnabled={tajweedEnabled}
@@ -1758,12 +2167,8 @@ export default function QuranMushafScreen() {
     [
       handlePageBackgroundTap,
       liveFontSize,
-      activeTheme.frameBg,
-      paperSurface,
+      pageColors,
       effectiveInkColor,
-      mutedInk,
-      borderCol,
-      accentGold,
       isNight,
       thematicColoringEnabled,
       tajweedEnabled,
@@ -1793,12 +2198,12 @@ export default function QuranMushafScreen() {
             isRevealed={Boolean(revealedHifzKeys[ayahKey])}
             hifzMaskMode={hifzMaskMode}
             fontSize={liveFontSize}
-            inkColor={effectiveInkColor}
-            mutedInk={mutedInk}
-            paperSurface={paperSurface}
-            borderCol={borderCol}
-            accentSage={accentSage}
-            accentGold={accentGold}
+            inkColor={isHighlighted ? pageColors.activeTextColor : effectiveInkColor}
+            mutedInk={isHighlighted ? pageColors.activeMutedInk : pageColors.surfaceMutedInk}
+            paperSurface={isHighlighted ? pageColors.activeCardSurface : pageColors.surfaceBg}
+            borderCol={isHighlighted ? pageColors.borderColor : pageColors.surfaceBorderColor}
+            accentSage={pageColors.accentSageColor}
+            accentGold={isHighlighted ? pageColors.activeTextColor : pageColors.ayahNumberColor}
             thematicColoringEnabled={thematicColoringEnabled}
             tajweedEnabled={tajweedEnabled}
             tajweedPalette={tajweedPalette}
@@ -1813,7 +2218,7 @@ export default function QuranMushafScreen() {
       );
     },
     [
-focusedKey,
+      focusedKey,
       selectedKey,
       playingKey,
       handlePageBackgroundTap,
@@ -1822,12 +2227,8 @@ focusedKey,
       revealedHifzKeys,
       hifzMaskMode,
       liveFontSize,
+      pageColors,
       effectiveInkColor,
-      mutedInk,
-      paperSurface,
-      borderCol,
-      accentSage,
-      accentGold,
       thematicColoringEnabled,
       tajweedEnabled,
       tajweedPalette,
@@ -1845,7 +2246,7 @@ focusedKey,
       style={{ flex: 1, backgroundColor: paperBg }}
       edges={immersiveHidden ? ['left', 'right'] : ['top', 'bottom', 'left', 'right']}
     >
-      <StatusBar hidden={immersiveHidden} style={isNight ? 'light' : 'dark'} animated />
+      <StatusBar hidden={immersiveHidden} style={barColors.isDark ? 'light' : 'dark'} animated />
 
       {!immersiveHidden ? (
         <View
@@ -1921,7 +2322,7 @@ focusedKey,
               onPress={() => toggleImmersiveSmooth(false)}
               accessibilityRole="button"
               accessibilityLabel="إظهار أشرطة المصحف"
-              style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.92 }}
+              style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.94 }}
               className="rounded-full border px-3 py-1 flex-row items-center gap-1"
             >
               <Eye size={13} color={accentSage} />
@@ -1933,7 +2334,7 @@ focusedKey,
               onPress={() => setOptionsOpen(true)}
               accessibilityRole="button"
               accessibilityLabel="إعدادات المصحف"
-              style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.92 }}
+              style={{ backgroundColor: paperSurface, borderColor: borderCol, opacity: 0.94 }}
               className="w-7 h-7 rounded-full border items-center justify-center"
             >
               <Settings2 size={13} color={accentGold} />
@@ -2000,7 +2401,7 @@ focusedKey,
               <Text
                 style={{
                   color:
-                    currentPage >= wirdBounds.max || wirdDoneToast ? '#FFFFFF' : inkColor,
+                    currentPage >= wirdBounds.max || wirdDoneToast ? onSageText : inkColor,
                 }}
                 className="text-[11px] font-bold flex-1 text-right"
               >
@@ -2044,8 +2445,8 @@ focusedKey,
               style={{ backgroundColor: accentSage }}
               className="mx-3.5 mt-1.5 rounded-2xl px-3.5 py-1.5 flex-row items-center justify-between"
             >
-              <Navigation size={14} color="#FFFFFF" />
-              <Text className="text-white text-xs font-bold">
+              <Navigation size={14} color={onSageText} />
+              <Text style={{ color: onSageText }} className="text-xs font-bold">
                 استئناف التلاوة من: {getSurahMeta(playingAyah.surah).name} • آية{' '}
                 {playingAyah.ayah} (ص {playingAyah.page})
               </Text>
@@ -2060,7 +2461,7 @@ focusedKey,
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => setHifzMaskMode('off')}
-                  className="w-6 h-6 rounded-full items-center justify-center bg-black/10"
+                  className={`w-6 h-6 rounded-full items-center justify-center ${isNight ? 'bg-white/10' : 'bg-black/10'}`}
                 >
                   <X size={12} color={inkColor} />
                 </Pressable>
@@ -2079,7 +2480,7 @@ focusedKey,
                   style={{ backgroundColor: accentSage }}
                   className="rounded-xl px-2.5 py-1"
                 >
-                  <Text className="text-white text-[10px] font-bold">
+                  <Text style={{ color: onSageText }} className="text-[10px] font-bold">
                     {pageAyahs.every((a) => revealedHifzKeys[`${a.surah}:${a.ayah}`])
                       ? 'إخفاء الكل'
                       : 'كشف الكل'}
@@ -2100,7 +2501,7 @@ focusedKey,
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => setFocusedTarget(null)}
-                  className="w-6 h-6 rounded-full items-center justify-center bg-black/10"
+                  className={`w-6 h-6 rounded-full items-center justify-center ${isNight ? 'bg-white/10' : 'bg-black/10'}`}
                 >
                   <X size={12} color={inkColor} />
                 </Pressable>
@@ -2272,8 +2673,8 @@ focusedKey,
                     style={{
                       flexGrow: 1,
                       justifyContent: isOpeningFullFrame ? 'center' : 'space-between',
-                      borderColor: accentGold,
-                      backgroundColor: activeTheme.frameBg,
+                      borderColor: pageColors.borderColor,
+                      backgroundColor: pageColors.bg,
                     }}
                     className={
                       isOpeningFullFrame
@@ -2302,13 +2703,21 @@ focusedKey,
                           thematicIntensity={thematicIntensity}
                           quranThemeRanges={quranThemeRanges}
                           isNight={isNight}
-                          paperBg={paperBg}
-                          paperSurface={paperSurface}
+                          paperBg={pageColors.bg}
+                          paperSurface={pageColors.surfaceBg}
                           effectiveInkColor={effectiveInkColor}
-                          mutedInk={mutedInk}
-                          borderCol={borderCol}
-                          accentSage={accentSage}
-                          accentGold={accentGold}
+                          mutedInk={pageColors.mutedTextColor}
+                          borderCol={pageColors.surfaceBorderColor}
+                          accentSage={pageColors.accentSageColor}
+                          accentGold={pageColors.accentGoldColor}
+                          activeTextColor={pageColors.activeTextColor}
+                          activeBg={pageColors.activeBg}
+                          activeCardSurface={pageColors.activeCardSurface}
+                          activeMutedInk={pageColors.activeMutedInk}
+                          ayahNumberColor={pageColors.ayahNumberColor}
+                          pageBorderColor={pageColors.borderColor}
+                          surfaceInkColor={pageColors.surfaceInkColor}
+                          surfaceMutedInk={pageColors.surfaceMutedInk}
                           skiaFontMgr={skiaFontMgr}
                           focusedKey={focusedKey}
                           selectedKey={selectedKey}
@@ -2331,13 +2740,19 @@ focusedKey,
                           const sAyah = pageAyahs.find((a) => a.sajda);
                           if (sAyah) setSelectedAyah(sAyah);
                         }}
-                        style={{ backgroundColor: paperSurface, borderColor: accentGold }}
+                        style={{
+                          backgroundColor: pageColors.surfaceBg,
+                          borderColor: pageColors.borderColor,
+                        }}
                         className="rounded-xl border px-3 py-1.5 mt-1 flex-row items-center justify-end gap-2"
                       >
-                        <Text style={{ color: accentGold }} className="text-[11px] font-bold text-right">
+                        <Text
+                          style={{ color: pageColors.ayahNumberColor }}
+                          className="text-[11px] font-bold text-right"
+                        >
                           تحتوي هذه الصفحة على موضع سجدة تلاوة (اضغط لعرض الآية)
                         </Text>
-                        <Text style={{ color: accentGold }} className="text-sm">
+                        <Text style={{ color: pageColors.ayahNumberColor }} className="text-sm">
                           ۩
                         </Text>
                       </Pressable>
@@ -2354,7 +2769,13 @@ focusedKey,
         <View
           style={{
             backgroundColor: paperSurface,
-            borderColor: getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight),
+            borderColor: ensureReadableColor(
+              getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight),
+              paperSurface,
+              3.5,
+              '#FDE68A',
+              '#6B4408'
+            ),
           }}
           className="mx-3 mb-2 rounded-2xl border p-3"
         >
@@ -2362,7 +2783,7 @@ focusedKey,
             <View className="flex-row items-center gap-1.5">
               <Pressable
                 onPress={() => setInlineTajweedTip(null)}
-                className="w-6 h-6 rounded-full items-center justify-center bg-black/10"
+                className={`w-6 h-6 rounded-full items-center justify-center ${isNight ? 'bg-white/10' : 'bg-black/10'}`}
               >
                 <X size={12} color={inkColor} />
               </Pressable>
@@ -2382,7 +2803,13 @@ focusedKey,
             </View>
             <Text
               style={{
-                color: getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight),
+                color: ensureReadableColor(
+                  getTajweedRuleColor(inlineTajweedTip.span.rule, tajweedPalette, isNight),
+                  paperSurface,
+                  4.5,
+                  '#FDE68A',
+                  '#1E293B'
+                ),
               }}
               className="text-xs font-bold"
             >
@@ -2407,7 +2834,7 @@ focusedKey,
               ayahs={pageAyahs}
               selectedAyah={selectedAyah ?? focusedAyahRecord}
               paperSurface={paperSurface}
-              inkColor={effectiveInkColor}
+              inkColor={inkColor}
               mutedInk={mutedInk}
               accentSage={accentSage}
               accentGold={accentGold}
@@ -2435,7 +2862,10 @@ focusedKey,
                       +
                     </Text>
                   </Pressable>
-                  <Text style={{ color: accentGold }} className="text-[11px] font-black min-w-[20px] text-center">
+                  <Text
+                    style={{ color: accentGold }}
+                    className="text-[11px] font-black min-w-[20px] text-center"
+                  >
                     {liveFontSize}
                   </Text>
                   <Pressable
@@ -2472,15 +2902,18 @@ focusedKey,
                   accessibilityRole="button"
                   accessibilityLabel="وثق وردك اليومي"
                   style={{
-                    backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : accentSage,
+                    backgroundColor: isWirdDoneToday ? wirdDoneTintBg : accentSage,
                     borderColor: isWirdDoneToday ? accentSage : 'transparent',
                   }}
                   className="flex-1 h-8 flex-row-reverse items-center justify-center gap-1 rounded-xl border px-2"
                 >
-                  <CheckCircle2 size={13} color={isWirdDoneToday ? accentSage : onSageText} />
+                  <CheckCircle2
+                    size={13}
+                    color={isWirdDoneToday ? wirdDoneTextColor : onSageText}
+                  />
                   <Text
                     numberOfLines={1}
-                    style={{ color: isWirdDoneToday ? accentSage : onSageText }}
+                    style={{ color: isWirdDoneToday ? wirdDoneTextColor : onSageText }}
                     className="text-[11px] font-bold"
                   >
                     {isWirdDoneToday ? 'تم توثيق وردك ✓' : 'وثّق وردك اليومي'}
@@ -2573,7 +3006,7 @@ focusedKey,
         visible={optionsOpen}
         paperBg={paperBg}
         paperSurface={paperSurface}
-        inkColor={effectiveInkColor}
+        inkColor={inkColor}
         mutedInk={mutedInk}
         borderCol={borderCol}
         accentSage={accentSage}
@@ -2721,7 +3154,7 @@ focusedKey,
         inkColor={effectiveInkColor}
         accentSage={accentSage}
         accentGold={accentGold}
-        borderCol={borderCol}
+        borderCol={pageColors.borderColor}
       />
     </SafeAreaView>
   );
@@ -2799,6 +3232,23 @@ function ImmersiveQuickDockBar({
   onStepPage,
 }: ImmersiveQuickDockBarProps) {
   const [quickDockOpen, setQuickDockOpen] = useState(false);
+
+  const dockWirdDoneBg = colorWithAlpha(accentSage, 0.16);
+  const dockWirdDoneText = ensureReadableColor(
+    accentSage,
+    mixHexColors(paperSurface, accentSage, 0.16),
+    4.5,
+    '#86EFAC',
+    '#164E35'
+  );
+  const dockBookmarkBg = colorWithAlpha(accentGold, 0.18);
+  const dockBookmarkText = ensureReadableColor(
+    accentGold,
+    mixHexColors(paperSurface, accentGold, 0.18),
+    4.5,
+    '#FDE68A',
+    '#6B4408'
+  );
 
   return (
     <View
@@ -2903,14 +3353,14 @@ function ImmersiveQuickDockBar({
             <Pressable
               onPress={onToggleBookmark}
               style={{
-                backgroundColor: isBookmarked ? `${accentGold}24` : paperBg,
+                backgroundColor: isBookmarked ? dockBookmarkBg : paperBg,
                 borderColor: isBookmarked ? accentGold : borderCol,
               }}
               className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
             >
-              <Bookmark size={13} color={isBookmarked ? accentGold : mutedInk} />
+              <Bookmark size={13} color={isBookmarked ? dockBookmarkText : mutedInk} />
               <Text
-                style={{ color: isBookmarked ? accentGold : inkColor }}
+                style={{ color: isBookmarked ? dockBookmarkText : inkColor }}
                 className="text-[11px] font-bold"
               >
                 {isBookmarked ? 'علامة ✓' : 'حفظ علامة'}
@@ -2920,14 +3370,14 @@ function ImmersiveQuickDockBar({
             <Pressable
               onPress={onMarkWirdDone}
               style={{
-                backgroundColor: isWirdDoneToday ? 'rgba(94, 140, 114, 0.16)' : paperBg,
+                backgroundColor: isWirdDoneToday ? dockWirdDoneBg : paperBg,
                 borderColor: isWirdDoneToday ? accentSage : borderCol,
               }}
               className="rounded-xl border px-3 py-2 flex-row-reverse items-center gap-1.5"
             >
-              <CheckCircle2 size={13} color={accentSage} />
+              <CheckCircle2 size={13} color={isWirdDoneToday ? dockWirdDoneText : accentSage} />
               <Text
-                style={{ color: isWirdDoneToday ? accentSage : inkColor }}
+                style={{ color: isWirdDoneToday ? dockWirdDoneText : inkColor }}
                 className="text-[11px] font-bold"
               >
                 {isWirdDoneToday ? 'تم الورد ✓' : 'توثيق الورد'}
