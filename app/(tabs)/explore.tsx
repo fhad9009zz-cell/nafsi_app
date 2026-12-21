@@ -285,6 +285,14 @@ export default function ExploreTab() {
         </View>
         <View className="gap-3">
 
+          <Pressable onPress={() => router.push('/salah-guide' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
+            <View className="flex-1">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">صفة الصلاة وقيام الليل والوتر</Text>
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">شرح عملي خطوة بخطوة لصفة صلاة النبي ﷺ، الوتر، قيام الليل، وسجود السهو مع الدليل والشرح المبسط</Text>
+            </View>
+            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><BookOpen size={22} color={theme.gold} /></View>
+          </Pressable>
+
           <Pressable onPress={() => router.push('/new-muslim' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.sage }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
             <View className="flex-1">
               <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">رحلة المسلم الجديد والمبتدئ</Text>
