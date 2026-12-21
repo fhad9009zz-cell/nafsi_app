@@ -17,6 +17,41 @@ import type { MuezzinChoice } from '@/types/settings';
 
 export { MUEZZIN_CHANNEL_MAP, ensureAdhanPermissionsAndChannel };
 
+type MuezzinMeta = (typeof MUEZZIN_CHANNEL_MAP)[MuezzinChoice];
+
+function replaceAudioStem(fileName: string, targetStem: string): string {
+  const dotIdx = fileName.lastIndexOf('.');
+  return dotIdx > 0 ? `${targetStem}${fileName.slice(dotIdx)}` : targetStem;
+}
+
+function getFajrOverrideStem(muezzin: MuezzinChoice, meta: MuezzinMeta): 'makkah_fajr' | 'madinah_fajr' | null {
+  const choiceKey = String(muezzin).toLowerCase();
+  const rawName = String(meta.rawName ?? '').toLowerCase();
+  const label = String(meta.labelAr ?? '');
+  if (choiceKey.includes('makkah') || choiceKey.includes('mecca') || rawName.includes('makkah') || label.includes('المكي')) {
+    return 'makkah_fajr';
+  }
+  if (choiceKey.includes('madinah') || choiceKey.includes('medina') || rawName.includes('madinah') || label.includes('النبوي')) {
+    return 'madinah_fajr';
+  }
+  return null;
+}
+
+function resolvePrayerSoundMeta(muezzin: MuezzinChoice, meta: MuezzinMeta, prayerKey: string): MuezzinMeta {
+  if (prayerKey !== 'fajr') return meta;
+  const fajrStem = getFajrOverrideStem(muezzin, meta);
+  if (!fajrStem) return meta;
+  const channelMapRecord = MUEZZIN_CHANNEL_MAP as Record<string, MuezzinMeta | undefined>;
+  const explicitEntry = channelMapRecord[fajrStem];
+  if (explicitEntry) return explicitEntry;
+  return {
+    ...meta,
+    rawName: fajrStem,
+    soundFile: replaceAudioStem(meta.soundFile, fajrStem),
+    iosSoundFile: replaceAudioStem(meta.iosSoundFile, fajrStem),
+  };
+}
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
@@ -30,13 +65,17 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
     return 0;
   }
   const hasPerm = await ensureAdhanPermissionsAndChannel(params.muezzin, params.promptIfNeeded ?? true);
+  const meta = MUEZZIN_CHANNEL_MAP[params.muezzin];
+  const fajrOverrideKey = params.adhanEnabled ? getFajrOverrideStem(params.muezzin, meta) : null;
+  if (fajrOverrideKey && Object.prototype.hasOwnProperty.call(MUEZZIN_CHANNEL_MAP, fajrOverrideKey)) {
+    await ensureAdhanPermissionsAndChannel(fajrOverrideKey as MuezzinChoice, false);
+  }
   const diag = await getNativeAdhanDiagnosticsAsync();
   const useNativeAndroid = Platform.OS === 'android' && isNativeAdhanModuleAvailable();
   const useAlarmKit = Platform.OS === 'ios' && diag.alarmKitSupported && diag.alarmKitAuthorized;
   if (!hasPerm && !useNativeAndroid && !useAlarmKit) return 0;
 
   const isIosLegacyLimit = Platform.OS === 'ios' && !useAlarmKit;
-  const meta = MUEZZIN_CHANNEL_MAP[params.muezzin];
   const chimeIos = MUEZZIN_CHANNEL_MAP.chime.iosSoundFile;
   const chimeAndroid = MUEZZIN_CHANNEL_MAP.chime.soundFile;
   const overrides: PropheticTimeOverrides = {
@@ -47,8 +86,9 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
   const preMins = params.preReminderEnabled ? (prefs.preReminderMinutes || 5) : 0;
   const iqamahMins = prefs.iqamahReminderMinutes;
   const nowMs = Date.now();
-  const maxSlots = Platform.OS === 'ios' ? 58 : 120;
-  const adhanMaxDay = isIosLegacyLimit ? 2 : 5;
+  const maxSlots = Platform.OS === 'ios' ? 58 : 260;
+  const adhanMaxDay = isIosLegacyLimit ? 2 : 6;
+  const dailyMaxDay = Platform.OS === 'android' ? 6 : 1;
   const secondaryMaxTimeMs = isIosLegacyLimit ? nowMs + 25 * 3_600_000 : Number.POSITIVE_INFINITY;
   let notifCount = 0;
 
@@ -75,12 +115,13 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
     if (params.adhanEnabled) {
       for (const p of prayers) {
         if (p.t.getTime() <= nowMs + 10_000) continue;
+        const prayerMeta = resolvePrayerSoundMeta(params.muezzin, meta, p.k);
         const title = `حان الآن موعد صلاة ${p.n}`;
         const body = 'حيّ على الصلاة — منبّه دخول الوقت (لا يغني الرجال عن المسجد).';
         if (useNativeAndroid || useAlarmKit) {
-          nativeAlarms.push({ id: `adhan-${d}-${p.k}`, triggerAtMs: p.t.getTime(), title, body, soundName: meta.rawName, iosSoundName: meta.iosSoundFile, volume: prefs.adhanVolume });
+          nativeAlarms.push({ id: `adhan-${d}-${p.k}`, triggerAtMs: p.t.getTime(), title, body, soundName: prayerMeta.rawName, iosSoundName: prayerMeta.iosSoundFile, volume: prefs.adhanVolume });
         } else if (d <= adhanMaxDay) {
-          await scheduleNotif(`adhan-${d}-${p.k}`, title, body, p.t, Platform.OS === 'ios' ? meta.iosSoundFile : meta.soundFile, meta.channelId, { kind: 'adhan', title, body, muezzinLabel: meta.labelAr });
+          await scheduleNotif(`adhan-${d}-${p.k}`, title, body, p.t, Platform.OS === 'ios' ? prayerMeta.iosSoundFile : prayerMeta.soundFile, prayerMeta.channelId, { kind: 'adhan', title, body, muezzinLabel: prayerMeta.labelAr });
         }
       }
     }
@@ -94,7 +135,7 @@ export async function rescheduleAdhanNotifications(params: { cityId: string; mue
     await cancelAllNativeAdhanAlarmsAsync();
   }
 
-  for (let d = 0; d <= 1; d++) {
+  for (let d = 0; d <= dailyMaxDay; d++) {
     const day = new Date(nowMs + d * 86_400_000);
     const snap = computePropheticDaySnapshot(params.cityId, day, overrides);
     const chime = Platform.OS === 'ios' ? chimeIos : chimeAndroid;
@@ -195,6 +236,7 @@ function dispatchNotifResponse(resp: Notifications.NotificationResponse) {
     void Notifications.scheduleNotificationAsync({ identifier: 'nafsi-task-snooze-' + Date.now(), content: { title: data.title ?? 'تذكير مهمتك اليومية', body: data.body ?? DAILY_TASK_PROMPTS[0], categoryIdentifier: TASK_ACTION_CATEGORY_ID, data }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 600, ...(Platform.OS === 'android' ? { channelId: NAFILAH_CHANNEL_ID } : {}) } }).catch(() => {});
   }
 }
+
 export function initInteractiveNotificationListener(): () => void {
   if (Platform.OS === 'web') return () => {};
   void Notifications.getLastNotificationResponseAsync().then((resp) => { if (resp) { const k = resp.notification.request.identifier + '|' + resp.actionIdentifier; if (!handledNotifResponses.has(k)) { handledNotifResponses.add(k); dispatchNotifResponse(resp); } } }).catch(() => {});
