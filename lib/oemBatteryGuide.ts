@@ -18,7 +18,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'أجهزة Apple (iPhone / iPad)',
       restrictionCauseAr: 'كتم الأصوات داخل أنماط التركيز (Focus) أو تقييد إذن المنبّه في iOS 26+.',
       stepsAr: [
-        'الإعدادات ← الإشعارات ← نفسي ← تفعيل السماح بالإشعارات والأصوات',
+        'الإعدادات ← الإشعارات ← صحبة القرآن ← تفعيل السماح بالإشعارات والأصوات',
         'الإعدادات ← التركيز (Focus) ← أضف «صحبة القرآن» ضمن التطبيقات المستثناة',
         'على iOS 26+: فعّل إذن منبهات AlarmKit ليصدح الأذان حتى في الوضع الصامت',
       ],
@@ -31,7 +31,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'Samsung (واجهة One UI)',
       restrictionCauseAr: 'إدراج التطبيق تلقائياً ضمن «التطبيقات النائمة» أو إعادة ضبط الاستثناء بعد تحديثات النظام.',
       stepsAr: [
-        'الإعدادات ← التطبيقات ← نفسي ← البطارية ← اختر «غير مقيد»',
+        'الإعدادات ← التطبيقات ← صحبة القرآن ← البطارية ← اختر «غير مقيد»',
         'الإعدادات ← البطارية ← حدود استخدام الخلفية ← أضف «صحبة القرآن» إلى «تطبيقات لا تدخل السكون أبداً» (Never sleeping apps)',
       ],
     };
@@ -42,7 +42,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'Xiaomi / Redmi / POCO (MIUI / HyperOS)',
       restrictionCauseAr: 'إيقاف الخدمات الخلفية بقوة وإعادة ضبط إذن التشغيل التلقائي بعد تحديثات النظام.',
       stepsAr: [
-        'الإعدادات ← التطبيقات ← إدارة التطبيقات ← نفسي ← التشغيل التلقائي (Autostart): مفعّل',
+        'الإعدادات ← التطبيقات ← إدارة التطبيقات ← صحبة القرآن ← التشغيل التلقائي (Autostart): مفعّل',
         'موفر البطارية ← اختر «بلا قيود»',
         'من شاشة التطبيقات المفتوحة، اقفل بطاقة التطبيق بعلامة القفل',
       ],
@@ -67,7 +67,7 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
       brandTitleAr: 'OPPO / realme / OnePlus (ColorOS)',
       restrictionCauseAr: 'تجميد المهام المجدولة عند غياب تصريح الإطلاق التلقائي.',
       stepsAr: [
-        'الإعدادات ← التطبيقات ← نفسي ← السماح بالإطلاق التلقائي (Allow auto launch)',
+        'الإعدادات ← التطبيقات ← صحبة القرآن ← السماح بالإطلاق التلقائي (Allow auto launch)',
         'استخدام البطارية ← فعّل «السماح بالنشاط في الخلفية»',
       ],
     };
@@ -98,6 +98,6 @@ export function detectOemBatteryGuide(): OemBatteryGuideInfo {
     family: 'generic',
     brandTitleAr: 'أجهزة أندرويد القياسية',
     restrictionCauseAr: 'تحسين البطارية التلقائي قد يؤخر منبه الأذان.',
-    stepsAr: ['الإعدادات ← التطبيقات ← نفسي ← البطارية ← اختر «غير مقيد»', 'تفعيل إذن «المنبّهات والتذكيرات الدقيقة»'],
+    stepsAr: ['الإعدادات ← التطبيقات ← صحبة القرآن ← البطارية ← اختر «غير مقيد»', 'تفعيل إذن «المنبّهات والتذكيرات الدقيقة»'],
   };
 }

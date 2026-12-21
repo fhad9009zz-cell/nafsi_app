@@ -18,6 +18,36 @@
         "NSLocationWhenInUseUsageDescription": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة بدقة.",
         "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري.",
         "NSAlarmKitUsageDescription": "يُستخدم لتنبيهك بمواقيت الصلاة والأذان في وقتها الدقيق."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -42,12 +72,13 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.USE_FULL_SCREEN_INTENT"
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.USE_EXACT_ALARM"
       ]
     },
@@ -95,7 +126,6 @@
       "expo-secure-store",
       "expo-sharing",
       "./plugins/withNafsiAdhanSounds.js",
-      "./plugins/withNafsi16KbAndRelease.js",
       [
         "expo-location",
         {
@@ -119,7 +149,8 @@
         }
       ],
       "./plugins/withNafsiAudioKeepAlive.js",
-      "expo-font"
+      "expo-font",
+      "./plugins/withNafsi16KbAndRelease.js"
     ],
     "experiments": {
       "typedRoutes": true
