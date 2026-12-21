@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookOpen, Compass, HandHeart, Search, Share2, Sparkles, X } from 'lucide-react-native';
+import { BookOpen, Compass, HandHeart, Heart, Search, Share2, Sparkles, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -327,6 +327,14 @@ export default function ExploreTab() {
               <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">الصدقة الجارية، الصدقات اليومية بلا مال، وبيان درجات الروايات المتداولة بتوثيق علمي</Text>
             </View>
             <View style={{ backgroundColor: theme.sageSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><HandHeart size={22} color={theme.sage} /></View>
+          </Pressable>
+
+          <Pressable onPress={() => router.push('/birr' as never)} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
+            <View className="flex-1">
+              <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mb-0.5">بر الوالدين وصلة الرحم</Text>
+              <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-5">آداب الإحسان إلى الوالدين وحقوق الأرحام، وفضائل البر والصلة والدعاء لهما في الحياة وبعد الممات</Text>
+            </View>
+            <View style={{ backgroundColor: theme.goldSoftBg }} className="w-12 h-12 rounded-2xl items-center justify-center shrink-0"><Heart size={22} color={theme.gold} /></View>
           </Pressable>
 
           <Pressable onPress={() => { void shareAppReferralAsync(); }} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-4 flex-row items-center justify-between gap-3 active:opacity-85">
