@@ -45,19 +45,10 @@ export default function TabsLayout() {
           tabBarActiveTintColor: isHome ? '#FFFFFF' : theme.tabActive,
           tabBarInactiveTintColor: isHome ? 'rgba(255, 255, 255, 0.82)' : theme.tabInactive,
           tabBarAllowFontScaling: false,
-          tabBarStyle: isHome
-            ? {
-                ...baseTabBarStyle,
-                position: 'absolute' as const,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: 'transparent',
-              }
-            : {
-                ...baseTabBarStyle,
-                backgroundColor: theme.background,
-              },
+          tabBarStyle: {
+            ...baseTabBarStyle,
+            backgroundColor: isHome ? '#0B131C' : theme.background,
+          },
           tabBarItemStyle: { paddingVertical: 2, justifyContent: 'center' },
           tabBarLabelStyle: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', marginTop: 2 },
         };
