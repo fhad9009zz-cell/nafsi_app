@@ -1,19 +1,28 @@
 import { useRouter } from 'expo-router';
-import { ArrowLeft, BookOpen, Check, CheckCircle2, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react-native';
-import React, { useMemo, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react-native';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import type { NafsiThemePalette } from '@/constants/theme';
 import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
 import { resolveFullDhikrText } from '@/lib/adhkarFullText';
-import { getAyahPageNumber } from '@/lib/quranDb';
-import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
+import {
+  getCachedResolvedQuranDhikr,
+  identifyQuranicDhikr,
+  resolveQuranicDhikrBatchAsync,
+  type ResolvedQuranDhikr,
+} from '@/lib/quranAdhkarResolver';
 import type { WirdDailySummary } from '@/lib/quranPlannerDb';
 import { useDhikrStore } from '@/store/useDhikrStore';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import type { DhikrPeriod } from '@/types/adhkar';
 
-const mapGrade = (g: string) => (g === 'SAHIH_THABIT' || g === 'sahih' ? 'sahih' : g === 'HASAN_OR_DISPUTED' || g === 'hasan_disputed' ? 'hasan_disputed' : 'weak_rejected') as EvidencePayload['grade'];
+const mapGrade = (g: string) =>
+  (g === 'SAHIH_THABIT' || g === 'sahih'
+    ? 'sahih'
+    : g === 'HASAN_OR_DISPUTED' || g === 'hasan_disputed'
+      ? 'hasan_disputed'
+      : 'weak_rejected') as EvidencePayload['grade'];
 
 export function getPeriodLabelAr(period: DhikrPeriod): string {
   switch (period) {
@@ -43,7 +52,47 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
   }, [period]);
 
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
+  const [resolvedQuranMap, setResolvedQuranMap] = useState<Record<string, ResolvedQuranDhikr>>({});
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+
+    const batch = items.map((d) => ({
+      cacheId: d.id,
+      input: {
+        id: d.id,
+        title: d.title,
+        text: d.textDiacritized,
+        sourceRef: d.sourceRef,
+        entityType: 'DHIKR' as const,
+        quranRef: d.quranRef,
+      },
+    }));
+
+    void resolveQuranicDhikrBatchAsync(batch)
+      .then((resolved) => {
+        if (active) setResolvedQuranMap(resolved);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [visible, items]);
+
   const doneCount = items.filter((d) => (dailyDhikrCounts[d.id] ?? 0) >= d.repeatCount).length;
+
+  const openInMushaf = (surah: number, ayah: number) => {
+    onClose();
+    router.push({
+      pathname: '/quran',
+      params: {
+        surah: String(surah),
+        ayah: String(ayah),
+      },
+    });
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -58,7 +107,24 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
           </View>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 38, gap: 12 }} showsVerticalScrollIndicator={false}>
             {items.map((d, idx) => {
-              const cur = dailyDhikrCounts[d.id] ?? 0; const done = cur >= d.repeatCount;
+              const cur = dailyDhikrCounts[d.id] ?? 0;
+              const done = cur >= d.repeatCount;
+              const dhikrInput = {
+                id: d.id,
+                title: d.title,
+                text: d.textDiacritized,
+                sourceRef: d.sourceRef,
+                entityType: 'DHIKR' as const,
+                quranRef: d.quranRef,
+              };
+              const identifiedQuran = identifyQuranicDhikr(dhikrInput);
+              const resolvedQuran =
+                resolvedQuranMap[d.id] ?? getCachedResolvedQuranDhikr(dhikrInput);
+
+              const targetSurah = resolvedQuran?.surah ?? identifiedQuran?.surah ?? d.quranRef?.surah;
+              const targetAyah = resolvedQuran?.ayah ?? identifiedQuran?.ayah ?? d.quranRef?.ayah;
+              const isOpen = Boolean(expandedMap[d.id]);
+
               return (
                 <View key={d.id} style={{ backgroundColor: done ? theme.sageSoftBg : theme.surface, borderColor: done ? theme.sage : theme.border }} className="rounded-3xl border p-4 gap-2.5">
                   <View className="flex-row-reverse items-center justify-between gap-2">
@@ -66,11 +132,101 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
                       <View style={{ backgroundColor: done ? theme.sage : theme.goldSoftBg }} className="w-7 h-7 rounded-full items-center justify-center"><Text style={{ color: done ? '#FFF' : theme.gold }} className="text-xs font-black">{idx + 1}</Text></View>
                       <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">{d.title}</Text>
                     </View>
-                    <Pressable onPress={() => onShowEvidence({ titleAr: d.title, authenticText: d.proofTextAr ?? d.textDiacritized, virtueAr: d.virtueNote, whyEvidenceAr: d.gradeDetails, sourceCitation: d.sourceRef, grade: mapGrade(d.grade) })} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2.5 py-1 flex-row-reverse items-center gap-1"><ShieldCheck size={12} color={theme.gold} /><Text style={{ color: theme.gold }} className="text-[10px] font-bold">الدليل</Text></Pressable>
+                    <Pressable
+                      onPress={() =>
+                        onShowEvidence({
+                          titleAr: d.title,
+                          authenticText:
+                            d.proofTextAr ??
+                            (resolvedQuran?.isQuranText ? resolvedQuran.uthmaniText : d.textDiacritized),
+                          virtueAr: d.virtueNote,
+                          whyEvidenceAr: d.gradeDetails,
+                          sourceCitation: d.sourceRef,
+                          grade: mapGrade(d.grade),
+                        })
+                      }
+                      style={{ backgroundColor: theme.surfaceElevated }}
+                      className="rounded-xl px-2.5 py-1 flex-row-reverse items-center gap-1"
+                    >
+                      <ShieldCheck size={12} color={theme.gold} />
+                      <Text style={{ color: theme.gold }} className="text-[10px] font-bold">الدليل</Text>
+                    </Pressable>
                   </View>
+
                   {(() => {
+                    if (resolvedQuran?.isQuranText) {
+                      const canCollapse = resolvedQuran.ayahCount > 10;
+                      const displayUthmani =
+                        !canCollapse || isOpen
+                          ? resolvedQuran.uthmaniText
+                          : resolvedQuran.previewUthmaniText;
+
+                      return (
+                        <View className="gap-2">
+                          <Text
+                            style={{
+                              color: theme.textPrimary,
+                              fontFamily: 'UthmanicHafs',
+                              fontSize: 20,
+                              lineHeight: 38,
+                              textAlign: 'right',
+                              writingDirection: 'rtl',
+                            }}
+                          >
+                            {displayUthmani}
+                          </Text>
+                          <View className="flex-row-reverse flex-wrap items-center gap-2">
+                            {canCollapse ? (
+                              <Pressable
+                                onPress={() => setExpandedMap((m) => ({ ...m, [d.id]: !m[d.id] }))}
+                                style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+                                className="rounded-xl border px-3 py-1"
+                              >
+                                <Text style={{ color: theme.gold }} className="text-[11px] font-black">
+                                  {isOpen
+                                    ? 'عرض المختصر ▴'
+                                    : `عرض النص العثماني كاملاً (${resolvedQuran.ayahCount} آية) ▾`}
+                                </Text>
+                              </Pressable>
+                            ) : null}
+                            <Pressable
+                              onPress={() => openInMushaf(resolvedQuran.surah, resolvedQuran.ayah)}
+                              style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                              className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5"
+                            >
+                              <BookOpen size={12} color={theme.sage} />
+                              <Text style={{ color: theme.sage }} className="text-[11px] font-black">
+                                افتحها في المصحف 📖
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    }
+
+                    if (identifiedQuran?.forceQuranText && !resolvedQuran) {
+                      return (
+                        <View className="gap-2">
+                          <Text style={{ color: theme.textMuted }} className="text-sm leading-7 text-right">
+                            جارٍ جلب النص العثماني الموثق من المصحف...
+                          </Text>
+                          <View className="flex-row-reverse flex-wrap items-center gap-2">
+                            <Pressable
+                              onPress={() => openInMushaf(identifiedQuran.surah, identifiedQuran.ayah)}
+                              style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                              className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5"
+                            >
+                              <BookOpen size={12} color={theme.sage} />
+                              <Text style={{ color: theme.sage }} className="text-[11px] font-black">
+                                افتحها في المصحف 📖
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    }
+
                     const fullText = resolveFullDhikrText(d);
-                    const isOpen = Boolean(expandedMap[d.id]);
                     return (
                       <View className="gap-2">
                         <Text style={{ color: theme.textPrimary }} className="text-base leading-8 text-right font-semibold">{isOpen && fullText ? fullText : d.textDiacritized}</Text>
@@ -80,15 +236,23 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
                               <Text style={{ color: theme.gold }} className="text-[11px] font-black">{isOpen ? 'عرض المختصر ▴' : 'عرض النص الكامل ▾'}</Text>
                             </Pressable>
                           ) : null}
-                          {d.quranRef ? (
-                            <Pressable onPress={() => { const q = d.quranRef!; const pg = getAyahPageNumber(q.surah, q.ayah); const jmp = prepareQuranJumpAndReturn({ ...q, page: pg }, d.title, '/duas'); onClose(); router.push({ pathname: '/quran', params: jmp }); }} style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-xl border px-3 py-1 flex-row-reverse items-center gap-1">
-                              <BookOpen size={12} color={theme.sage} /><Text style={{ color: theme.sage }} className="text-[11px] font-black">موضع الآية في المصحف ↗</Text>
+                          {typeof targetSurah === 'number' && typeof targetAyah === 'number' ? (
+                            <Pressable
+                              onPress={() => openInMushaf(targetSurah, targetAyah)}
+                              style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                              className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5"
+                            >
+                              <BookOpen size={12} color={theme.sage} />
+                              <Text style={{ color: theme.sage }} className="text-[11px] font-black">
+                                افتحها في المصحف 📖
+                              </Text>
                             </Pressable>
                           ) : null}
                         </View>
                       </View>
                     );
                   })()}
+
                   <View className="flex-row-reverse items-center gap-2 pt-1">
                     <Pressable onPress={() => { incrementDhikrProgress(d.id, d.repeatCount); incrementTotalTasbeeh(1); }} style={{ backgroundColor: done ? theme.sage : theme.gold }} className="flex-1 rounded-2xl py-2.5 items-center"><Text style={{ color: done ? '#FFF' : theme.onGold }} className="text-xs font-black">{done ? `✓ اكتمل (${d.repeatCount}/${d.repeatCount})` : `قرأتُه (${cur} / ${d.repeatCount})`}</Text></Pressable>
                     {!done && d.repeatCount > 1 ? <Pressable onPress={() => { completeDhikrImmediately(d.id, d.repeatCount); incrementTotalTasbeeh(Math.max(1, d.repeatCount - cur)); }} style={{ backgroundColor: theme.surfaceElevated }} className="rounded-2xl px-3.5 py-2.5"><Text style={{ color: theme.sage }} className="text-xs font-bold">إتمام الكل</Text></Pressable> : null}

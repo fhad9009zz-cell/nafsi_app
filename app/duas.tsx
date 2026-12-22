@@ -29,8 +29,13 @@ import { PROPHETIC_SUNAN_BANK } from '@/data/propheticSunan';
 import { WARNING_OBSERVER_ITEMS } from '@/data/warningObserver';
 import { getEncyclopediaGradeMeta, normalizeArabicForSearch } from '@/lib/arabicNormalize';
 import { searchEncyclopediaOffline } from '@/lib/encyclopediaDb';
-import { getAyahPageNumber } from '@/lib/quranDb';
-import { prepareQuranJumpAndReturn } from '@/lib/quranEncyclopediaBridge';
+import {
+  getCachedResolvedQuranDhikr,
+  identifyQuranicDhikr,
+  resolveQuranicDhikrBatchAsync,
+  type QuranDhikrInput,
+  type ResolvedQuranDhikr,
+} from '@/lib/quranAdhkarResolver';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
 import type { EncyclopediaSearchHit } from '@/types/adhkar';
 import type { PropheticSunnahItem } from '@/types/phase2';
@@ -115,6 +120,26 @@ function runMemoryFallbackSearch(raw: string): EncyclopediaSearchHit[] {
   return hits.slice(0, 35);
 }
 
+function buildSearchHitInput(item: EncyclopediaSearchHit): QuranDhikrInput {
+  return {
+    id: item.entityId,
+    title: item.title,
+    text: item.subtitle,
+    entityType: item.entityType,
+    quranRef: item.quranRef,
+  };
+}
+
+function buildSunnahInput(item: PropheticSunnahItem): QuranDhikrInput {
+  return {
+    id: item.id,
+    title: item.titleAr,
+    text: item.shortActionAr,
+    sourceRef: item.sourceCitation,
+    entityType: 'SUNNAH',
+  };
+}
+
 export default function DuasEncyclopediaPortalScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
@@ -134,6 +159,8 @@ export default function DuasEncyclopediaPortalScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<EncyclopediaSearchHit[]>([]);
   const [evidencePayload, setEvidencePayload] = useState<EvidencePayload | null>(null);
+  const [resolvedQuranMap, setResolvedQuranMap] = useState<Record<string, ResolvedQuranDhikr>>({});
+  const [expandedQuranMap, setExpandedQuranMap] = useState<Record<string, boolean>>({});
 
   const activeTab: PortalTabId = isSunanTab ? 'sunan' : storeActiveTab;
 
@@ -222,6 +249,46 @@ export default function DuasEncyclopediaPortalScreen() {
     );
   }, [selectedSunanCategory]);
 
+  useEffect(() => {
+    let active = true;
+    const entries: { cacheId: string; input: QuranDhikrInput }[] = [];
+
+    if (isSearching) {
+      for (const hit of searchHits) {
+        entries.push({
+          cacheId: `hit:${hit.entityType}:${hit.entityId}`,
+          input: buildSearchHitInput(hit),
+        });
+      }
+      for (const sunnah of sunanSearchHits) {
+        entries.push({
+          cacheId: `sunnah:${sunnah.id}`,
+          input: buildSunnahInput(sunnah),
+        });
+      }
+    } else if (activeTab === 'sunan') {
+      for (const sunnah of filteredSunan) {
+        entries.push({
+          cacheId: `sunnah:${sunnah.id}`,
+          input: buildSunnahInput(sunnah),
+        });
+      }
+    }
+
+    if (entries.length === 0) return;
+
+    void resolveQuranicDhikrBatchAsync(entries)
+      .then((resolved) => {
+        if (!active) return;
+        setResolvedQuranMap((prev) => ({ ...prev, ...resolved }));
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [isSearching, activeTab, searchHits, sunanSearchHits, filteredSunan]);
+
   const appliedSunanCount = useMemo(
     () => Object.values(appliedSunanIds).filter(Boolean).length,
     [appliedSunanIds]
@@ -229,6 +296,27 @@ export default function DuasEncyclopediaPortalScreen() {
 
   const toggleSunanApplied = (id: string) => {
     setAppliedSunanIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleQuranExpanded = (key: string) => {
+    setExpandedQuranMap((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const openQuranReference = (titleAr: string, surah: number, ayah: number) => {
+    setQuranReturnContext({
+      titleAr,
+      sourceRoute: '/duas',
+      surah,
+      ayah,
+      useRouterBack: true,
+    });
+    router.push({
+      pathname: '/quran',
+      params: {
+        surah: String(surah),
+        ayah: String(ayah),
+      },
+    });
   };
 
   const entityTypeBadgeLabel = (t: EncyclopediaSearchHit['entityType']): string => {
@@ -367,12 +455,21 @@ export default function DuasEncyclopediaPortalScreen() {
               <View className="gap-3 mt-1">
                 {sunanSearchHits.map((sunnah) => {
                   const isWeak = sunnah.grade === 'weak_rejected';
+                  const sunnahKey = `sunnah:${sunnah.id}`;
+                  const sunnahInput = buildSunnahInput(sunnah);
+                  const identifiedQuran = identifyQuranicDhikr(sunnahInput);
+                  const resolvedQuran =
+                    resolvedQuranMap[sunnahKey] ?? getCachedResolvedQuranDhikr(sunnahInput);
+                  const isExpanded = Boolean(expandedQuranMap[sunnahKey]);
+                  const targetSurah = resolvedQuran?.surah ?? identifiedQuran?.surah;
+                  const targetAyah = resolvedQuran?.ayah ?? identifiedQuran?.ayah;
+
                   return (
                     <Pressable
                       key={sunnah.id}
                       onPress={() => jumpToSunnahHit(sunnah)}
                       style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-                      className="rounded-3xl border p-4 gap-1.5"
+                      className="rounded-3xl border p-4 gap-2"
                     >
                       <View className="flex-row items-center justify-between gap-2">
                         <View className="flex-row items-center gap-1.5">
@@ -391,9 +488,67 @@ export default function DuasEncyclopediaPortalScreen() {
                           {sunnah.titleAr}
                         </Text>
                       </View>
+
                       <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right">
                         {sunnah.shortActionAr}
                       </Text>
+
+                      {resolvedQuran?.isQuranText ? (
+                        <View
+                          style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.gold }}
+                          className="rounded-2xl border p-3 gap-1.5"
+                        >
+                          <Text style={{ color: theme.gold }} className="text-[10px] font-bold text-right">
+                            النص القرآني بالرسم العثماني ({resolvedQuran.labelAr}):
+                          </Text>
+                          <Text
+                            style={{
+                              color: theme.textPrimary,
+                              fontFamily: 'UthmanicHafs',
+                              fontSize: 19,
+                              lineHeight: 36,
+                              textAlign: 'right',
+                              writingDirection: 'rtl',
+                            }}
+                          >
+                            {resolvedQuran.ayahCount <= 6 || isExpanded
+                              ? resolvedQuran.uthmaniText
+                              : resolvedQuran.previewUthmaniText}
+                          </Text>
+                          {resolvedQuran.ayahCount > 6 ? (
+                            <Pressable
+                              onPress={(e) => {
+                                e.stopPropagation();
+                                toggleQuranExpanded(sunnahKey);
+                              }}
+                              style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+                              className="self-end rounded-xl border px-2.5 py-1"
+                            >
+                              <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
+                                {isExpanded
+                                  ? 'عرض المختصر ▴'
+                                  : `عرض النص العثماني كاملاً (${resolvedQuran.ayahCount} آية) ▾`}
+                              </Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      ) : null}
+
+                      {typeof targetSurah === 'number' && typeof targetAyah === 'number' ? (
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            openQuranReference(sunnah.titleAr, targetSurah, targetAyah);
+                          }}
+                          style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                          className="self-end rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5 mt-0.5"
+                        >
+                          <BookOpen size={12} color={theme.sage} />
+                          <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+                            افتحها في المصحف 📖
+                          </Text>
+                        </Pressable>
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -402,11 +557,25 @@ export default function DuasEncyclopediaPortalScreen() {
           }
           renderItem={({ item }) => {
             const badge = getEncyclopediaGradeMeta(item.grade);
+            const hitKey = `hit:${item.entityType}:${item.entityId}`;
+            const hitInput = buildSearchHitInput(item);
+            const identifiedQuran = identifyQuranicDhikr(hitInput);
+            const resolvedQuran =
+              resolvedQuranMap[hitKey] ?? getCachedResolvedQuranDhikr(hitInput);
+            const isQuranBody =
+              (item.entityType === 'DHIKR' || item.entityType === 'DUA') &&
+              Boolean(resolvedQuran?.isQuranText);
+            const isExpanded = Boolean(expandedQuranMap[hitKey]);
+            const targetSurah =
+              resolvedQuran?.surah ?? identifiedQuran?.surah ?? item.quranRef?.surah;
+            const targetAyah =
+              resolvedQuran?.ayah ?? identifiedQuran?.ayah ?? item.quranRef?.ayah;
+
             return (
               <Pressable
                 onPress={() => jumpTabForHit(item.entityType)}
                 style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-                className="rounded-3xl border p-4 mb-3 gap-1.5"
+                className="rounded-3xl border p-4 mb-3 gap-2"
               >
                 <View className="flex-row items-center justify-between gap-2">
                   <View className="flex-row items-center gap-1.5">
@@ -426,24 +595,63 @@ export default function DuasEncyclopediaPortalScreen() {
                   </Text>
                 </View>
 
-                <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right">
-                  {item.subtitle}
-                </Text>
+                {isQuranBody && resolvedQuran ? (
+                  <View className="gap-1.5">
+                    <Text
+                      style={{
+                        color: theme.textPrimary,
+                        fontFamily: 'UthmanicHafs',
+                        fontSize: 19,
+                        lineHeight: 36,
+                        textAlign: 'right',
+                        writingDirection: 'rtl',
+                      }}
+                    >
+                      {resolvedQuran.ayahCount <= 8 || isExpanded
+                        ? resolvedQuran.uthmaniText
+                        : resolvedQuran.previewUthmaniText}
+                    </Text>
+                    {resolvedQuran.ayahCount > 8 ? (
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          toggleQuranExpanded(hitKey);
+                        }}
+                        style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+                        className="self-end rounded-xl border px-2.5 py-1"
+                      >
+                        <Text style={{ color: theme.gold }} className="text-[10px] font-bold">
+                          {isExpanded
+                            ? 'عرض المختصر ▴'
+                            : `عرض النص العثماني كاملاً (${resolvedQuran.ayahCount} آية) ▾`}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : (item.entityType === 'DHIKR' || item.entityType === 'DUA') &&
+                  identifiedQuran?.forceQuranText &&
+                  !resolvedQuran ? (
+                  <Text style={{ color: theme.textMuted }} className="text-xs leading-6 text-right">
+                    جارٍ جلب النص العثماني الموثق من المصحف...
+                  </Text>
+                ) : (
+                  <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right">
+                    {item.subtitle}
+                  </Text>
+                )}
 
-                {item.quranRef ? (
+                {typeof targetSurah === 'number' && typeof targetAyah === 'number' ? (
                   <Pressable
-                    onPress={() => {
-                      const q = item.quranRef!;
-                      const page = getAyahPageNumber(q.surah, q.ayah);
-                      const jump = prepareQuranJumpAndReturn({ ...q, page }, item.title, '/duas');
-                      router.push({ pathname: '/quran', params: jump });
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      openQuranReference(item.title, targetSurah, targetAyah);
                     }}
                     style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
-                    className="self-end rounded-xl border px-2.5 py-1 flex-row-reverse items-center gap-1 mt-1"
+                    className="self-end rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5 mt-0.5"
                   >
                     <BookOpen size={12} color={theme.sage} />
-                    <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
-                      افتحها في المصحف
+                    <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+                      افتحها في المصحف 📖
                     </Text>
                   </Pressable>
                 ) : null}
@@ -551,6 +759,15 @@ export default function DuasEncyclopediaPortalScreen() {
           renderItem={({ item }) => {
             const isApplied = Boolean(appliedSunanIds[item.id]);
             const isWeakAlert = item.grade === 'weak_rejected';
+            const sunnahKey = `sunnah:${item.id}`;
+            const sunnahInput = buildSunnahInput(item);
+            const identifiedQuran = identifyQuranicDhikr(sunnahInput);
+            const resolvedQuran =
+              resolvedQuranMap[sunnahKey] ?? getCachedResolvedQuranDhikr(sunnahInput);
+            const isExpanded = Boolean(expandedQuranMap[sunnahKey]);
+            const targetSurah = resolvedQuran?.surah ?? identifiedQuran?.surah;
+            const targetAyah = resolvedQuran?.ayah ?? identifiedQuran?.ayah;
+
             return (
               <View
                 style={{
@@ -603,6 +820,87 @@ export default function DuasEncyclopediaPortalScreen() {
                     المصدر: {item.sourceCitation}
                   </Text>
                 </View>
+
+                {resolvedQuran?.isQuranText ? (
+                  <View
+                    style={{ backgroundColor: theme.background, borderColor: theme.gold }}
+                    className="rounded-2xl border p-3.5 gap-2"
+                  >
+                    <View className="flex-row-reverse items-center justify-between gap-2">
+                      <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">
+                        النص القرآني بالرسم العثماني ({resolvedQuran.labelAr}):
+                      </Text>
+                      <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold">
+                        {resolvedQuran.ayahCount} آية
+                      </Text>
+                    </View>
+
+                    <Text
+                      style={{
+                        color: theme.textPrimary,
+                        fontFamily: 'UthmanicHafs',
+                        fontSize: 19,
+                        lineHeight: 36,
+                        textAlign: 'right',
+                        writingDirection: 'rtl',
+                      }}
+                    >
+                      {resolvedQuran.ayahCount <= 8 || isExpanded
+                        ? resolvedQuran.uthmaniText
+                        : resolvedQuran.previewUthmaniText}
+                    </Text>
+
+                    <View className="flex-row-reverse flex-wrap items-center gap-2 pt-0.5">
+                      {resolvedQuran.ayahCount > 8 ? (
+                        <Pressable
+                          onPress={() => toggleQuranExpanded(sunnahKey)}
+                          style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
+                          className="rounded-xl border px-3 py-1"
+                        >
+                          <Text style={{ color: theme.gold }} className="text-[11px] font-bold">
+                            {isExpanded
+                              ? 'عرض المختصر ▴'
+                              : `عرض النص العثماني كاملاً (${resolvedQuran.ayahCount} آية) ▾`}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+
+                      <Pressable
+                        onPress={() =>
+                          openQuranReference(item.titleAr, resolvedQuran.surah, resolvedQuran.ayah)
+                        }
+                        style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                        className="rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5"
+                      >
+                        <BookOpen size={12} color={theme.sage} />
+                        <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+                          افتحها في المصحف 📖
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : identifiedQuran?.forceQuranText &&
+                  typeof targetSurah === 'number' &&
+                  typeof targetAyah === 'number' ? (
+                  <View
+                    style={{ backgroundColor: theme.background, borderColor: theme.gold }}
+                    className="rounded-2xl border p-3.5 gap-2"
+                  >
+                    <Text style={{ color: theme.textMuted }} className="text-xs leading-6 text-right">
+                      جارٍ جلب النص العثماني الموثق من المصحف...
+                    </Text>
+                    <Pressable
+                      onPress={() => openQuranReference(item.titleAr, targetSurah, targetAyah)}
+                      style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
+                      className="self-end rounded-xl border px-3 py-1.5 flex-row-reverse items-center gap-1.5"
+                    >
+                      <BookOpen size={12} color={theme.sage} />
+                      <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+                        افتحها في المصحف 📖
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
 
                 <View
                   style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
