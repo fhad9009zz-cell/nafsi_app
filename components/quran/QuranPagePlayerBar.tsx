@@ -2,6 +2,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Moon,
   Pause,
   Play,
   Repeat,
@@ -12,6 +13,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   I18nManager,
   Modal,
   Pressable,
@@ -44,6 +46,93 @@ const REPEAT_OPTIONS: readonly { value: number; label: string }[] = [
   { value: 15, label: '15×' },
   { value: 0, label: 'لا نهائي ∞' },
 ];
+
+const SLEEP_TIMER_OPTIONS: readonly { minutes: number; label: string }[] = [
+  { minutes: 0, label: 'إيقاف' },
+  { minutes: 15, label: '15 دقيقة' },
+  { minutes: 30, label: '30 دقيقة' },
+  { minutes: 45, label: '45 دقيقة' },
+  { minutes: 60, label: '60 دقيقة' },
+];
+
+type SleepTimerSnapshot = {
+  endAtMs: number | null;
+  selectedMinutes: number;
+};
+
+type PauseableAudioStoreState = {
+  isActive: boolean;
+  isPlaying: boolean;
+  togglePlayPause: () => unknown;
+  pauseAudio?: () => unknown;
+};
+
+let sleepSnapshot: SleepTimerSnapshot = {
+  endAtMs: null,
+  selectedMinutes: 0,
+};
+let sleepTimeoutId: ReturnType<typeof setTimeout> | null = null;
+const sleepListeners = new Set<() => void>();
+
+function notifySleepListeners() {
+  sleepListeners.forEach((listener) => listener());
+}
+
+function pauseQuranAudioQuietly() {
+  const audioState: PauseableAudioStoreState = useQuranAudioStore.getState();
+  if (typeof audioState.pauseAudio === 'function') {
+    void audioState.pauseAudio();
+  } else if (audioState.isActive && audioState.isPlaying) {
+    void audioState.togglePlayPause();
+  }
+}
+
+function clearSleepTimer() {
+  if (sleepTimeoutId !== null) {
+    clearTimeout(sleepTimeoutId);
+    sleepTimeoutId = null;
+  }
+  if (sleepSnapshot.endAtMs !== null || sleepSnapshot.selectedMinutes !== 0) {
+    sleepSnapshot = { endAtMs: null, selectedMinutes: 0 };
+    notifySleepListeners();
+  }
+}
+
+function expireSleepTimerIfDue(): boolean {
+  if (sleepSnapshot.endAtMs === null) return false;
+  if (Date.now() < sleepSnapshot.endAtMs) return false;
+  clearSleepTimer();
+  pauseQuranAudioQuietly();
+  return true;
+}
+
+function startSleepTimer(minutes: number) {
+  if (sleepTimeoutId !== null) {
+    clearTimeout(sleepTimeoutId);
+    sleepTimeoutId = null;
+  }
+  if (minutes <= 0) {
+    sleepSnapshot = { endAtMs: null, selectedMinutes: 0 };
+    notifySleepListeners();
+    return;
+  }
+  const durationMs = minutes * 60 * 1000;
+  const endAtMs = Date.now() + durationMs;
+  sleepSnapshot = { endAtMs, selectedMinutes: minutes };
+  sleepTimeoutId = setTimeout(() => {
+    sleepTimeoutId = null;
+    clearSleepTimer();
+    pauseQuranAudioQuietly();
+  }, durationMs);
+  notifySleepListeners();
+}
+
+function getRemainingSleepSeconds(endAtMs: number | null): number | null {
+  if (endAtMs === null) return null;
+  const remainingMs = endAtMs - Date.now();
+  if (remainingMs <= 0) return 0;
+  return Math.max(1, Math.round(remainingMs / 1000));
+}
 
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -106,8 +195,13 @@ export function QuranPagePlayerBar({
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [hifzOpen, setHifzOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
   const [rangeStart, setRangeStart] = useState<number>(1);
   const [rangeEnd, setRangeEnd] = useState<number>(1);
+  const [sleepState, setSleepState] = useState<SleepTimerSnapshot>(() => sleepSnapshot);
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(() =>
+    getRemainingSleepSeconds(sleepSnapshot.endAtMs)
+  );
 
   const reciter = getReciterMeta(storedReciterId);
   const onSageText = getReadableTextOnAccent(accentSage, '#FFFFFF');
@@ -136,6 +230,43 @@ export function QuranPagePlayerBar({
     setRangeStart(initialStart);
     setRangeEnd(initialEnd);
   }, [surahTarget, maxSurahAyah, defaultPageMinAyah, defaultPageMaxAyah, selectedAyah?.ayah]);
+
+  useEffect(() => {
+    const syncFromModule = () => {
+      setSleepState(sleepSnapshot);
+      setSleepRemainingSec(getRemainingSleepSeconds(sleepSnapshot.endAtMs));
+    };
+    sleepListeners.add(syncFromModule);
+    syncFromModule();
+    return () => {
+      sleepListeners.delete(syncFromModule);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (sleepState.endAtMs === null) {
+      setSleepRemainingSec(null);
+      return;
+    }
+
+    const syncTick = () => {
+      if (expireSleepTimerIfDue()) return;
+      setSleepRemainingSec(getRemainingSleepSeconds(sleepState.endAtMs));
+    };
+
+    syncTick();
+    const intervalId = setInterval(syncTick, 1000);
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        syncTick();
+      }
+    });
+
+    return () => {
+      clearInterval(intervalId);
+      appStateSub.remove();
+    };
+  }, [sleepState.endAtMs]);
 
   const handleMainButton = () => {
     if (isActive) {
@@ -183,6 +314,15 @@ export function QuranPagePlayerBar({
     setHifzOpen(false);
   };
 
+  const handleSelectSleepMinutes = (minutes: number) => {
+    if (minutes <= 0) {
+      clearSleepTimer();
+    } else {
+      startSleepTimer(minutes);
+    }
+    setSleepOpen(false);
+  };
+
   const activeSurahName = activeAyah ? getSurahMeta(activeAyah.surah).name : '';
   const activeBadgeText =
     isActive && activeAyah
@@ -194,6 +334,8 @@ export function QuranPagePlayerBar({
       : reciter.label;
 
   const isLoopActive = isActive && mode === 'hifz_loop';
+  const isSleepActive =
+    sleepState.endAtMs !== null && sleepRemainingSec !== null && sleepRemainingSec > 0;
 
   return (
     <View>
@@ -287,20 +429,58 @@ export function QuranPagePlayerBar({
           </Text>
         </Pressable>
 
-        {/* اختصار حلقة تكرار المقطع للحفظ (من آية – إلى آية) */}
-        <Pressable
-          onPress={() => setHifzOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="تكرار مقطع للحفظ"
-          style={{
-            backgroundColor: isLoopActive
-              ? 'rgba(184,146,74,0.22)'
-              : 'rgba(128,128,128,0.11)',
-          }}
-          className="w-8 h-8 rounded-xl items-center justify-center flex-shrink-0"
+        {/* اختصارات التحفيظ ومؤقت النوم */}
+        <View
+          style={{ flexDirection: I18nManager.isRTL ? 'row' : 'row-reverse' }}
+          className="items-center gap-1 flex-shrink-0"
         >
-          <Repeat size={14} color={isLoopActive ? accentGold : mutedInk} />
-        </Pressable>
+          {/* اختصار حلقة تكرار المقطع للحفظ (من آية – إلى آية) */}
+          <Pressable
+            onPress={() => setHifzOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="تكرار مقطع للحفظ"
+            style={{
+              backgroundColor: isLoopActive
+                ? 'rgba(184,146,74,0.22)'
+                : 'rgba(128,128,128,0.11)',
+            }}
+            className="w-8 h-8 rounded-xl items-center justify-center flex-shrink-0"
+          >
+            <Repeat size={14} color={isLoopActive ? accentGold : mutedInk} />
+          </Pressable>
+
+          {/* زر وشارة مؤقت النوم للتلاوة */}
+          <Pressable
+            onPress={() => setSleepOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isSleepActive && sleepRemainingSec !== null
+                ? `مؤقت النوم للتلاوة، المتبقي ${formatClock(sleepRemainingSec)}`
+                : 'مؤقت النوم للتلاوة'
+            }
+            style={{
+              backgroundColor: isSleepActive
+                ? 'rgba(184,146,74,0.22)'
+                : 'rgba(128,128,128,0.11)',
+              minWidth: 32,
+              paddingHorizontal: isSleepActive ? 7 : 0,
+            }}
+            className="h-8 rounded-xl flex-row-reverse items-center justify-center gap-1 flex-shrink-0"
+          >
+            <Moon
+              size={isSleepActive ? 12 : 14}
+              color={isSleepActive ? accentGold : mutedInk}
+            />
+            {isSleepActive && sleepRemainingSec !== null ? (
+              <Text
+                style={{ color: accentGold, fontVariant: ['tabular-nums'] }}
+                className="text-[10px] font-black"
+              >
+                {formatClock(sleepRemainingSec)}
+              </Text>
+            ) : null}
+          </Pressable>
+        </View>
       </View>
 
       {errorMsg ? (
@@ -613,6 +793,112 @@ export function QuranPagePlayerBar({
                   </Text>
                 </Pressable>
               ) : null}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* نافذة اختيار مؤقت النوم للتلاوة */}
+      <Modal
+        visible={sleepOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSleepOpen(false)}
+      >
+        <Pressable
+          onPress={() => setSleepOpen(false)}
+          className="flex-1 bg-black/50 justify-center px-6"
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{ backgroundColor: paperSurface }}
+            className="rounded-3xl p-4 gap-3"
+          >
+            <View className="flex-row items-center justify-between">
+              <Pressable
+                onPress={() => setSleepOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="إغلاق مؤقت النوم"
+              >
+                <X size={18} color={inkColor} />
+              </Pressable>
+              <View className="items-end">
+                <Text style={{ color: inkColor }} className="text-sm font-black">
+                  مؤقت النوم للتلاوة
+                </Text>
+                <Text
+                  style={{ color: isSleepActive ? accentGold : mutedInk }}
+                  className="text-[11px] font-semibold mt-0.5"
+                >
+                  {isSleepActive && sleepRemainingSec !== null
+                    ? `إيقاف التلاوة تلقائياً بعد ${formatClock(sleepRemainingSec)}`
+                    : 'يوقف التلاوة تلقائياً عند انتهاء الوقت'}
+                </Text>
+              </View>
+            </View>
+
+            <View className="gap-1.5">
+              {SLEEP_TIMER_OPTIONS.map((opt) => {
+                const isOffOption = opt.minutes === 0;
+                const isSelected = isOffOption
+                  ? !isSleepActive
+                  : isSleepActive && sleepState.selectedMinutes === opt.minutes;
+
+                const rowBg =
+                  isOffOption && isSleepActive
+                    ? 'rgba(194,109,91,0.14)'
+                    : isSelected
+                      ? accentSage
+                      : 'rgba(128,128,128,0.08)';
+
+                const labelColor =
+                  isOffOption && isSleepActive
+                    ? '#C26D5B'
+                    : isSelected
+                      ? onSageText
+                      : inkColor;
+
+                return (
+                  <Pressable
+                    key={opt.minutes}
+                    onPress={() => handleSelectSleepMinutes(opt.minutes)}
+                    accessibilityRole="button"
+                    accessibilityLabel={opt.label}
+                    style={{ backgroundColor: rowBg }}
+                    className="flex-row items-center justify-between rounded-2xl px-3.5 py-2.5"
+                  >
+                    <View className="flex-row items-center gap-1.5">
+                      {!isOffOption && isSelected && sleepRemainingSec !== null ? (
+                        <Text
+                          style={{
+                            color: onSageText,
+                            fontVariant: ['tabular-nums'],
+                          }}
+                          className="text-[11px] font-black"
+                        >
+                          {formatClock(sleepRemainingSec)}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <View className="flex-row-reverse items-center gap-2">
+                      {isSelected ? (
+                        <Check size={13} color={onSageText} />
+                      ) : isOffOption && isSleepActive ? (
+                        <Square size={11} color="#C26D5B" />
+                      ) : (
+                        <Moon size={13} color={mutedInk} />
+                      )}
+                      <Text
+                        style={{ color: labelColor }}
+                        className="text-xs font-bold text-right"
+                      >
+                        {opt.label}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
           </Pressable>
         </Pressable>
