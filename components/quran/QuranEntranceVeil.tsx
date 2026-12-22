@@ -1,12 +1,6 @@
 import { BookOpen } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 
 interface QuranEntranceVeilProps {
   ready: boolean;
@@ -31,51 +25,27 @@ export function QuranEntranceVeil({
   accentGold,
   borderCol,
 }: QuranEntranceVeilProps) {
-  const [dismissed, setDismissed] = useState(false);
-  const [minDelayPassed, setMinDelayPassed] = useState(false);
-  const opacity = useSharedValue(1);
-  const scale = useSharedValue(0.96);
+  const [dismissed, setDismissed] = useState(() => ready);
 
   useEffect(() => {
-    scale.value = withTiming(1, {
-      duration: 240,
-      easing: Easing.out(Easing.cubic),
-    });
-    const minT = setTimeout(() => setMinDelayPassed(true), 220);
+    if (ready && !dismissed) {
+      setDismissed(true);
+    }
+  }, [ready, dismissed]);
+
+  useEffect(() => {
+    if (dismissed) return;
     const maxT = setTimeout(() => setDismissed(true), 1200);
-    return () => {
-      clearTimeout(minT);
-      clearTimeout(maxT);
-    };
-  }, [scale]);
+    return () => clearTimeout(maxT);
+  }, [dismissed]);
 
-  useEffect(() => {
-    if (!ready || !minDelayPassed || dismissed) return;
-    opacity.value = withTiming(0, {
-      duration: 250,
-      easing: Easing.out(Easing.quad),
-    });
-    scale.value = withTiming(1.03, {
-      duration: 250,
-      easing: Easing.out(Easing.quad),
-    });
-    const doneT = setTimeout(() => setDismissed(true), 265);
-    return () => clearTimeout(doneT);
-  }, [ready, minDelayPassed, dismissed, opacity, scale]);
-
-  const animStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ scale: scale.value }],
-  }));
-
-  if (dismissed) return null;
+  if (dismissed || ready) return null;
 
   return (
-    <Animated.View
+    <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        animStyle,
         {
           backgroundColor: paperBg,
           zIndex: 40,
@@ -113,6 +83,6 @@ export function QuranEntranceVeil({
           مصحف المدينة • صفحة {pageNumber}
         </Text>
       </View>
-    </Animated.View>
+    </View>
   );
 }

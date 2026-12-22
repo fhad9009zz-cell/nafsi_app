@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { getAyahNeighbor } from '@/lib/quranDb';
 import type { QuranAyahRecord, QuranReciterId } from '@/types/quran';
 
 export type PlaybackMode = 'continuous' | 'single_ayah' | 'hifz_loop';
@@ -70,7 +69,6 @@ interface QuranAudioState {
 }
 
 let cmdSeq = 1;
-let pendingSkipRef: { surah: number; ayah: number } | null = null;
 let externalAudioStopper: (() => void) | null = null;
 export function registerExternalAudioStopper(fn: (() => void) | null): void { externalAudioStopper = fn; }
 export function stopExternalAudioPreview(): void { try { externalAudioStopper?.(); } catch {} }
@@ -192,18 +190,34 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
   },
 
   skipAyah: (direction) => {
-    const { isActive, activeAyah, reciterId, mode } = get();
+    const {
+      isActive,
+      activeAyah,
+      reciterId,
+      mode,
+      loopStartAyah,
+      loopEndAyah,
+      repeatTarget,
+    } = get();
     if (!isActive || !activeAyah) return;
-    const base = pendingSkipRef ?? { surah: activeAyah.surah, ayah: activeAyah.ayah };
-    set({ isLoading: true, errorMsg: null });
-    void getAyahNeighbor(base.surah, base.ayah, direction).then((neighbor) => {
-      const latest = get();
-      if (!neighbor || !latest.isActive) { pendingSkipRef = null; return; }
-      pendingSkipRef = { surah: neighbor.surah, ayah: neighbor.ayah };
-      if (mode === 'single_ayah') latest.playSingleAyah(neighbor, reciterId);
-      else latest.startContinuousFrom(neighbor, reciterId);
-      setTimeout(() => { pendingSkipRef = null; }, 350);
-    }).catch(() => { pendingSkipRef = null; set({ isLoading: false }); });
+    stopExternalAudioPreview();
+    cmdSeq += 1;
+    set({
+      errorMsg: null,
+      mode,
+      loopStartAyah,
+      loopEndAyah,
+      command: {
+        nonce: cmdSeq,
+        action: 'skip',
+        skipDelta: direction,
+        reciterId,
+        mode,
+        loopStartAyah: loopStartAyah ?? undefined,
+        loopEndAyah: loopEndAyah ?? undefined,
+        repeatTarget,
+      },
+    });
   },
 
   stopAudio: () => {

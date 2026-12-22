@@ -188,11 +188,40 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const activeWidth = typeof fixedWidth === 'number' && fixedWidth > 10 ? Math.floor(fixedWidth) : measuredWidth;
 
+  const structuralKey = useMemo(() => {
+    let key = '';
+    for (let i = 0; i < segments.length; i += 1) {
+      const seg = segments[i];
+      key += `${seg.key}\u0001${seg.surah}\u0001${seg.ayah}\u0001${seg.text}\u0001${seg.ayahEndText}\u0001${seg.numberColor ?? ''}\u0001${seg.themeBgColor ?? ''}\u0002`;
+    }
+    return key;
+  }, [segments]);
+
+  const highlightKey = useMemo(() => {
+    let key = '';
+    for (let i = 0; i < segments.length; i += 1) {
+      if (segments[i].isHighlighted) {
+        key += key ? `,${i}` : `${i}`;
+      }
+    }
+    return key;
+  }, [segments]);
+
   const compiled = useMemo(() => {
-    const segPositions: { seg: SkiaAyahSegment; start: number; end: number; numStart: number; numEnd: number }[] = [];
+    const segPositions: {
+      surah: number;
+      ayah: number;
+      numberColor?: string;
+      themeBgColor?: string | null;
+      start: number;
+      end: number;
+      numStart: number;
+      numEnd: number;
+    }[] = [];
     const shiftedSpans: {
       span: TajweedSpan;
-      seg: SkiaAyahSegment;
+      surah: number;
+      ayah: number;
       color: string;
       underlineStyle: 'none' | 'wavy' | 'dotted' | 'double' | 'solid';
     }[] = [];
@@ -205,12 +234,22 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
       const numStart = fullText.length + 1;
       fullText += ` ${seg.ayahEndText}`;
       const numEnd = fullText.length;
-      segPositions.push({ seg, start: segStart, end: numEnd, numStart, numEnd });
+      segPositions.push({
+        surah: seg.surah,
+        ayah: seg.ayah,
+        numberColor: seg.numberColor,
+        themeBgColor: seg.themeBgColor,
+        start: segStart,
+        end: numEnd,
+        numStart,
+        numEnd,
+      });
       if (tajweedEnabled) {
         for (const sp of analyzeTajweedUthmani(seg.text)) {
           shiftedSpans.push({
             span: { start: segStart + sp.start, end: segStart + sp.end, rule: sp.rule, wordText: sp.wordText },
-            seg,
+            surah: seg.surah,
+            ayah: seg.ayah,
             color: getTajweedRuleColor(sp.rule, paletteId, isNight),
             underlineStyle: getTajweedRuleMeta(sp.rule).underlineStyle,
           });
@@ -218,7 +257,8 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
       }
     }
     return { fullText, segPositions, shiftedSpans };
-  }, [isNight, paletteId, segments, tajweedEnabled]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNight, paletteId, structuralKey, tajweedEnabled]);
 
   const skiaScene = useMemo(() => {
     if (Platform.OS === 'web' || !fontMgr || activeWidth <= 10 || !compiled.fullText) return null;
@@ -226,22 +266,14 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
     const basePara = buildSingleParagraph(compiled.fullText, inkColor, fontSize, lineMultiplier, align, fontMgr, activeWidth);
     const height = Math.max(24, Math.ceil(basePara.getHeight()) + 6);
     const themeBgMap = new Map<string, SkPathBuilder>();
-    const highlightBuilder = Skia.PathBuilder.Make();
-    let hasHighlight = false;
     for (const pos of compiled.segPositions) {
-      if (pos.seg.themeBgColor) {
-        let tb = themeBgMap.get(pos.seg.themeBgColor);
+      if (pos.themeBgColor) {
+        let tb = themeBgMap.get(pos.themeBgColor);
         if (!tb) {
           tb = Skia.PathBuilder.Make();
-          themeBgMap.set(pos.seg.themeBgColor, tb);
+          themeBgMap.set(pos.themeBgColor, tb);
         }
         for (const r of basePara.getRectsForRange(pos.start, pos.end)) appendRectWithMargin(tb, r, 1);
-      }
-      if (pos.seg.isHighlighted) {
-        for (const r of basePara.getRectsForRange(pos.start, pos.end)) {
-          appendRectWithMargin(highlightBuilder, r, 2);
-          hasHighlight = true;
-        }
       }
     }
     const colorClipMap = new Map<string, SkPathBuilder>();
@@ -255,7 +287,7 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
       return b;
     };
     for (const pos of compiled.segPositions) {
-      const b = ensureColor(pos.seg.numberColor ?? ayahNumberColor);
+      const b = ensureColor(pos.numberColor ?? ayahNumberColor);
       for (const r of basePara.getRectsForRange(pos.numStart, pos.numEnd)) appendRectWithMargin(b, r, 6);
     }
     for (const item of compiled.shiftedSpans) {
@@ -276,7 +308,6 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
       basePara,
       height,
       themeBgLayers: Array.from(themeBgMap.entries()).map(([bgColor, b]) => ({ bgColor, path: b.detach() })),
-      highlightPath: hasHighlight ? highlightBuilder.detach() : null,
       colorLayers: Array.from(colorClipMap.entries()).map(([colorHex, cb]) => ({
         colorHex,
         clipPath: cb.detach() as SkPath,
@@ -285,6 +316,22 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
       underlineLayers: Array.from(underlineMap.entries()).map(([colorHex, ub]) => ({ colorHex, path: ub.detach() })),
     };
   }, [activeWidth, ayahNumberColor, compiled, fontMgr, fontSize, inkColor, lineMultiplier, showUnderlines, textAlign]);
+
+  const highlightPath = useMemo(() => {
+    if (!skiaScene || !highlightKey) return null;
+    const highlightBuilder = Skia.PathBuilder.Make();
+    let hasHighlight = false;
+    const indices = highlightKey.split(',');
+    for (let i = 0; i < indices.length; i += 1) {
+      const pos = compiled.segPositions[Number(indices[i])];
+      if (!pos) continue;
+      for (const r of skiaScene.basePara.getRectsForRange(pos.start, pos.end)) {
+        appendRectWithMargin(highlightBuilder, r, 2);
+        hasHighlight = true;
+      }
+    }
+    return hasHighlight ? highlightBuilder.detach() : null;
+  }, [compiled.segPositions, highlightKey, skiaScene]);
 
   const handleCanvasPress = (e: GestureResponderEvent) => {
     if (!onTapHit) return;
@@ -296,12 +343,12 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
     if (tajweedEnabled) {
       const matched = compiled.shiftedSpans.find((s) => idx >= s.span.start - 1 && idx <= s.span.end + 1);
       if (matched) {
-        onTapHit({ surah: matched.seg.surah, ayah: matched.seg.ayah, span: matched.span });
+        onTapHit({ surah: matched.surah, ayah: matched.ayah, span: matched.span });
         return;
       }
     }
     const segHit = compiled.segPositions.find((p) => idx >= p.start && idx <= p.end) ?? compiled.segPositions[0];
-    if (segHit) onTapHit({ surah: segHit.seg.surah, ayah: segHit.seg.ayah });
+    if (segHit) onTapHit({ surah: segHit.surah, ayah: segHit.ayah });
   };
 
   return (
@@ -318,7 +365,7 @@ export const TajweedSkiaText = React.memo(function TajweedSkiaText({
             {skiaScene.themeBgLayers.map((tb) => (
               <Path key={tb.bgColor} path={tb.path} color={tb.bgColor} />
             ))}
-            {skiaScene.highlightPath ? <Path path={skiaScene.highlightPath} color={highlightColor} /> : null}
+            {highlightPath ? <Path path={highlightPath} color={highlightColor} /> : null}
             <Paragraph paragraph={skiaScene.basePara} x={0} y={0} width={activeWidth} />
             {skiaScene.colorLayers.map((layer) => (
               <Group key={layer.colorHex} clip={layer.clipPath}>
