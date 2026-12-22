@@ -18,9 +18,33 @@ export const ADHKAR_GROUPS: readonly AdhkarGroupDef[] = [
   { id: 'sleep', label: 'أذكار النوم', desc: 'السكينة والحفظ عند المنام', match: (z) => z.period === 'SLEEP' },
   { id: 'wakeup', label: 'أذكار الاستيقاظ', desc: 'عند القيام ليلاً ونهاراً', match: (z) => z.period === 'WAKEUP' },
   { id: 'mosque', label: 'الأذان والمسجد', desc: 'الأذان ودخول المسجد والخروج', match: (z) => z.period === 'ADHAN_MOSQUE' },
-  { id: 'wudu', label: 'الوضوء والخلاء', desc: 'التسمية والذكر بعد الوضوء', match: (z) => z.period === 'WUDU_FOOD_DRESS' && (z.id.includes('wudu') || z.id.includes('khala')) },
-  { id: 'food', label: 'الطعام والشراب', desc: 'التسمية والحمد ودعاء الضيف', match: (z) => z.period === 'WUDU_FOOD_DRESS' && z.id.includes('food') },
-  { id: 'dress_home', label: 'اللباس والمنزل والأسرة', desc: 'لبس الثوب والمنزل والأهل والأولاد', match: (z) => z.period === 'HOME_FAMILY' || (z.period === 'WUDU_FOOD_DRESS' && (z.id.includes('dress') || z.id.includes('home'))) },
+  {
+    id: 'wudu',
+    label: 'الوضوء والخلاء',
+    desc: 'التسمية والذكر بعد الوضوء',
+    match: (z) =>
+      z.period === 'WUDU_FOOD_DRESS' &&
+      z.id !== 'wfd_hassanta_khalaqi' &&
+      (z.id.includes('wudu') || /(?:^|_)(?:al)?khala(?:a)?(?:_|\d|$)/.test(z.id)),
+  },
+  {
+    id: 'food',
+    label: 'الطعام والشراب',
+    desc: 'التسمية والحمد ودعاء الضيف',
+    match: (z) => z.period === 'WUDU_FOOD_DRESS' && (z.id.includes('food') || z.id.includes('feed_host')),
+  },
+  {
+    id: 'dress_home',
+    label: 'اللباس والمنزل والأسرة',
+    desc: 'لبس الثوب والزينة والمرآة والمنزل والأهل والأولاد',
+    match: (z) =>
+      z.period === 'HOME_FAMILY' ||
+      (z.period === 'WUDU_FOOD_DRESS' &&
+        (z.id.includes('dress') ||
+          z.id.includes('home') ||
+          z.id === 'wfd_hassanta_khalaqi' ||
+          z.id.includes('khalaqi'))),
+  },
   { id: 'ruqyah_illness', label: 'الرقية وعيادة المريض', desc: 'الرقية النبوية ودعاء المريض والألم', match: (z) => z.period === 'RUQYAH_ILLNESS' },
   { id: 'travel', label: 'أذكار السفر', desc: 'الركوب ودخول القرية والرجوع', match: (z) => z.period === 'TRAVEL_MAJLIS' && (z.id.includes('travel') || z.id.includes('town')) },
   { id: 'majlis_karb', label: 'كفارة المجلس والكرب', desc: 'ختام المجلس وتفريج الكربات', match: (z) => z.period === 'TRAVEL_MAJLIS' && (z.id.includes('majlis') || z.id.includes('karb')) },

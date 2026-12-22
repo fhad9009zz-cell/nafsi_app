@@ -27,6 +27,7 @@ export interface QuranPassageSpec {
   startAyah: number;
   endAyah?: number;
   isFullSurah?: boolean;
+  sectionLabel?: string;
 }
 
 export interface QuranDhikrMatch {
@@ -150,20 +151,176 @@ export function identifyQuranicDhikr(input: QuranDhikrInput): QuranDhikrMatch | 
   const normTitle = normalizeArabicForMatch(input.title ?? '');
   const normText = normalizeArabicForMatch(input.text ?? input.subtitle ?? '');
   const combinedNorm = `${normTitle} ${normText}`.trim();
-  const normId = (input.id ?? '').toLowerCase().replace(/[-_:/]+/g, ' ').trim();
+  const normId = (input.id ?? '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[-_:/]+/g, ' ')
+    .trim();
 
   // عدم تحويل أسماء الله الحسنى أو عناصر مرصد التحذير إلى نصوص قرآنية تلقائية من العنوان العام
   const isProofOnlyEntity =
     input.entityType === 'ASMA' || input.entityType === 'WARNING';
 
   if (!isProofOnlyEntity) {
-    // 1) آية الكرسي (2:255)
-    if (
+    // 0) آيات الرقية الشرعية وإبطال السحر (الفاتحة + الأعراف 117-122 + يونس 81-82 + طه 69 + آية الكرسي + الإخلاص والمعوذتين)
+    const isRuqyahSihrId =
+      (hasIdToken(normId, 'rq') &&
+        (hasIdToken(normId, 'quran') ||
+          hasIdToken(normId, 'verses') ||
+          hasIdToken(normId, 'sihr'))) ||
+      (hasIdToken(normId, 'ruqyah') &&
+        (hasIdToken(normId, 'quran') ||
+          hasIdToken(normId, 'verses') ||
+          hasIdToken(normId, 'sihr'))) ||
+      hasIdToken(normId, 'sihr');
+
+    const isRuqyahSihrTitle =
+      normTitle.includes('ايات الرقيه') ||
+      normTitle.includes('ابطال السحر') ||
+      normTitle.includes('ايات السحر') ||
+      (normTitle.includes('الرقيه') &&
+        (normTitle.includes('السحر') ||
+          normTitle.includes('القران') ||
+          normTitle.includes('ايات'))) ||
+      (normTitle.includes('الرقيه الشرعيه') &&
+        (normText.includes('الفاتحه') ||
+          normText.includes('السحر') ||
+          normText.includes('الاعراف') ||
+          normText.includes('الكرسي') ||
+          normText.includes('ما جئتم به السحر'))) ||
+      (normTitle.includes('الفاتحه') &&
+        (normTitle.includes('السحر') ||
+          normTitle.includes('الاعراف') ||
+          normTitle.includes('يونس') ||
+          normTitle.includes('طه')));
+
+    const isRuqyahSihrText =
+      (combinedNorm.includes('الاعراف') &&
+        combinedNorm.includes('يونس') &&
+        combinedNorm.includes('طه')) ||
+      (combinedNorm.includes('ابطال السحر') &&
+        (combinedNorm.includes('الفاتحه') ||
+          combinedNorm.includes('الكرسي') ||
+          combinedNorm.includes('الرقيه'))) ||
+      (combinedNorm.includes('واوحينا الي موسي ان الق عصاك') &&
+        combinedNorm.includes('ما جئتم به السحر'));
+
+    if (isRuqyahSihrId || isRuqyahSihrTitle || isRuqyahSihrText) {
+      return {
+        key: 'ruqyah:1+7:117-122+10:81-82+20:69+2:255+112+113+114',
+        surah: 1,
+        ayah: 1,
+        labelAr: 'آيات الرقية وإبطال السحر',
+        passages: [
+          { surah: 1, startAyah: 1, isFullSurah: true },
+          { surah: 7, startAyah: 117, endAyah: 122 },
+          { surah: 10, startAyah: 81, endAyah: 82 },
+          { surah: 20, startAyah: 69, endAyah: 69 },
+          {
+            surah: 2,
+            startAyah: 255,
+            endAyah: 255,
+            sectionLabel: 'آية الكرسي — سورة البقرة (٢٥٥)',
+          },
+          { surah: 112, startAyah: 1, isFullSurah: true },
+          { surah: 113, startAyah: 1, isFullSurah: true },
+          { surah: 114, startAyah: 1, isFullSurah: true },
+        ],
+        forceQuranText: true,
+      };
+    }
+
+    // رصد إشارات آية الكرسي والمعوذات قبل المطابقة المنفردة حتى لا تضيع السور المدمجة
+    const mentionsKursi =
       normTitle.includes('ايه الكرسي') ||
       normTitle.includes('الكرسي') ||
       normText.includes('الله لا اله الا هو الحي القيوم') ||
-      hasIdToken(normId, 'kursi')
+      hasIdToken(normId, 'kursi');
+
+    const mentionsIkhlas =
+      normTitle.includes('الاخلاص') ||
+      normText.includes('قل هو الله احد') ||
+      hasIdToken(normId, 'ikhlas');
+    const mentionsFalaq =
+      normTitle.includes('الفلق') ||
+      normText.includes('قل اعوذ برب الفلق') ||
+      hasIdToken(normId, 'falaq');
+    const mentionsNas =
+      normTitle.includes('سوره الناس') ||
+      (normTitle.includes('الناس') &&
+        (normTitle.includes('الفلق') || normTitle.includes('الاخلاص'))) ||
+      normText.includes('قل اعوذ برب الناس') ||
+      hasIdToken(normId, 'nas') ||
+      hasIdToken(normId, 'naas');
+
+    const hasMuawwidhatId = /(?:^|\s)mua?ww?i(?:dh|z)at(?:\d|\s|$)/.test(normId);
+    const hasMuawwidhataynId = /(?:^|\s)mua?ww?i(?:dh|z)atayn(?:\d|\s|$)/.test(normId);
+
+    const mentionsMuawwidhat =
+      combinedNorm.includes('المعوذات') || hasMuawwidhatId;
+    const mentionsMuawwidhatayn =
+      combinedNorm.includes('المعوذتين') ||
+      combinedNorm.includes('المعوذتان') ||
+      hasMuawwidhataynId;
+
+    const mentionsKursiWithMuawwidhatInText =
+      normText.includes('ايه الكرسي') &&
+      (normText.includes('المعوذات') ||
+        normText.includes('المعوذتين') ||
+        normText.includes('الاخلاص'));
+
+    // 0.5) العنوان أو المعرف المركب من آية الكرسي والمعوذات (2:255 + 112 + 113 + 114)
+    if (
+      (mentionsKursi || mentionsKursiWithMuawwidhatInText) &&
+      (mentionsMuawwidhat ||
+        (mentionsIkhlas && mentionsMuawwidhatayn) ||
+        (mentionsIkhlas && mentionsFalaq && mentionsNas))
     ) {
+      return {
+        key: '2:255+112+113+114',
+        surah: 2,
+        ayah: 255,
+        labelAr: 'آية الكرسي والمعوذات',
+        passages: [
+          {
+            surah: 2,
+            startAyah: 255,
+            endAyah: 255,
+            sectionLabel: 'آية الكرسي — سورة البقرة (٢٥٥)',
+          },
+          { surah: 112, startAyah: 1, isFullSurah: true },
+          { surah: 113, startAyah: 1, isFullSurah: true },
+          { surah: 114, startAyah: 1, isFullSurah: true },
+        ],
+        forceQuranText: true,
+      };
+    }
+
+    if (
+      (mentionsKursi || mentionsKursiWithMuawwidhatInText) &&
+      (mentionsMuawwidhatayn || (mentionsFalaq && mentionsNas))
+    ) {
+      return {
+        key: '2:255+113+114',
+        surah: 2,
+        ayah: 255,
+        labelAr: 'آية الكرسي والمعوذتان',
+        passages: [
+          {
+            surah: 2,
+            startAyah: 255,
+            endAyah: 255,
+            sectionLabel: 'آية الكرسي — سورة البقرة (٢٥٥)',
+          },
+          { surah: 113, startAyah: 1, isFullSurah: true },
+          { surah: 114, startAyah: 1, isFullSurah: true },
+        ],
+        forceQuranText: true,
+      };
+    }
+
+    // 1) آية الكرسي (2:255)
+    if (mentionsKursi) {
       return {
         key: '2:255',
         surah: 2,
@@ -379,27 +536,6 @@ export function identifyQuranicDhikr(input: QuranDhikrInput): QuranDhikrMatch | 
     }
 
     // 8) المعوذات مجتمعة (112 + 113 + 114) أو المعوذتين (113 + 114)
-    const mentionsIkhlas =
-      normTitle.includes('الاخلاص') ||
-      normText.includes('قل هو الله احد') ||
-      hasIdToken(normId, 'ikhlas');
-    const mentionsFalaq =
-      normTitle.includes('الفلق') ||
-      normText.includes('قل اعوذ برب الفلق') ||
-      hasIdToken(normId, 'falaq');
-    const mentionsNas =
-      normTitle.includes('سوره الناس') ||
-      normText.includes('قل اعوذ برب الناس') ||
-      hasIdToken(normId, 'nas') ||
-      hasIdToken(normId, 'naas');
-    const mentionsMuawwidhat =
-      combinedNorm.includes('المعوذات') ||
-      hasIdToken(normId, 'muawwidhat') ||
-      hasIdToken(normId, 'muawidhat') ||
-      hasIdToken(normId, 'muawwizat');
-    const mentionsMuawwidhatayn =
-      combinedNorm.includes('المعوذتين') || combinedNorm.includes('المعوذتان');
-
     if (
       mentionsMuawwidhat ||
       (mentionsIkhlas && mentionsMuawwidhatayn) ||
@@ -659,7 +795,14 @@ async function resolvePassageBundle(match: QuranDhikrMatch): Promise<CachedPassa
       : formattedAyahs;
 
     if (valid.length > 1) {
-      fullSections.push(`${item.meta.name}\n${sectionBody}`);
+      const sectionHeader = item.spec.sectionLabel
+        ? item.spec.sectionLabel
+        : item.spec.isFullSurah
+        ? item.meta.name
+        : item.spec.startAyah === item.resolvedEnd
+        ? `${item.meta.name} (${toArabicIndicDigits(item.spec.startAyah)})`
+        : `${item.meta.name} (${toArabicIndicDigits(item.spec.startAyah)}-${toArabicIndicDigits(item.resolvedEnd)})`;
+      fullSections.push(`${sectionHeader}\n${sectionBody}`);
     } else {
       fullSections.push(sectionBody);
     }
