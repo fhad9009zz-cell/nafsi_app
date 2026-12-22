@@ -24,14 +24,19 @@ import { useNafsiTheme } from '@/constants/theme';
 import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
 import { getCityPresetById } from '@/data/cities';
 import { getOrCreateDeviceId } from '@/lib/device';
-import { readPrayerUiSnapshotSync, savePrayerLogSync, savePromptAnswerSync } from '@/lib/prayerPromptDb';
+import {
+  deleteDismissedWindowAsync,
+  readPrayerUiSnapshotSync,
+  savePrayerLogSync,
+  savePromptAnswerSync,
+} from '@/lib/prayerPromptDb';
 import { evaluateProactiveContext } from '@/lib/proactiveEngine';
 import {
   formatGregorianDateKey, formatTaskCountdownAr, formatTimeAr,
   getTaskCompletionPraiseAr, type EngineSmartActionWindow,
 } from '@/lib/propheticTimeEngine';
 import {
-  completeTodayWirdManuallyAsync, getWirdDailySummaryAsync,
+  completeTodayWirdManuallyAsync, getTodayHijriKey, getWirdDailySummaryAsync,
   uncompleteTodayWirdManuallyAsync, type WirdDailySummary,
 } from '@/lib/quranPlannerDb';
 import { useUmmahPulse } from '@/lib/ummahPulse';
@@ -44,6 +49,7 @@ import {
   usePrayerStreakStore, type DailyPrayerKey, type PendingQadaEntry,
 } from '@/store/usePrayerStreakStore';
 import { useQuranAudioStore } from '@/store/useQuranAudioStore';
+import { useTravelStore } from '@/store/useTravelStore';
 import type { DhikrPeriod } from '@/types/adhkar';
 import type { PropheticWindowId } from '@/types/phase2';
 
@@ -53,7 +59,8 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 const EMPTY_IDS: PropheticWindowId[] = [];
 const EXIT_ANIM_MS = 340;
-const TRAVEL_KEY_REGEX = /travel|safar|musafir|qasr|jama|trip|journey|departure|return|homeCity|destination/i;
+const TRAVEL_KEY_REGEX =
+  /travel|safar|musafir|qasr|jama|trip|journey|departure|return|homeCity|homeCoords|lastDistanceKm|stayIntent|destination/i;
 
 const QADA_HADITH_TEXT_AR =
   '«مَنْ نَسِيَ صَلَاةً فَلْيُصَلِّهَا إِذَا ذَكَرَهَا، لَا كَفَّارَةَ لَهَا إِلَّا ذَلِكَ»';
@@ -149,7 +156,7 @@ const SHORT_WINDOW_LABELS: Record<string, string> = {
 
 function getAccentHex(
   tone: 'gold' | 'sage' | 'sky' | 'violet',
-  theme: ReturnType<typeof useNafsiTheme>
+  theme: ReturnType<typeof useNafsiTheme>,
 ): string {
   switch (tone) {
     case 'sky': return theme.sky;
@@ -161,7 +168,7 @@ function getAccentHex(
 
 function getOnAccentHex(
   tone: 'gold' | 'sage' | 'sky' | 'violet',
-  theme: ReturnType<typeof useNafsiTheme>
+  theme: ReturnType<typeof useNafsiTheme>,
 ): string {
   switch (tone) {
     case 'gold': return theme.onGold;
@@ -227,7 +234,7 @@ function readTravelSignature(state: object): string {
     Object.keys(rec)
       .filter((k) => TRAVEL_KEY_REGEX.test(k))
       .sort()
-      .map((k) => [k, rec[k]])
+      .map((k) => [k, rec[k]]),
   );
 }
 
@@ -236,13 +243,23 @@ interface AnimatedSmartCircleProps {
   isExiting: boolean;
   tickMs: number;
   theme: ReturnType<typeof useNafsiTheme>;
-  skyText: string;
+  labelTextColor: string;
+  labelPillBg: string | null;
+  labelPillBorder: string | null;
   reduceMotion: boolean;
   onPress: () => void;
 }
 
 function AnimatedSmartCircle({
-  item, isExiting, tickMs, theme, skyText, reduceMotion, onPress,
+  item,
+  isExiting,
+  tickMs,
+  theme,
+  labelTextColor,
+  labelPillBg,
+  labelPillBorder,
+  reduceMotion,
+  onPress,
 }: AnimatedSmartCircleProps) {
   const opacityAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const scaleAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0.86)).current;
@@ -312,7 +329,7 @@ function AnimatedSmartCircle({
 
   const outerWidth = collapseAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 82],
+    outputRange: [0, 84],
   });
   const outerMargin = collapseAnim.interpolate({
     inputRange: [0, 1],
@@ -333,7 +350,7 @@ function AnimatedSmartCircle({
     >
       <Animated.View
         style={{
-          width: 82,
+          width: 84,
           alignItems: 'center',
           opacity: opacityAnim,
           transform: [{ scale: scaleAnim }],
@@ -394,32 +411,45 @@ function AnimatedSmartCircle({
                 backgroundColor: pillBg,
                 borderWidth: 1,
                 borderColor: accent,
-                maxWidth: 76,
+                maxWidth: 78,
               }}
             >
               <Text
                 numberOfLines={1}
-                style={{ color: accent, fontSize: 10, fontWeight: '800', textAlign: 'center' }}
+                style={{ color: accent, fontSize: 10.5, fontWeight: '800', textAlign: 'center' }}
               >
                 {compactBadge}
               </Text>
             </View>
           </View>
 
-          <Text
-            numberOfLines={2}
+          <View
             style={{
-              color: skyText,
-              fontSize: 11,
-              fontWeight: '800',
-              textAlign: 'center',
               marginTop: 11,
-              lineHeight: 14,
-              paddingHorizontal: 2,
+              paddingHorizontal: 6,
+              paddingVertical: labelPillBg ? 2.5 : 0,
+              borderRadius: 9,
+              backgroundColor: labelPillBg ?? 'transparent',
+              borderWidth: labelPillBorder ? 0.75 : 0,
+              borderColor: labelPillBorder ?? 'transparent',
             }}
           >
-            {item.shortLabelAr}
-          </Text>
+            <Text
+              numberOfLines={2}
+              style={{
+                color: labelTextColor,
+                fontSize: 11.5,
+                fontWeight: '800',
+                textAlign: 'center',
+                lineHeight: 15,
+                textShadowColor: labelPillBg ? 'transparent' : 'rgba(0,0,0,0.28)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: labelPillBg ? 0 : 2,
+              }}
+            >
+              {item.shortLabelAr}
+            </Text>
+          </View>
         </Pressable>
       </Animated.View>
     </Animated.View>
@@ -435,6 +465,7 @@ export default function NafsiHomeTab() {
   const muhasabahCount = useNafsiStore((s) => s.muhasabahCount);
   const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
   const nafsiTravelSignature = useNafsiStore(readTravelSignature);
+  const travelStoreSignature = useTravelStore(readTravelSignature);
   const locationMode = useAppPrefsStore((s) => s.locationMode);
   const customLat = useAppPrefsStore((s) => s.customCoords?.latitude ?? null);
   const customLon = useAppPrefsStore((s) => s.customCoords?.longitude ?? null);
@@ -451,6 +482,7 @@ export default function NafsiHomeTab() {
   const currentStreak = usePrayerStreakStore((s) => s.currentStreakDays);
   const logsByDate = usePrayerStreakStore((s) => s.logsByDate);
   const excuseDates = usePrayerStreakStore((s) => s.excuseDates);
+  const excuseEndTimestamp = usePrayerStreakStore((s) => s.excuseEndTimestamp);
   const trackingStartDateKey = usePrayerStreakStore((s) => s.trackingStartDateKey);
   const trackingStartAtMs = usePrayerStreakStore((s) => s.trackingStartAtMs);
   const preInstallSkippedPrayers = usePrayerStreakStore((s) => s.preInstallSkippedPrayers);
@@ -462,7 +494,7 @@ export default function NafsiHomeTab() {
   const answeredPromptsByDate = usePrayerStreakStore((s) => s.answeredPromptsByDate);
   const dismissPrayerPrompt = usePrayerStreakStore((s) => s.dismissPrayerPrompt);
   const [storesHydrated, setStoresHydrated] = useState(
-    () => usePrayerStreakStore.persist.hasHydrated() && useNafsiStore.persist.hasHydrated()
+    () => usePrayerStreakStore.persist.hasHydrated() && useNafsiStore.persist.hasHydrated(),
   );
   const [syncSnap, setSyncSnap] = useState(() => {
     const d = formatGregorianDateKey(new Date());
@@ -542,7 +574,7 @@ export default function NafsiHomeTab() {
       Animated.sequence([
         Animated.timing(pulseAnim, { toValue: 0.35, duration: 900, useNativeDriver: true }),
         Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
-      ])
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -563,7 +595,8 @@ export default function NafsiHomeTab() {
       manualMinuteOffsets,
       travelPrefsSignature,
       nafsiTravelSignature,
-    ]
+      travelStoreSignature,
+    ],
   );
   const snapshot = proactive.daySnapshot;
   const dateKey = snapshot.gregorianDateKey;
@@ -576,7 +609,7 @@ export default function NafsiHomeTab() {
   const ishaDone = usePrayerStreakStore((s) => Boolean(s.logsByDate[dateKey]?.prayers?.isha));
   const prayerDoneMap: Record<DailyPrayerKey, boolean> = useMemo(
     () => ({ fajr: fajrDone, dhuhr: dhuhrDone, asr: asrDone, maghrib: maghribDone, isha: ishaDone }),
-    [fajrDone, dhuhrDone, asrDone, maghribDone, ishaDone]
+    [fajrDone, dhuhrDone, asrDone, maghribDone, ishaDone],
   );
 
   const cityPreset = getCityPresetById(selectedCityId);
@@ -621,6 +654,12 @@ export default function NafsiHomeTab() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refreshAll(); });
     return () => { clearInterval(id); sub.remove(); };
   }, [refreshAll]);
+
+  // Keep syncSnap immediately aligned whenever prayer logs, answers, Qada, or excuse state changes
+  useEffect(() => {
+    if (!storesHydrated) return;
+    setSyncSnap(readPrayerUiSnapshotSync(dateKey, shiftPrayerDateKey(dateKey, -1)));
+  }, [storesHydrated, dateKey, logsByDate, answeredPromptsByDate, excuseDates, isExcuseMode, excuseEndTimestamp]);
 
   const completedIds = useMemo(() => completedWindows.map((w) => w.replace(/^st_/, '') as never), [completedWindows]);
   const evaluation = useMemo(() => evaluatePropheticStations({
@@ -737,9 +776,10 @@ export default function NafsiHomeTab() {
     nowMs: tickMs,
     isExcuseMode,
     todayFajrMs: pt.fajr.getTime(),
+    excuseEndTimestamp,
   }), [
     storesHydrated, logsByDate, excuseDates, effStartKey, effStartAt, effPreSkip,
-    manualQadaQueue, dateKey, prayerEndTimesMs, tickMs, isExcuseMode, pt.fajr.getTime(),
+    manualQadaQueue, dateKey, prayerEndTimesMs, tickMs, isExcuseMode, pt.fajr.getTime(), excuseEndTimestamp,
   ]);
 
   const currentPeriod: DhikrPeriod = useMemo(() => {
@@ -922,12 +962,42 @@ export default function NafsiHomeTab() {
 
   const undoCircleWindow = useCallback((id: string, titleAr: string) => {
     const storeKey = (`st_${id}`) as PropheticWindowId;
+    const hijriDayKey = getTodayHijriKey();
+
     closeCircleModal();
     triggerSmoothExit(id);
     setRevertedByDate((prev) => ({
       ...prev,
       [dateKey]: { ...(prev[dateKey] ?? {}), [id]: true },
     }));
+
+    // Immediately drop the dismissed entry from both local snapshot and SQLite so it never resurrects on restart
+    setSyncSnap((prev) => {
+      const dayMap = prev.dismissedWindowsByDate[dateKey];
+      if (!dayMap) return prev;
+      const nextDay = { ...dayMap };
+      delete nextDay[storeKey];
+      delete nextDay[id];
+      return {
+        ...prev,
+        dismissedWindowsByDate: { ...prev.dismissedWindowsByDate, [dateKey]: nextDay },
+      };
+    });
+
+    const deleteTasks: Promise<void>[] = [
+      deleteDismissedWindowAsync(storeKey, dateKey),
+      deleteDismissedWindowAsync(id, dateKey),
+    ];
+    if (hijriDayKey && hijriDayKey !== dateKey) {
+      deleteTasks.push(
+        deleteDismissedWindowAsync(storeKey, hijriDayKey),
+        deleteDismissedWindowAsync(id, hijriDayKey),
+      );
+    }
+    void Promise.allSettled(deleteTasks).then(() => {
+      setSyncSnap(readPrayerUiSnapshotSync(dateKey, shiftPrayerDateKey(dateKey, -1)));
+    });
+
     if (id === 'daily_wird') {
       setWirdSummary((prev) => (prev ? { ...prev, isCompletedToday: false } : prev));
       void uncompleteTodayWirdManuallyAsync()
@@ -1060,17 +1130,28 @@ export default function NafsiHomeTab() {
 
     return items;
   }, [
-    activePrayerPrompt, leavingIds.prayer_prompt, pendingQada, weather.isRaining,
-    pt.dhuhr, tickMs, snapshot.activeWindows, prayerEndTimesMs, wirdSummary?.isCompletedToday, isWinDone,
+    activePrayerPrompt,
+    leavingIds.prayer_prompt,
+    pendingQada,
+    weather.isRaining,
+    pt.dhuhr,
+    tickMs,
+    snapshot.activeWindows,
+    prayerEndTimesMs,
+    wirdSummary?.isCompletedToday,
+    isWinDone,
+    travelStoreSignature,
+    travelPrefsSignature,
+    nafsiTravelSignature,
   ]);
 
   const pendingCircles = useMemo(
     () => allCircles.filter((item) => !item.isDone || Boolean(leavingIds[item.id])),
-    [allCircles, leavingIds]
+    [allCircles, leavingIds],
   );
   const doneCircles = useMemo(
     () => allCircles.filter((item) => item.isDone || Boolean(leavingIds[item.id])),
-    [allCircles, leavingIds]
+    [allCircles, leavingIds],
   );
   const pendingCount = useMemo(() => allCircles.filter((i) => !i.isDone).length, [allCircles]);
   const doneCount = useMemo(() => allCircles.filter((i) => i.isDone).length, [allCircles]);
@@ -1079,19 +1160,34 @@ export default function NafsiHomeTab() {
 
   const selectedCircle = useMemo(
     () => allCircles.find((i) => i.id === selectedCircleId) ?? null,
-    [allCircles, selectedCircleId]
+    [allCircles, selectedCircleId],
   );
+
+  const isTwilightHorizon =
+    snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset';
 
   const isSkyDark = theme.isDark
     || snapshot.isNightSleepTime
-    || snapshot.atmospherePhase === 'fajr_dawn'
-    || snapshot.atmospherePhase === 'maghrib_sunset';
+    || isTwilightHorizon;
 
   const skyText = isSkyDark ? '#F6F2E6' : '#182422';
-  const skySub = isSkyDark ? 'rgba(246,242,230,0.74)' : 'rgba(24,36,34,0.72)';
+  const skySub = isSkyDark ? 'rgba(246,242,230,0.78)' : 'rgba(24,36,34,0.76)';
   const skyGold = !theme.isDark && isSkyDark ? '#E8C55A' : theme.gold;
-  const skyPillBg = isSkyDark ? 'rgba(13,26,23,0.64)' : 'rgba(252,249,240,0.86)';
-  const skyPillBorder = isSkyDark ? 'rgba(212,175,55,0.34)' : 'rgba(24,36,34,0.16)';
+  const skyPillBg = isSkyDark ? 'rgba(13,26,23,0.72)' : 'rgba(252,249,240,0.88)';
+  const skyPillBorder = isSkyDark ? 'rgba(212,175,55,0.38)' : 'rgba(24,36,34,0.16)';
+
+  // High-contrast label styling for bottom smart circles, especially over warm peach dawn/sunset horizons
+  const fadedTextColor = isTwilightHorizon && !theme.isDark
+    ? '#F8F5EB'
+    : skyText;
+  const circleLabelPillBg = isTwilightHorizon
+    ? 'rgba(11,22,20,0.76)'
+    : isSkyDark
+      ? 'rgba(11,22,20,0.52)'
+      : 'rgba(252,249,240,0.72)';
+  const circleLabelPillBorder = isTwilightHorizon
+    ? 'rgba(232,197,90,0.28)'
+    : null;
 
   const sheetBg = theme.isDark ? '#0D1B18' : '#FCF9F0';
   const sheetText = theme.isDark ? '#F6F2E6' : '#182422';
@@ -1179,7 +1275,7 @@ export default function NafsiHomeTab() {
                             ummahPulse.activeCount === 1
                               ? 'أنت في صحبة الذكر الآن — استمر'
                               : `${ummahPulse.activeCount} يذكرون الله الآن في نفس اللحظة`
-                          }`
+                          }`,
                         )
                       }
                       style={{
@@ -1271,7 +1367,7 @@ export default function NafsiHomeTab() {
                     }}
                     className="rounded-full border px-2.5 py-1"
                   >
-                    <Text style={{ color: theme.gold }} className="text-[10px] font-black">تنبيه وقت نهي</Text>
+                    <Text style={{ color: theme.gold }} className="text-[11px] font-black">تنبيه وقت نهي</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -1306,7 +1402,9 @@ export default function NafsiHomeTab() {
                       isExiting={Boolean(leavingIds[item.id])}
                       tickMs={tickMs}
                       theme={theme}
-                      skyText={skyText}
+                      labelTextColor={fadedTextColor}
+                      labelPillBg={circleLabelPillBg}
+                      labelPillBorder={circleLabelPillBorder}
                       reduceMotion={reduceMotion}
                       onPress={() => {
                         setShowWhyAndHow(false);
@@ -1808,6 +1906,7 @@ export default function NafsiHomeTab() {
                                   showToast(`تقبّل الله قضاء ${PRAYER_LABELS_AR[entry.prayer]} ✓`);
                                 } else {
                                   const r = markPrayerQadaCompleted(entry.dateKey, entry.prayer);
+                                  setSyncSnap(readPrayerUiSnapshotSync(dateKey, shiftPrayerDateKey(dateKey, -1)));
                                   showToast(`تقبّل الله قضاء ${PRAYER_LABELS_AR[entry.prayer]} • المقضية: ${r.totalQadaDoneCount}`);
                                 }
                               }}
@@ -1942,7 +2041,10 @@ export default function NafsiHomeTab() {
           initialSection={hubModal.sec}
           theme={theme}
           snapshot={snapshot}
-          onClose={() => setHubModal((m) => ({ ...m, open: false }))}
+          onClose={() => {
+            setHubModal((m) => ({ ...m, open: false }));
+            refreshAll();
+          }}
         />
         <EvidenceModal
           visible={Boolean(evidencePayload)}
