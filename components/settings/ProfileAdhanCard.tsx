@@ -63,8 +63,15 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const setVoiceRemindersEnabled = useAppPrefsStore((s) => s.setVoiceRemindersEnabled);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [oemGuideOpen, setOemGuideOpen] = useState(false);
-  const { notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, overlayGranted, fullScreenIntentGranted, openOverlaySettings, openFullScreenIntentSettings } = useAndroidAlarmReadiness();
-  const adhanReady = notificationsGranted && exactAlarmGranted && batteryOptimizationIgnored && overlayGranted && fullScreenIntentGranted;
+  const {
+    notificationsGranted,
+    exactAlarmGranted,
+    batteryOptimizationIgnored,
+    fullScreenIntentGranted,
+    openFullScreenIntentSettings,
+    requestAllReadiness,
+  } = useAndroidAlarmReadiness();
+  const adhanReady = notificationsGranted && exactAlarmGranted && batteryOptimizationIgnored && fullScreenIntentGranted;
   const previewPlayer = useAudioPlayer(null);
   const previewStatus = useAudioPlayerStatus(previewPlayer);
   const isPreviewPlaying = previewStatus.playing;
@@ -187,7 +194,6 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
         <Pressable onPress={() => { void triggerTestAdhanNotification(muezzin).then((ok) => setStatusMsg(ok ? 'سيصدح اختبار الأذان خلال 5ث.' : 'فعّل إذن الإشعارات.')); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border px-3 py-2">
           <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">اختبار 5ث</Text>
         </Pressable>
-
       </View>
 
       <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-3 gap-2">
@@ -234,7 +240,15 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
           {adhanReady ? 'مُؤمَّن ✓' : 'مراجعة'}
         </Text>
       </Pressable>
-      {!overlayGranted ? <Pressable onPress={() => { void openOverlaySettings(); }} style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border px-3 py-2"><Text style={{ color: theme.coral }} className="text-[11px] font-black text-right">تنبيه: فعّل إذن «الظهور في الأعلى» ليظهر نداء الأذان فوق التطبيقات ↗</Text></Pressable> : null}
+      {(!notificationsGranted || !exactAlarmGranted) ? (
+        <Pressable onPress={() => { void requestAllReadiness(); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border px-3 py-2">
+          <Text style={{ color: theme.gold }} className="text-[11px] font-black text-right">
+            {!notificationsGranted
+              ? 'فعّل إذن الإشعارات والمنبّهات الدقيقة ليصدح الأذان في وقته ↗'
+              : 'فعّل إذن «المنبّهات الدقيقة» ليصدح الأذان في موعده تماماً ↗'}
+          </Text>
+        </Pressable>
+      ) : null}
       {!fullScreenIntentGranted ? <Pressable onPress={() => { void openFullScreenIntentSettings(); }} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border px-3 py-2"><Text style={{ color: theme.gold }} className="text-[11px] font-black text-right">فعّل إذن «ملء الشاشة» لفتح الأذان عند قفل الهاتف ↗</Text></Pressable> : null}
       <OemAdhanGuideModal visible={oemGuideOpen} onClose={() => setOemGuideOpen(false)} />
     </View>

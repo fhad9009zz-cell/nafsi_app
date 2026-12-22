@@ -61,7 +61,6 @@ export function OemAdhanGuideModal({ visible, onClose }: Props) {
               {Platform.OS === 'android' ? <DiagRow label="إذن الأذان ملء الشاشة" ok={r.fullScreenIntentGranted} statusText={r.fullScreenIntentGranted ? 'مفعّل ✓' : 'مغلق'} onFix={() => { void r.openFullScreenIntentSettings(); }} /> : null}
               {Platform.OS === 'android' ? <DiagRow label="3. استثناء توفير البطارية" ok={r.batteryOptimizationIgnored} statusText={r.batteryOptimizationIgnored ? 'غير مقيّد ✓' : 'مقيّد'} onFix={() => { void r.openBatteryOptimizationSettings(); }} /> : null}
               <DiagRow label="4. صوت المنبّه وعدم الإزعاج" ok={alarmVolOk} statusText={r.alarmVolume === 0 ? 'صوت المنبّه صامت!' : r.dndFilter > 1 ? 'عدم الإزعاج مفعّل' : `جاهز (${r.alarmVolume}/${r.alarmMaxVolume}) ✓`} />
-              {Platform.OS === 'android' ? <DiagRow label="5. الظهور في الأعلى (شاشة الأذان)" ok={r.overlayGranted} statusText={r.overlayGranted ? 'مفعّل ✓' : 'يحتاج تفعيلاً'} onFix={() => { void r.openOverlaySettings(); }} /> : null}
               {(!r.notificationsGranted || !exactOrKitOk) ? (
                 <Pressable onPress={() => { void r.requestAllReadiness(); }} style={{ backgroundColor: theme.sage }} className="rounded-xl py-2.5 mt-2 flex-row items-center justify-center gap-1.5">
                   <ShieldAlert size={14} color="#FFF" /><Text className="text-white text-xs font-bold">تفعيل الأذونات المطلوبة الآن</Text>
@@ -76,9 +75,12 @@ export function OemAdhanGuideModal({ visible, onClose }: Props) {
             {testNotice ? <Text style={{ color: theme.sage }} className="text-xs font-bold text-right leading-5">{testNotice}</Text> : null}
             <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="rounded-2xl border p-4 gap-2">
               <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right mb-1">خطوات إبقاء الأذان نشطاً لهاتفك:</Text>
+              <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
+                لضمان عمل الأذان في وقته عند إغلاق الشاشة، أوقف قيود البطارية واسمح للتطبيق بالتشغيل التلقائي في الخلفية:
+              </Text>
               {guide.stepsAr.map((st, idx) => <Text key={st} style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">{idx + 1}. {st}</Text>)}
               <Pressable onPress={() => { void r.openBatteryOptimizationSettings(); }} style={{ backgroundColor: theme.gold }} className="rounded-xl py-2.5 mt-2 flex-row items-center justify-center gap-1.5">
-                <Settings size={14} color="#FFF" /><Text className="text-white text-xs font-bold">فتح إعدادات البطارية في الهاتف</Text>
+                <Settings size={14} color={theme.onGold ?? '#FFFFFF'} /><Text style={{ color: theme.onGold ?? '#FFFFFF' }} className="text-xs font-bold">فتح إعدادات البطارية في الهاتف</Text>
               </Pressable>
             </View>
           </ScrollView>

@@ -8,6 +8,7 @@ export interface ConfirmThemeColors {
   textPrimary: string; textSecondary: string;
   sage: string; gold: string; coral: string;
   sageSoftBg: string; goldSoftBg: string; coralSoftBg: string;
+  onGold?: string;
 }
 
 export function NafsiConfirmModal({
@@ -22,7 +23,7 @@ export function NafsiConfirmModal({
   const c = colors ?? appTheme;
   const accent = tone === 'coral' ? c.coral : tone === 'sage' ? c.sage : c.gold;
   const softBg = tone === 'coral' ? c.coralSoftBg : tone === 'sage' ? c.sageSoftBg : c.goldSoftBg;
-  const confirmText = tone === 'gold' ? '#101413' : '#FFFFFF';
+  const confirmText = tone === 'gold' ? (c.onGold ?? appTheme.onGold ?? '#FFFFFF') : '#FFFFFF';
   const Icon = iconKind === 'trash' ? Trash2 : iconKind === 'warn' ? AlertTriangle : iconKind === 'check' ? CheckCircle2 : Download;
 
   return (
