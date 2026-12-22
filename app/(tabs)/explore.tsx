@@ -268,7 +268,7 @@ export default function ExploreTab() {
           <Pressable onPress={() => router.push({ pathname: '/duas', params: { tab: 'adhkar' } })} style={{ backgroundColor: theme.surface, borderColor: theme.sage, width: '48.5%' }} className="rounded-3xl border p-3.5 gap-2 active:opacity-85">
             <View className="flex-row-reverse items-center justify-between">
               <View style={{ backgroundColor: theme.sageSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center"><Compass size={20} color={theme.sage} /></View>
-              <Text style={{ color: theme.sage }} className="text-[10px] font-black">16 قسماً</Text>
+              <Text style={{ color: theme.sage }} className="text-[10px] font-black">15 قسماً</Text>
             </View>
             <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">الأذكار اليومية والسنن</Text>
             <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>الصباح والمساء والصلاة والنوم والسفر</Text>

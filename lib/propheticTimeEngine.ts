@@ -52,9 +52,20 @@ function makeSmartWindow(draft: EngineSmartWindowDraft): EngineSmartActionWindow
   };
 }
 
-function resolveCalculationParams(key: CalculationPresetKey): CalculationParameters {
+function resolveCalculationParams(
+  key: CalculationPresetKey,
+  date: Date = new Date(),
+  hijriDayOffset = 0
+): CalculationParameters {
   switch (key) {
-    case 'UmmAlQura': return CalculationMethod.UmmAlQura();
+    case 'UmmAlQura': {
+      const params = CalculationMethod.UmmAlQura();
+      const hijriMonth = getUmmAlQuraHijriParts(date, hijriDayOffset).monthNumber;
+      if (hijriMonth === 9) {
+        params.ishaInterval = 120;
+      }
+      return params;
+    }
     case 'Egyptian': return CalculationMethod.Egyptian();
     case 'Dubai': return CalculationMethod.Dubai();
     case 'Kuwait': return CalculationMethod.Kuwait();
@@ -136,12 +147,13 @@ function detectProhibitedPrayerWindow(
       timeRangeLabel: `${formatTimeAr(new Date(zawalStart))} - ${formatTimeAr(new Date(dhuhrMs))}`,
     };
   }
-  if (nowMs >= asrMs && nowMs < maghribMs) {
+  const afterAsrStart = asrMs + 25 * 60_000;
+  if (nowMs >= afterAsrStart && nowMs < maghribMs) {
     return {
       id: 'after_asr',
       titleAr: 'وقت نهي عن النافلة المطلقة (بعد العصر)',
       guidanceAr: 'لا نافلة مطلقة بعد صلاة العصر حتى تغرب الشمس (أما ٤ ركعات قبل الفريضة فمستحبة بين الأذان والإقامة)؛ اغتنم وقتك بأذكار المساء والتسبيح والقرآن.',
-      timeRangeLabel: `${formatTimeAr(new Date(asrMs))} - ${formatTimeAr(new Date(maghribMs))}`,
+      timeRangeLabel: `${formatTimeAr(new Date(afterAsrStart))} - ${formatTimeAr(new Date(maghribMs))}`,
     };
   }
   return null;
@@ -292,27 +304,32 @@ export function computePropheticDaySnapshot(
   const c = overrides?.customCoords;
   const coordinates = c ? new Coordinates(c.latitude, c.longitude) : new Coordinates(city.latitude, city.longitude);
   const methodKey = overrides?.calculationMethod && overrides.calculationMethod !== 'auto_city' ? overrides.calculationMethod : city.method;
-  const params = resolveCalculationParams(methodKey);
-  params.madhab = overrides?.asrJuristic === 'hanafi' ? Madhab.Hanafi : Madhab.Shafi;
-  const hl = overrides?.highLatitudeRule ?? 'auto';
-  if (hl === 'MiddleOfTheNight') params.highLatitudeRule = HighLatitudeRule.MiddleOfTheNight;
-  else if (hl === 'SeventhOfTheNight') params.highLatitudeRule = HighLatitudeRule.SeventhOfTheNight;
-  else if (hl === 'TwilightAngle') params.highLatitudeRule = HighLatitudeRule.TwilightAngle;
-  else if (Math.abs(coordinates.latitude) >= 48) params.highLatitudeRule = HighLatitudeRule.recommended(coordinates);
-  if (overrides?.manualMinuteOffsets) {
-    const o = overrides.manualMinuteOffsets;
-    params.adjustments.fajr = Math.max(-15, Math.min(15, o.fajr || 0));
-    params.adjustments.dhuhr = Math.max(-15, Math.min(15, o.dhuhr || 0));
-    params.adjustments.asr = Math.max(-15, Math.min(15, o.asr || 0));
-    params.adjustments.maghrib = Math.max(-15, Math.min(15, o.maghrib || 0));
-    params.adjustments.isha = Math.max(-15, Math.min(15, o.isha || 0));
-  }
-
-  const todayPrayers = new PrayerTimes(coordinates, now, params);
+  const hijriOffset = overrides?.hijriDayOffset ?? 0;
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
-  const tomorrowPrayers = new PrayerTimes(coordinates, tomorrow, params);
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0, 0);
-  const yesterdayPrayers = new PrayerTimes(coordinates, yesterday, params);
+
+  const buildParamsForDate = (targetDate: Date): CalculationParameters => {
+    const params = resolveCalculationParams(methodKey, targetDate, hijriOffset);
+    params.madhab = overrides?.asrJuristic === 'hanafi' ? Madhab.Hanafi : Madhab.Shafi;
+    const hl = overrides?.highLatitudeRule ?? 'auto';
+    if (hl === 'MiddleOfTheNight') params.highLatitudeRule = HighLatitudeRule.MiddleOfTheNight;
+    else if (hl === 'SeventhOfTheNight') params.highLatitudeRule = HighLatitudeRule.SeventhOfTheNight;
+    else if (hl === 'TwilightAngle') params.highLatitudeRule = HighLatitudeRule.TwilightAngle;
+    else if (Math.abs(coordinates.latitude) >= 48) params.highLatitudeRule = HighLatitudeRule.recommended(coordinates);
+    if (overrides?.manualMinuteOffsets) {
+      const o = overrides.manualMinuteOffsets;
+      params.adjustments.fajr = Math.max(-15, Math.min(15, o.fajr || 0));
+      params.adjustments.dhuhr = Math.max(-15, Math.min(15, o.dhuhr || 0));
+      params.adjustments.asr = Math.max(-15, Math.min(15, o.asr || 0));
+      params.adjustments.maghrib = Math.max(-15, Math.min(15, o.maghrib || 0));
+      params.adjustments.isha = Math.max(-15, Math.min(15, o.isha || 0));
+    }
+    return params;
+  };
+
+  const todayPrayers = new PrayerTimes(coordinates, now, buildParamsForDate(now));
+  const tomorrowPrayers = new PrayerTimes(coordinates, tomorrow, buildParamsForDate(tomorrow));
+  const yesterdayPrayers = new PrayerTimes(coordinates, yesterday, buildParamsForDate(yesterday));
   const sunnahTimes = new SunnahTimes(todayPrayers);
 
   const nowMs = now.getTime();
@@ -339,7 +356,6 @@ export function computePropheticDaySnapshot(
   const isInLastThird = nowMs >= activeLastThirdStartMs && nowMs < nightEndMs;
   const isNightSleepTime = nowMs >= ishaMs || isBeforeFajr;
 
-  const hijriOffset = overrides?.hijriDayOffset ?? 0;
   const hParts = getUmmAlQuraHijriParts(now, hijriOffset);
   const tomorrowHParts = getUmmAlQuraHijriParts(tomorrow, hijriOffset);
   const hijriDay = hParts.day;
