@@ -282,6 +282,19 @@ export function completeTodayWirdManuallyAsync(): Promise<WirdDailySummary> {
   });
 }
 
+export function uncompleteTodayWirdManuallyAsync(): Promise<void> {
+  return runSerializedCompletion(async () => {
+    await ensurePlannerReady();
+    const db = await getDb();
+    await db.runAsync("UPDATE wird_plan SET last_completed_hijri = '' WHERE id = 1");
+    const gKey = formatGregorianDateKey(new Date());
+    const store = useNafsiStore.getState();
+    if ((store?.completedWindowsByDate?.[gKey] ?? []).includes('daily_wird')) {
+      store.toggleWindowCompletion(gKey, 'daily_wird', 'وردك اليومي');
+    }
+  });
+}
+
 export async function syncDailyWirdTargetPagesAsync(dailyPages: number): Promise<void> {
   await ensurePlannerReady();
   const db = await getDb();

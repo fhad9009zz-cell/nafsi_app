@@ -30,7 +30,10 @@ import {
   formatGregorianDateKey, formatTaskCountdownAr, formatTimeAr,
   getTaskCompletionPraiseAr, type EngineSmartActionWindow,
 } from '@/lib/propheticTimeEngine';
-import { completeTodayWirdManuallyAsync, getWirdDailySummaryAsync, type WirdDailySummary } from '@/lib/quranPlannerDb';
+import {
+  completeTodayWirdManuallyAsync, getWirdDailySummaryAsync,
+  uncompleteTodayWirdManuallyAsync, type WirdDailySummary,
+} from '@/lib/quranPlannerDb';
 import { useUmmahPulse } from '@/lib/ummahPulse';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useEncyclopediaStore } from '@/store/useEncyclopediaStore';
@@ -584,16 +587,17 @@ export default function NafsiHomeTab() {
 
   const refreshAll = useCallback(() => {
     const now = new Date();
-    setTickMs(now.getTime());
+    const nowMs = now.getTime();
+    setTickMs(nowMs);
     const d = formatGregorianDateKey(now);
     if (usePrayerStreakStore.persist.hasHydrated() && !usePrayerStreakStore.getState().trackingStartDateKey) {
       const ptNow = evaluateProactiveContext(now).daySnapshot.prayerTimes;
-      usePrayerStreakStore.getState().ensureTrackingStarted(d, now.getTime(), {
+      usePrayerStreakStore.getState().ensureTrackingStarted(d, nowMs, {
         fajr: ptNow.sunrise.getTime(),
         dhuhr: ptNow.asr.getTime(),
         asr: ptNow.maghrib.getTime(),
         maghrib: ptNow.isha.getTime(),
-        isha: ptNow.fajr.getTime() + 86_400_000,
+        isha: nowMs < ptNow.fajr.getTime() ? ptNow.fajr.getTime() : ptNow.fajr.getTime() + 86_400_000,
       });
     }
     setSyncSnap(readPrayerUiSnapshotSync(d, shiftPrayerDateKey(d, -1)));
@@ -649,13 +653,14 @@ export default function NafsiHomeTab() {
   }), [evaluation.completedStations.length, completedWindows.length, sunanRaw?.length, shareGoodCount, muhasabahCount]);
 
   const pt = snapshot.prayerTimes;
+  const isBeforeTodayFajr = tickMs < pt.fajr.getTime();
   const prayerEndTimesMs: Record<DailyPrayerKey, number> = useMemo(() => ({
     fajr: pt.sunrise.getTime(),
     dhuhr: pt.asr.getTime(),
     asr: pt.maghrib.getTime(),
     maghrib: pt.isha.getTime(),
-    isha: pt.fajr.getTime() + 86_400_000,
-  }), [pt.sunrise.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), pt.fajr.getTime()]);
+    isha: isBeforeTodayFajr ? pt.fajr.getTime() : pt.fajr.getTime() + 86_400_000,
+  }), [pt.sunrise.getTime(), pt.asr.getTime(), pt.maghrib.getTime(), pt.isha.getTime(), pt.fajr.getTime(), isBeforeTodayFajr]);
 
   useEffect(() => {
     if (!storesHydrated) return;
@@ -923,6 +928,15 @@ export default function NafsiHomeTab() {
       ...prev,
       [dateKey]: { ...(prev[dateKey] ?? {}), [id]: true },
     }));
+    if (id === 'daily_wird') {
+      setWirdSummary((prev) => (prev ? { ...prev, isCompletedToday: false } : prev));
+      void uncompleteTodayWirdManuallyAsync()
+        .then(() => getWirdDailySummaryAsync())
+        .then(setWirdSummary)
+        .catch(() => {
+          void getWirdDailySummaryAsync().then(setWirdSummary).catch(() => {});
+        });
+    }
     if (completedWindows.includes(storeKey)) {
       toggleWindowCompletion(dateKey, storeKey, titleAr);
     }
@@ -1907,7 +1921,15 @@ export default function NafsiHomeTab() {
           nextSuggestedAr={evaluation.activeStation?.spec.titleAr ?? 'أذكار اللحظة'}
           onClose={() => setWirdModalOpen(false)}
           onOpenPicker={() => setWirdPickerOpen(true)}
-          onCompleteWird={() => { void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {}); }}
+          onCompleteWird={() => {
+            setRevertedByDate((prev) => {
+              if (!prev[dateKey]?.daily_wird) return prev;
+              const copy = { ...prev[dateKey] };
+              delete copy.daily_wird;
+              return { ...prev, [dateKey]: copy };
+            });
+            void completeTodayWirdManuallyAsync().then(setWirdSummary).catch(() => {});
+          }}
         />
         <QuickWirdPickerModal
           visible={wirdPickerOpen}

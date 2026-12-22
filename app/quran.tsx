@@ -2625,6 +2625,7 @@ export default function QuranMushafScreen() {
             {useVirtualSurahMushaf ? (
               <View className="flex-1 px-3 pt-1.5">
                 <FlashList
+                scrollEnabled={!isZoomed}
                   data={surahPageGroups}
                   keyExtractor={(g) => `pg-${g.page}`}
                   getItemType={() => 'surah_page'}
