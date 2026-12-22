@@ -56,7 +56,7 @@ const SLEEP_TIMER_OPTIONS: readonly { minutes: number; label: string }[] = [
 ];
 
 type SleepTimerSnapshot = {
-  endAtMs: number | null;
+  sleepEndAtMs: number | null;
   selectedMinutes: number;
 };
 
@@ -68,10 +68,11 @@ type PauseableAudioStoreState = {
 };
 
 let sleepSnapshot: SleepTimerSnapshot = {
-  endAtMs: null,
+  sleepEndAtMs: null,
   selectedMinutes: 0,
 };
-let sleepTimeoutId: ReturnType<typeof setTimeout> | null = null;
+let sleepIntervalId: ReturnType<typeof setInterval> | null = null;
+let sleepAudioUnsubscribe: (() => void) | null = null;
 const sleepListeners = new Set<() => void>();
 
 function notifySleepListeners() {
@@ -87,49 +88,63 @@ function pauseQuranAudioQuietly() {
   }
 }
 
-function clearSleepTimer() {
-  if (sleepTimeoutId !== null) {
-    clearTimeout(sleepTimeoutId);
-    sleepTimeoutId = null;
+function stopAudioTickWatcher() {
+  if (sleepAudioUnsubscribe !== null) {
+    sleepAudioUnsubscribe();
+    sleepAudioUnsubscribe = null;
   }
-  if (sleepSnapshot.endAtMs !== null || sleepSnapshot.selectedMinutes !== 0) {
-    sleepSnapshot = { endAtMs: null, selectedMinutes: 0 };
+}
+
+function clearSleepTimer() {
+  if (sleepIntervalId !== null) {
+    clearInterval(sleepIntervalId);
+    sleepIntervalId = null;
+  }
+  stopAudioTickWatcher();
+  if (sleepSnapshot.sleepEndAtMs !== null || sleepSnapshot.selectedMinutes !== 0) {
+    sleepSnapshot = { sleepEndAtMs: null, selectedMinutes: 0 };
     notifySleepListeners();
   }
 }
 
 function expireSleepTimerIfDue(): boolean {
-  if (sleepSnapshot.endAtMs === null) return false;
-  if (Date.now() < sleepSnapshot.endAtMs) return false;
+  const { sleepEndAtMs } = sleepSnapshot;
+  if (sleepEndAtMs === null) return false;
+  if (Date.now() < sleepEndAtMs) return false;
   clearSleepTimer();
   pauseQuranAudioQuietly();
   return true;
 }
 
+function ensureAudioTickWatcher() {
+  if (sleepAudioUnsubscribe !== null) return;
+  sleepAudioUnsubscribe = useQuranAudioStore.subscribe(() => {
+    expireSleepTimerIfDue();
+  });
+}
+
 function startSleepTimer(minutes: number) {
-  if (sleepTimeoutId !== null) {
-    clearTimeout(sleepTimeoutId);
-    sleepTimeoutId = null;
+  if (sleepIntervalId !== null) {
+    clearInterval(sleepIntervalId);
+    sleepIntervalId = null;
   }
   if (minutes <= 0) {
-    sleepSnapshot = { endAtMs: null, selectedMinutes: 0 };
-    notifySleepListeners();
+    clearSleepTimer();
     return;
   }
   const durationMs = minutes * 60 * 1000;
-  const endAtMs = Date.now() + durationMs;
-  sleepSnapshot = { endAtMs, selectedMinutes: minutes };
-  sleepTimeoutId = setTimeout(() => {
-    sleepTimeoutId = null;
-    clearSleepTimer();
-    pauseQuranAudioQuietly();
-  }, durationMs);
+  const sleepEndAtMs = Date.now() + durationMs;
+  sleepSnapshot = { sleepEndAtMs, selectedMinutes: minutes };
+  ensureAudioTickWatcher();
+  sleepIntervalId = setInterval(() => {
+    expireSleepTimerIfDue();
+  }, 1000);
   notifySleepListeners();
 }
 
-function getRemainingSleepSeconds(endAtMs: number | null): number | null {
-  if (endAtMs === null) return null;
-  const remainingMs = endAtMs - Date.now();
+function getRemainingSleepSeconds(sleepEndAtMs: number | null): number | null {
+  if (sleepEndAtMs === null) return null;
+  const remainingMs = sleepEndAtMs - Date.now();
   if (remainingMs <= 0) return 0;
   return Math.max(1, Math.round(remainingMs / 1000));
 }
@@ -200,7 +215,7 @@ export function QuranPagePlayerBar({
   const [rangeEnd, setRangeEnd] = useState<number>(1);
   const [sleepState, setSleepState] = useState<SleepTimerSnapshot>(() => sleepSnapshot);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(() =>
-    getRemainingSleepSeconds(sleepSnapshot.endAtMs)
+    getRemainingSleepSeconds(sleepSnapshot.sleepEndAtMs)
   );
 
   const reciter = getReciterMeta(storedReciterId);
@@ -234,7 +249,7 @@ export function QuranPagePlayerBar({
   useEffect(() => {
     const syncFromModule = () => {
       setSleepState(sleepSnapshot);
-      setSleepRemainingSec(getRemainingSleepSeconds(sleepSnapshot.endAtMs));
+      setSleepRemainingSec(getRemainingSleepSeconds(sleepSnapshot.sleepEndAtMs));
     };
     sleepListeners.add(syncFromModule);
     syncFromModule();
@@ -244,14 +259,16 @@ export function QuranPagePlayerBar({
   }, []);
 
   useEffect(() => {
-    if (sleepState.endAtMs === null) {
+    if (sleepState.sleepEndAtMs === null) {
       setSleepRemainingSec(null);
       return;
     }
 
+    ensureAudioTickWatcher();
+
     const syncTick = () => {
       if (expireSleepTimerIfDue()) return;
-      setSleepRemainingSec(getRemainingSleepSeconds(sleepState.endAtMs));
+      setSleepRemainingSec(getRemainingSleepSeconds(sleepState.sleepEndAtMs));
     };
 
     syncTick();
@@ -266,7 +283,13 @@ export function QuranPagePlayerBar({
       clearInterval(intervalId);
       appStateSub.remove();
     };
-  }, [sleepState.endAtMs]);
+  }, [sleepState.sleepEndAtMs]);
+
+  useEffect(() => {
+    if (sleepState.sleepEndAtMs === null) return;
+    if (expireSleepTimerIfDue()) return;
+    setSleepRemainingSec(getRemainingSleepSeconds(sleepState.sleepEndAtMs));
+  }, [sleepState.sleepEndAtMs, currentTimeSec, isPlaying, activeAyah?.surah, activeAyah?.ayah]);
 
   const handleMainButton = () => {
     if (isActive) {
@@ -335,7 +358,7 @@ export function QuranPagePlayerBar({
 
   const isLoopActive = isActive && mode === 'hifz_loop';
   const isSleepActive =
-    sleepState.endAtMs !== null && sleepRemainingSec !== null && sleepRemainingSec > 0;
+    sleepState.sleepEndAtMs !== null && sleepRemainingSec !== null && sleepRemainingSec > 0;
 
   return (
     <View>
