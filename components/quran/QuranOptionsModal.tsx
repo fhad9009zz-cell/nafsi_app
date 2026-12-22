@@ -121,6 +121,7 @@ type QuickTone = 'cream' | 'white' | 'pink' | 'night';
 type SectionId = 1 | 2 | 3 | 4;
 
 const DEFAULT_QURAN_FONT_SIZE = 25;
+const IOS_MODAL_TRANSITION_DELAY_MS = 340;
 
 const TAFSIR_SOURCES: readonly { id: SelectedTafsirSource; label: string; desc: string }[] = [
   { id: 'muyassar', label: 'التفسير الميسر', desc: 'بيان موجز ميسر لمعاني الآيات' },
@@ -289,6 +290,7 @@ function OptionSwitchRow({
 export function QuranOptionsModal(p: QuranOptionsModalProps) {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const sectionOffsetsRef = useRef<Partial<Record<SectionId, number>>>({});
+  const deferredOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const viewMode = useQuranStore((s) => s.viewMode);
   const setViewMode = useQuranStore((s) => s.setViewMode);
@@ -314,10 +316,42 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
   const [reciterListOpen, setReciterListOpen] = useState(false);
   const [hifzTestRevealed, setHifzTestRevealed] = useState(false);
   const [offlineOpen, setOfflineOpen] = useState(false);
+  const [hideForOffline, setHideForOffline] = useState(false);
 
   useEffect(() => {
     setHifzTestRevealed(false);
   }, [hifzMaskMode, p.visible]);
+
+  useEffect(() => {
+    if (!p.visible && !offlineOpen) {
+      setHideForOffline(false);
+    }
+  }, [p.visible, offlineOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (deferredOpenTimerRef.current !== null) {
+        clearTimeout(deferredOpenTimerRef.current);
+        deferredOpenTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const clearPendingDeferredOpen = () => {
+    if (deferredOpenTimerRef.current !== null) {
+      clearTimeout(deferredOpenTimerRef.current);
+      deferredOpenTimerRef.current = null;
+    }
+  };
+
+  const closeAndOpenAfterDelay = (openNext: () => void) => {
+    clearPendingDeferredOpen();
+    p.onClose();
+    deferredOpenTimerRef.current = setTimeout(() => {
+      deferredOpenTimerRef.current = null;
+      openNext();
+    }, IOS_MODAL_TRANSITION_DELAY_MS);
+  };
 
   const onGoldText = getReadableTextOnAccent(p.accentGold, p.isPaperDark ? '#101413' : '#FFFFFF');
   const onSageText = getReadableTextOnAccent(p.accentSage, '#FFFFFF');
@@ -397,11 +431,16 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
 
   const handleOpenOffline = () => {
     if (p.onOpenOfflineDownloads) {
-      p.onClose();
-      p.onOpenOfflineDownloads();
+      const openDownloads = p.onOpenOfflineDownloads;
+      closeAndOpenAfterDelay(openDownloads);
       return;
     }
-    setOfflineOpen(true);
+    clearPendingDeferredOpen();
+    setHideForOffline(true);
+    deferredOpenTimerRef.current = setTimeout(() => {
+      deferredOpenTimerRef.current = null;
+      setOfflineOpen(true);
+    }, IOS_MODAL_TRANSITION_DELAY_MS);
   };
 
   const previewPhrase = useMemo(() => {
@@ -433,7 +472,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
   return (
     <>
       <Modal
-        visible={p.visible && !offlineOpen}
+        visible={p.visible && !hideForOffline && !offlineOpen}
         transparent
         animationType="slide"
         onRequestClose={p.onClose}
@@ -690,10 +729,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                     })}
 
                     <Pressable
-                      onPress={() => {
-                        p.onClose();
-                        p.onOpenThemes();
-                      }}
+                      onPress={() => closeAndOpenAfterDelay(p.onOpenThemes)}
                       style={{ backgroundColor: p.paperSurface, borderColor: p.borderCol }}
                       className="rounded-xl border py-2 px-2.5 items-center gap-1"
                     >
@@ -1129,10 +1165,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                 </Pressable>
 
                 <Pressable
-                  onPress={() => {
-                    p.onClose();
-                    p.onOpenWirdPlanner();
-                  }}
+                  onPress={() => closeAndOpenAfterDelay(p.onOpenWirdPlanner)}
                   style={{ backgroundColor: p.paperBg, borderColor: p.accentGold }}
                   className="rounded-2xl border px-3.5 py-3 flex-row items-center justify-between gap-2"
                 >
@@ -1290,10 +1323,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
 
                   <View className="flex-row-reverse gap-2 pt-0.5">
                     <Pressable
-                      onPress={() => {
-                        p.onClose();
-                        p.onOpenTajweedGuide();
-                      }}
+                      onPress={() => closeAndOpenAfterDelay(p.onOpenTajweedGuide)}
                       style={{ backgroundColor: p.paperSurface, borderColor: p.accentGold }}
                       className="flex-1 rounded-xl border py-2 px-2 flex-row-reverse items-center justify-center gap-1.5"
                     >
@@ -1304,10 +1334,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                     </Pressable>
 
                     <Pressable
-                      onPress={() => {
-                        p.onClose();
-                        p.onOpenTajweedJourney();
-                      }}
+                      onPress={() => closeAndOpenAfterDelay(p.onOpenTajweedJourney)}
                       style={{ backgroundColor: p.accentSage }}
                       className="flex-[1.3] rounded-xl py-2 px-2 flex-row-reverse items-center justify-center gap-1.5"
                     >
@@ -1592,7 +1619,10 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
 
       <QuranOfflineDownloadModal
         visible={offlineOpen}
-        onClose={() => setOfflineOpen(false)}
+        onClose={() => {
+          setOfflineOpen(false);
+          setHideForOffline(false);
+        }}
       />
     </>
   );
