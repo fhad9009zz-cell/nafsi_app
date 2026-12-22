@@ -27,15 +27,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { useNafsiTheme } from '@/constants/theme';
+import { getCityPresetById } from '@/data/cities';
+import { rescheduleIfPermittedSilentAsync } from '@/lib/adhanNotifications';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
+import { useNafsiStore } from '@/store/useNafsiStore';
 
 const KAABA_LAT = 21.4225;
 const KAABA_LON = 39.8262;
-const DEFAULT_FALLBACK_COORDS = {
-  lat: 24.7136,
-  lon: 46.6753,
-  cityName: 'الرياض (موقع افتراضي)',
-};
 
 const DIAL_SIZE = 280;
 const DIAL_CENTER = DIAL_SIZE / 2;
@@ -96,6 +94,8 @@ export default function QiblaScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
 
+  const selectedCityId = useNafsiStore((s) => s.selectedCityId);
+  const locationMode = useAppPrefsStore((s) => s.locationMode);
   const customCoords = useAppPrefsStore((s) => s.customCoords);
   const updatePrefs = useAppPrefsStore((s) => s.updatePrefs);
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
@@ -104,6 +104,7 @@ export default function QiblaScreen() {
   const [headingDeg, setHeadingDeg] = useState<number | null>(null);
   const [headingAccuracy, setHeadingAccuracy] = useState<number | null>(null);
   const [isTrueNorth, setIsTrueNorth] = useState(false);
+  const [isMagneticFallback, setIsMagneticFallback] = useState(false);
   const [permissionStatus, setPermissionStatus] = useState<'checking' | 'granted' | 'denied'>('checking');
   const [permissionRevision, setPermissionRevision] = useState(0);
   const [sensorError, setSensorError] = useState<string | null>(null);
@@ -116,20 +117,28 @@ export default function QiblaScreen() {
   const hapticArmedRef = useRef(true);
   const lastHapticAtRef = useRef(0);
 
-  const hasSavedCoords = Boolean(
-    customCoords &&
+  const selectedCity = useMemo(() => getCityPresetById(selectedCityId), [selectedCityId]);
+
+  const validCustomCoords = useMemo(() => {
+    if (
+      locationMode === 'auto_once' &&
+      customCoords &&
       typeof customCoords.latitude === 'number' &&
       typeof customCoords.longitude === 'number' &&
       Number.isFinite(customCoords.latitude) &&
       Number.isFinite(customCoords.longitude)
-  );
+    ) {
+      return customCoords;
+    }
+    return null;
+  }, [customCoords, locationMode]);
 
-  const activeLat = hasSavedCoords && customCoords ? customCoords.latitude : DEFAULT_FALLBACK_COORDS.lat;
-  const activeLon = hasSavedCoords && customCoords ? customCoords.longitude : DEFAULT_FALLBACK_COORDS.lon;
-  const activeCity =
-    hasSavedCoords && customCoords
-      ? customCoords.labelAr || `موقع محفوظ (${activeLat.toFixed(2)}, ${activeLon.toFixed(2)})`
-      : DEFAULT_FALLBACK_COORDS.cityName;
+  const usingCustomCoords = validCustomCoords !== null;
+  const activeLat = validCustomCoords ? validCustomCoords.latitude : selectedCity.latitude;
+  const activeLon = validCustomCoords ? validCustomCoords.longitude : selectedCity.longitude;
+  const activeCity = validCustomCoords
+    ? validCustomCoords.labelAr || `موقع محفوظ (${activeLat.toFixed(2)}, ${activeLon.toFixed(2)})`
+    : `${selectedCity.nameAr} (${selectedCity.countryAr})`;
 
   const qiblaBearing = useMemo(() => {
     const raw = Qibla(new Coordinates(activeLat, activeLon));
@@ -225,11 +234,21 @@ export default function QiblaScreen() {
 
         setPermissionStatus('granted');
 
-        if (!hasSavedCoords) {
+        const currentPrefs = useAppPrefsStore.getState();
+        const hasValidSavedCoords = Boolean(
+          currentPrefs.customCoords &&
+            typeof currentPrefs.customCoords.latitude === 'number' &&
+            typeof currentPrefs.customCoords.longitude === 'number' &&
+            Number.isFinite(currentPrefs.customCoords.latitude) &&
+            Number.isFinite(currentPrefs.customCoords.longitude)
+        );
+
+        if (currentPrefs.locationMode === 'auto_once' && !hasValidSavedCoords) {
           try {
             const lastKnown = await Location.getLastKnownPositionAsync();
             if (active && lastKnown?.coords) {
               updatePrefs({
+                locationMode: 'auto_once',
                 customCoords: {
                   latitude: lastKnown.coords.latitude,
                   longitude: lastKnown.coords.longitude,
@@ -238,14 +257,22 @@ export default function QiblaScreen() {
               });
             }
           } catch {
-            // Silently keep fallback coords when offline/unavailable
+            // Silently keep selected city coords when offline/unavailable
           }
         }
 
         const sub = await Location.watchHeadingAsync((headingObj) => {
           if (!active) return;
 
-          const hasTrue = typeof headingObj.trueHeading === 'number' && headingObj.trueHeading >= 0;
+          const hasTrue =
+            typeof headingObj.trueHeading === 'number' &&
+            Number.isFinite(headingObj.trueHeading) &&
+            headingObj.trueHeading >= 0;
+          const usedMagFallback =
+            !hasTrue &&
+            typeof headingObj.magHeading === 'number' &&
+            Number.isFinite(headingObj.magHeading) &&
+            headingObj.magHeading >= 0;
           const rawHeading = hasTrue ? headingObj.trueHeading : headingObj.magHeading;
 
           if (typeof rawHeading !== 'number' || !Number.isFinite(rawHeading) || rawHeading < 0) {
@@ -260,6 +287,7 @@ export default function QiblaScreen() {
           smoothedHeadingRef.current = smoothed;
           setHeadingDeg(smoothed);
           setIsTrueNorth(hasTrue);
+          setIsMagneticFallback(usedMagFallback);
           setHeadingAccuracy(typeof headingObj.accuracy === 'number' ? headingObj.accuracy : null);
 
           const targetDial = -smoothed;
@@ -305,7 +333,7 @@ export default function QiblaScreen() {
         subscription.remove();
       }
     };
-  }, [dialAnim, hasSavedCoords, permissionRevision, reduceMotion, updatePrefs]);
+  }, [dialAnim, permissionRevision, reduceMotion, updatePrefs]);
 
   const handleRequestPermission = useCallback(async () => {
     const res = await Location.requestForegroundPermissionsAsync();
@@ -363,13 +391,20 @@ export default function QiblaScreen() {
       }
 
       updatePrefs({
+        locationMode: 'auto_once',
         customCoords: {
-          latitude: latitude,
-          longitude: longitude,
+          latitude,
+          longitude,
           labelAr: resolvedCity,
         },
       });
-      setLocationFeedback(`تم تحديث الموقع وحفظه للعمل دون إنترنت: ${resolvedCity}`);
+
+      const scheduledCount = await rescheduleIfPermittedSilentAsync().catch(() => 0);
+      setLocationFeedback(
+        scheduledCount > 0
+          ? `تم تحديث الموقع وحفظه وتحديث جدولة الأذان (${scheduledCount} تنبيه): ${resolvedCity}`
+          : `تم تحديث الموقع وحفظه للعمل دون إنترنت: ${resolvedCity}`
+      );
     } catch {
       setLocationFeedback('تعذّر التقاط إشارة GPS حالياً. تأكد من تفعيل الموقع أو حاول في مكان مكشوف.');
     } finally {
@@ -496,6 +531,25 @@ export default function QiblaScreen() {
               </View>
             ) : null}
           </View>
+
+          {headingDeg !== null && !isTrueNorth && isMagneticFallback ? (
+            <View
+              style={{
+                flexDirection: headerRowDirection,
+                backgroundColor: isAligned ? 'rgba(22, 163, 74, 0.12)' : theme.surfaceElevated,
+                borderColor: isAligned ? ALIGNED_GREEN_BORDER : theme.border,
+              }}
+              className="mt-2.5 rounded-2xl border px-3 py-2 items-center gap-2"
+            >
+              <Info size={14} color={isAligned ? ALIGNED_GREEN : theme.textMuted} />
+              <Text
+                style={{ color: isAligned ? ALIGNED_GREEN : theme.textSecondary }}
+                className="text-[11px] font-bold text-right flex-1 leading-4"
+              >
+                ملاحظة: تعتمد البوصلة حالياً على الشمال المغناطيسي لعدم توفر قراءة الشمال الحقيقي من المستشعر؛ ولأدق توجيه أبعِد الهاتف عن المعادن.
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Permission or sensor warning if needed */}
@@ -563,7 +617,7 @@ export default function QiblaScreen() {
               height: DIAL_SIZE + 18,
               borderRadius: (DIAL_SIZE + 18) / 2,
               borderWidth: isAligned ? 3 : 1.5,
-              borderColor: isAligned ? ALIGNED_GREEN : ALIGNED_GREEN_BORDER.replace(ALIGNED_GREEN_BORDER, theme.border),
+              borderColor: isAligned ? ALIGNED_GREEN : theme.border,
               backgroundColor: isAligned ? 'rgba(22, 163, 74, 0.06)' : theme.background,
             }}
             className="items-center justify-center"
@@ -800,7 +854,9 @@ export default function QiblaScreen() {
           </View>
 
           <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">
-            تُحسب زاوية القبلة والمسافة إلى الكعبة المشرفة (21.4225°, 39.8262°) محلياً دون اتصال بالإنترنت اعتماداً على إحداثياتك المحفوظة.
+            {usingCustomCoords
+              ? 'تُحسب زاوية القبلة والمسافة إلى الكعبة المشرفة (21.4225°, 39.8262°) محلياً دون اتصال بالإنترنت اعتماداً على إحداثيات موقعك المحفوظ.'
+              : `تُحسب زاوية القبلة والمسافة إلى الكعبة المشرفة (21.4225°, 39.8262°) محلياً دون اتصال بالإنترنت اعتماداً على مدينتك المختارة (${selectedCity.nameAr}).`}
           </Text>
 
           <Pressable
