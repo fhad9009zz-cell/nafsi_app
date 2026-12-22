@@ -93,14 +93,16 @@ export interface QuranOptionsModalProps {
   onOpenWirdPlanner: () => void;
   onOpenTajweedJourney: () => void;
   onClose: () => void;
-  hideQuickTools: boolean;
-  onToggleHideQuickTools: () => void;
+  // Kept for compatibility with caller in app/quran.tsx
+  hideQuickTools?: boolean;
+  onToggleHideQuickTools?: () => void;
   hidePlayerBar: boolean;
   onToggleHidePlayerBar: () => void;
   hideBottomNav: boolean;
   onToggleHideBottomNav: () => void;
-  hideWaqfFooter: boolean;
-  onToggleHideWaqfFooter: () => void;
+  // Kept for compatibility with caller in app/quran.tsx
+  hideWaqfFooter?: boolean;
+  onToggleHideWaqfFooter?: () => void;
   immersiveShowZoom: boolean;
   onToggleImmersiveShowZoom: () => void;
   immersiveShowAudio: boolean;
@@ -1539,17 +1541,6 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                   </View>
 
                   <OptionSwitchRow
-                    label="إخفاء شريط الأدوات السريع"
-                    hint="إخفاء صف الاختصارات السريعة أعلى أو حول الصفحة"
-                    value={p.hideQuickTools}
-                    onChange={p.onToggleHideQuickTools}
-                    bg={p.paperSurface}
-                    border={p.borderCol}
-                    ink={p.inkColor}
-                    muted={p.mutedInk}
-                    accent={p.accentSage}
-                  />
-                  <OptionSwitchRow
                     label="إخفاء شريط التلاوة السفلي"
                     hint="للقراءة الصامتة دون إظهار مشغّل التلاوة"
                     value={p.hidePlayerBar}
@@ -1565,17 +1556,6 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
                     hint="الاكتفاء بالسحب يميناً ويساراً لتقليب الصفحات"
                     value={p.hideBottomNav}
                     onChange={p.onToggleHideBottomNav}
-                    bg={p.paperSurface}
-                    border={p.borderCol}
-                    ink={p.inkColor}
-                    muted={p.mutedInk}
-                    accent={p.accentSage}
-                  />
-                  <OptionSwitchRow
-                    label="إخفاء شريط علامات الوقف السفلي"
-                    hint="إخفاء تذييل علامات الوقف أسفل صفحة المصحف"
-                    value={p.hideWaqfFooter}
-                    onChange={p.onToggleHideWaqfFooter}
                     bg={p.paperSurface}
                     border={p.borderCol}
                     ink={p.inkColor}
