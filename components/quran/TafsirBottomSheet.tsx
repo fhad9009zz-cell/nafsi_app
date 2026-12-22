@@ -18,6 +18,7 @@ import {
   Pressable,
   ScrollView,
   Share,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -80,7 +81,7 @@ export function TafsirBottomSheet({
   const tajweedPalette = useQuranStore((s) => s.tajweedPalette);
   const tajweedUnderlines = useQuranStore((s) => s.tajweedUnderlines);
   const thematicColoringEnabled = useQuranStore(
-    (s) => s.thematicColoringEnabled
+    (s) => s.thematicColoringEnabled,
   );
   const [emptyAyahBookmarks] = useState<never[]>([]);
   const ayahBookmarks = useQuranStore((s) => s.ayahBookmarks ?? emptyAyahBookmarks);
@@ -99,7 +100,7 @@ export function TafsirBottomSheet({
 
   const [selectedWaqf, setSelectedWaqf] = useState<WaqfMarkInfo | null>(null);
   const [focusedTajweed, setFocusedTajweed] = useState<TajweedSpan | null>(
-    initialTajweedSpan
+    initialTajweedSpan,
   );
   const [tafsirBody, setTafsirBody] = useState<string>('');
   const [tafsirLoading, setTafsirLoading] = useState(false);
@@ -110,7 +111,7 @@ export function TafsirBottomSheet({
       ayah
         ? detectWaqfMarksInText(ayah.uthmaniText, ayah.surah, ayah.ayah)
         : [],
-    [ayah]
+    [ayah],
   );
 
   useEffect(() => {
@@ -141,12 +142,12 @@ export function TafsirBottomSheet({
 
   const surahMeta = useMemo(
     () => (ayah ? getSurahMeta(ayah.surah) : null),
-    [ayah]
+    [ayah],
   );
   if (!visible || !ayah || !surahMeta) return null;
 
   const isAyahBookmarked = ayahBookmarks.some(
-    (b) => b.surah === ayah.surah && b.ayah === ayah.ayah
+    (b) => b.surah === ayah.surah && b.ayah === ayah.ayah,
   );
   const isThisAyahPlaying =
     isAudioActive &&
@@ -173,9 +174,19 @@ export function TafsirBottomSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/45">
-        <Pressable className="flex-1" onPress={onClose} />
-        <View style={{ backgroundColor: theme.surface, borderTopColor: theme.border }} className="rounded-t-3xl border-t max-h-[82%] overflow-hidden">
+      <View className="flex-1 justify-end items-center bg-black/45">
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View
+          style={{
+            backgroundColor: theme.surface,
+            borderTopColor: theme.border,
+            borderColor: theme.border,
+            width: '100%',
+            maxWidth: 680,
+            alignSelf: 'center',
+          }}
+          className="rounded-t-3xl border-t border-x max-h-[82%] overflow-hidden"
+        >
           <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3.5 border-b">
             <View className="flex-row items-center gap-1.5">
               <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-8 h-8 rounded-full items-center justify-center">

@@ -1,10 +1,10 @@
 import { BookOpen, Calendar, CheckCircle2, Clock, Minus, Plus, Wifi, X } from 'lucide-react-native';
-import moment from 'moment-hijri';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuranSrsOfflineTab } from '@/components/quran/QuranSrsOfflineTab';
 import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
+import { getUmmAlQuraHijriParts } from '@/lib/propheticTimeEngine';
 import { getAudioCacheStatsAsync } from '@/lib/quranAudioCache';
 import {
   getDueAndAllSrsCardsAsync,
@@ -28,9 +28,22 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
   const insets = useSafeAreaInsets();
   const reciterId = useQuranStore((s) => s.reciterId);
   const storeDailyWirdTargetPages = useAppPrefsStore((s) => s.dailyWirdTargetPages);
+  const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
   const updatePrefs = useAppPrefsStore((s) => s.updatePrefs);
   const [tab, setTab] = useState<'plan' | 'srs' | 'audio'>('plan');
-  const [plan, setPlan] = useState<WirdPlanState>({ preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, progressPage: 0, lastCompletedHijri: '', tajweedUnlockedStage: 1, completedWirdsCount: 0, prevCurrentPage: 1, prevProgressPage: 0 });
+  const [plan, setPlan] = useState<WirdPlanState>({
+    preset: 'khatmah_30',
+    currentPage: 1,
+    dailyPages: 20,
+    reminderHour: 6,
+    wifiOnlyAudio: true,
+    progressPage: 0,
+    lastCompletedHijri: '',
+    tajweedUnlockedStage: 1,
+    completedWirdsCount: 0,
+    prevCurrentPage: 1,
+    prevProgressPage: 0,
+  });
   const [preset, setPreset] = useState<WirdPresetId>('khatmah_30');
   const [startPage, setStartPage] = useState(1);
   const [dailyPages, setDailyPages] = useState(storeDailyWirdTargetPages || 20);
@@ -73,8 +86,8 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
 
   if (!visible) return null;
 
-  const m = moment();
-  const hijriLabel = `${m.iDate()} ${HIJRI_MONTHS[m.iMonth()] ?? ''} ${m.iYear()} هـ`;
+  const uh = getUmmAlQuraHijriParts(new Date(), hijriDayOffset);
+  const hijriLabel = `${uh.day} ${HIJRI_MONTHS[Math.max(0, Math.min(11, uh.monthNumber - 1))] ?? ''} ${uh.year} هـ`;
   const doneToday = plan.lastCompletedHijri === getTodayHijriKey();
   const formatHour = (h: number) => `${h === 0 ? 12 : h > 12 ? h - 12 : h}:00 ${h < 12 ? 'صباحاً' : 'مساءً'}`;
 
@@ -89,11 +102,29 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
     <View
       style={[
         StyleSheet.absoluteFill,
-        { zIndex: 90, elevation: 24, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end', paddingTop: Math.max(36, insets.top + 8) },
+        {
+          zIndex: 90,
+          elevation: 24,
+          backgroundColor: 'rgba(0,0,0,0.55)',
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+          paddingTop: Math.max(36, insets.top + 8),
+        },
       ]}
     >
       <Pressable onPress={onClose} style={StyleSheet.absoluteFill} />
-      <View style={{ backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: Math.max(8, insets.bottom) }} className="flex-1 rounded-t-3xl border-t overflow-hidden">
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderTopColor: theme.border,
+          borderColor: theme.border,
+          paddingBottom: Math.max(8, insets.bottom),
+          width: '100%',
+          maxWidth: 640,
+          alignSelf: 'center',
+        }}
+        className="flex-1 rounded-t-3xl border-t border-x overflow-hidden"
+      >
         <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-5 py-3.5 border-b">
           <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center"><X size={18} color={theme.textPrimary} /></Pressable>
           <View className="items-end">
