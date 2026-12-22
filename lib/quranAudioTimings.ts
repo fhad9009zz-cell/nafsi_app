@@ -1,3 +1,4 @@
+import { getSurahMeta } from '@/lib/quranDb';
 import type { QuranReciterId } from '@/types/quran';
 
 export interface AyahTimingPoint {
@@ -21,6 +22,9 @@ export interface ReciterCatalogItem {
   mp3QuranServer?: string;
   everyAyahFolder?: string;
 }
+
+const MAX_LIVE_BUNDLE_BYTES = 20 * 1024 * 1024;
+const MAX_LIVE_BUNDLE_DURATION_SEC = 900;
 
 export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
   { id: 'Alafasy_128kbps', label: 'مشاري العفاسي', badge: 'ترتيل متواصل • آية بآية', qcomId: 7, mp3QuranReadId: 123, mp3QuranServer: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/', everyAyahFolder: 'Alafasy_128kbps' },
@@ -71,14 +75,26 @@ export function getEveryAyahUrl(
   return `https://everyayah.com/data/${meta.everyAyahFolder}/${sPad}${aPad}.mp3`;
 }
 
-function normalizeQcomAudioUrl(rawAudioUrl?: string): string | null {
-  if (!rawAudioUrl) return null;
-  if (rawAudioUrl.startsWith('//')) return `https:${rawAudioUrl}`;
-  if (rawAudioUrl.startsWith('http')) return rawAudioUrl;
-  return `https://verses.quran.com/${rawAudioUrl.replace(/^\/+/, '')}`;
+export function getEveryAyahMirrorUrl(
+  reciterId: QuranReciterId,
+  surah: number,
+  ayah: number
+): string | null {
+  const meta = getReciterMeta(reciterId);
+  if (!meta.everyAyahFolder) return null;
+  const sPad = String(surah).padStart(3, '0');
+  const aPad = String(ayah).padStart(3, '0');
+  return `https://www.everyayah.com/data/${meta.everyAyahFolder}/${sPad}${aPad}.mp3`;
 }
 
-async function fetchWithTimeout(url: string, ms = 4500): Promise<Response> {
+function normalizeQuranFoundationAudioUrl(rawAudioUrl?: string): string | null {
+  if (!rawAudioUrl) return null;
+  if (rawAudioUrl.startsWith('//')) return `https:${rawAudioUrl}`;
+  if (rawAudioUrl.startsWith('http://') || rawAudioUrl.startsWith('https://')) return rawAudioUrl;
+  return `https://verses.quran.foundation/${rawAudioUrl.replace(/^\/+/, '')}`;
+}
+
+async function fetchWithTimeout(url: string, ms = 4000): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => {
     try {
@@ -102,45 +118,55 @@ export async function getFallbackAyahAudioUrlAsync(
   failedUrl?: string
 ): Promise<string | null> {
   const meta = getReciterMeta(reciterId);
+  const primary = getEveryAyahUrl(reciterId, surah, ayah);
+  const mirror = getEveryAyahMirrorUrl(reciterId, surah, ayah);
 
-  if (meta.qcomId) {
+  // 1) Try Quran.com / verses.quran.foundation per-ayah endpoint when reciter has qcomId
+  if (meta.qcomId && (!failedUrl || !failedUrl.includes('verses.quran.foundation'))) {
     try {
       const res = await fetchWithTimeout(
         `https://api.quran.com/api/v4/recitations/${meta.qcomId}/by_ayah/${surah}:${ayah}`,
-        4000
+        3500
       );
       if (res.ok) {
         const data = (await res.json()) as {
           audio_files?: { url?: string }[];
         };
-        const qUrl = normalizeQcomAudioUrl(data.audio_files?.[0]?.url);
+        const qUrl = normalizeQuranFoundationAudioUrl(data.audio_files?.[0]?.url);
         if (qUrl && qUrl !== failedUrl) return qUrl;
       }
     } catch {}
   }
 
-  if (meta.everyAyahFolder) {
-    const sPad = String(surah).padStart(3, '0');
-    const aPad = String(ayah).padStart(3, '0');
-    const wwwUrl = `https://www.everyayah.com/data/${meta.everyAyahFolder}/${sPad}${aPad}.mp3`;
-    if (wwwUrl !== failedUrl) return wwwUrl;
+  // 2) Try EveryAyah mirror host
+  if (mirror && mirror !== failedUrl) {
+    return mirror;
   }
 
-  return null;
+  // 3) Retry primary EveryAyah URL if previous failure came from mirror or Quran Foundation
+  if (primary && primary !== failedUrl) {
+    return primary;
+  }
+
+  return primary ?? mirror;
 }
 
 async function fetchQcomSurahBundle(
   qcomId: number,
-  surah: number
+  surah: number,
+  allowLargeFiles: boolean
 ): Promise<SurahAudioBundle | null> {
   try {
+    const expectedAyahs = getSurahMeta(surah).ayahCount;
     const res = await fetchWithTimeout(
-      `https://api.quran.com/api/v4/chapter_recitations/${qcomId}/${surah}?segments=true`
+      `https://api.quran.com/api/v4/chapter_recitations/${qcomId}/${surah}?segments=true`,
+      4000
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {
       audio_file?: {
         audio_url?: string;
+        file_size?: number;
         timestamps?: {
           verse_key?: string;
           timestamp_from?: number;
@@ -148,7 +174,12 @@ async function fetchQcomSurahBundle(
         }[];
       };
     };
-    const url = normalizeQcomAudioUrl(data.audio_file?.audio_url);
+    const fileSize = typeof data.audio_file?.file_size === 'number' ? data.audio_file.file_size : 0;
+    if (!allowLargeFiles && fileSize > MAX_LIVE_BUNDLE_BYTES) {
+      return null;
+    }
+
+    const url = normalizeQuranFoundationAudioUrl(data.audio_file?.audio_url);
     const rawTs = data.audio_file?.timestamps;
     if (!url || !Array.isArray(rawTs) || rawTs.length === 0) return null;
 
@@ -170,54 +201,15 @@ async function fetchQcomSurahBundle(
         });
       }
     }
-    if (timings.length === 0) return null;
+    if (timings.length < expectedAyahs) return null;
     timings.sort((a, b) => a.ayah - b.ayah);
+
+    const totalSec = timings[timings.length - 1]?.endSec ?? 0;
+    if (!allowLargeFiles && totalSec > MAX_LIVE_BUNDLE_DURATION_SEC) {
+      return null;
+    }
+
     return { url, timings, isTimed: true };
-  } catch {
-    return null;
-  }
-}
-
-async function fetchMp3QuranSurahBundle(
-  readId: number,
-  server: string,
-  surah: number
-): Promise<SurahAudioBundle | null> {
-  const sPad = String(surah).padStart(3, '0');
-  const url = `${server}${sPad}.mp3`;
-  try {
-    const res = await fetchWithTimeout(
-      `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${readId}`
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      ayah?: number;
-      start_time?: number;
-      end_time?: number;
-    }[];
-    if (!Array.isArray(data) || data.length === 0) return null;
-    const timings: AyahTimingPoint[] = data
-      .filter(
-        (x) =>
-          typeof x.ayah === 'number' &&
-          x.ayah > 0 &&
-          typeof x.start_time === 'number' &&
-          typeof x.end_time === 'number' &&
-          x.end_time > x.start_time
-      )
-      .map((x) => ({
-        ayah: x.ayah!,
-        startSec: Math.max(0, x.start_time! / 1000),
-        endSec: Math.max(0, x.end_time! / 1000),
-      }))
-      .sort((a, b) => a.ayah - b.ayah);
-
-    if (timings.length === 0) return null;
-    return {
-      url,
-      timings,
-      isTimed: true,
-    };
   } catch {
     return null;
   }
@@ -225,31 +217,23 @@ async function fetchMp3QuranSurahBundle(
 
 export async function getSurahAudioBundle(
   reciterId: QuranReciterId,
-  surah: number
+  surah: number,
+  options?: { allowLargeFiles?: boolean }
 ): Promise<SurahAudioBundle | null> {
-  const key = `${reciterId}:${surah}`;
+  const allowLargeFiles = Boolean(options?.allowLargeFiles);
+  const key = `${reciterId}:${surah}:${allowLargeFiles ? 'full' : 'fast'}`;
   const cached = bundleCache.get(key);
   if (cached) return cached;
 
   const meta = getReciterMeta(reciterId);
 
+  // Never load huge untimed or 120MB+ mp3quran monolithic files during mobile live playback.
+  // Only allow Quran.com API chapter bundles when exact per-ayah timestamps exist AND file size is compact (<20MB / <=15m).
   if (meta.qcomId) {
-    const qcomBundle = await fetchQcomSurahBundle(meta.qcomId, surah);
+    const qcomBundle = await fetchQcomSurahBundle(meta.qcomId, surah, allowLargeFiles);
     if (qcomBundle?.isTimed) {
       setBoundedBundleCache(key, qcomBundle);
       return qcomBundle;
-    }
-  }
-
-  if (meta.mp3QuranReadId && meta.mp3QuranServer) {
-    const mp3qBundle = await fetchMp3QuranSurahBundle(
-      meta.mp3QuranReadId,
-      meta.mp3QuranServer,
-      surah
-    );
-    if (mp3qBundle?.isTimed) {
-      setBoundedBundleCache(key, mp3qBundle);
-      return mp3qBundle;
     }
   }
 
