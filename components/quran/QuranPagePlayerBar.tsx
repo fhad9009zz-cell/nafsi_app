@@ -73,6 +73,7 @@ let sleepSnapshot: SleepTimerSnapshot = {
 };
 let sleepIntervalId: ReturnType<typeof setInterval> | null = null;
 let sleepAudioUnsubscribe: (() => void) | null = null;
+let lastNotifiedWholeSec = -1;
 const sleepListeners = new Set<() => void>();
 
 function notifySleepListeners() {
@@ -93,6 +94,7 @@ function stopAudioTickWatcher() {
     sleepAudioUnsubscribe();
     sleepAudioUnsubscribe = null;
   }
+  lastNotifiedWholeSec = -1;
 }
 
 function clearSleepTimer() {
@@ -116,10 +118,31 @@ function expireSleepTimerIfDue(): boolean {
   return true;
 }
 
+function syncCountdownFromClock() {
+  if (expireSleepTimerIfDue()) return;
+  if (sleepSnapshot.sleepEndAtMs === null) return;
+  const sec = getRemainingSleepSeconds(sleepSnapshot.sleepEndAtMs) ?? 0;
+  if (sec !== lastNotifiedWholeSec) {
+    lastNotifiedWholeSec = sec;
+    notifySleepListeners();
+  }
+}
+
 function ensureAudioTickWatcher() {
   if (sleepAudioUnsubscribe !== null) return;
-  sleepAudioUnsubscribe = useQuranAudioStore.subscribe(() => {
-    expireSleepTimerIfDue();
+  // Driven directly by currentTimeSec updates emitted from native playbackStatusUpdate listener
+  sleepAudioUnsubscribe = useQuranAudioStore.subscribe((state, prevState) => {
+    if (expireSleepTimerIfDue()) return;
+    if (
+      sleepSnapshot.sleepEndAtMs !== null &&
+      state.currentTimeSec !== prevState.currentTimeSec
+    ) {
+      const sec = getRemainingSleepSeconds(sleepSnapshot.sleepEndAtMs) ?? 0;
+      if (sec !== lastNotifiedWholeSec) {
+        lastNotifiedWholeSec = sec;
+        notifySleepListeners();
+      }
+    }
   });
 }
 
@@ -135,9 +158,13 @@ function startSleepTimer(minutes: number) {
   const durationMs = minutes * 60 * 1000;
   const sleepEndAtMs = Date.now() + durationMs;
   sleepSnapshot = { sleepEndAtMs, selectedMinutes: minutes };
+  lastNotifiedWholeSec = getRemainingSleepSeconds(sleepEndAtMs) ?? 0;
   ensureAudioTickWatcher();
   sleepIntervalId = setInterval(() => {
-    expireSleepTimerIfDue();
+    // Keep foreground UI countdown responsive even when paused, while background playback relies on playbackStatusUpdate
+    if (AppState.currentState === 'active' || !useQuranAudioStore.getState().isPlaying) {
+      syncCountdownFromClock();
+    }
   }, 1000);
   notifySleepListeners();
 }
@@ -164,7 +191,7 @@ function formatRepeatBadge(val: number): string {
 
 function getReadableTextOnAccent(
   hex: string,
-  fallback: '#FFFFFF' | '#101413'
+  fallback: '#FFFFFF' | '#101413',
 ): '#FFFFFF' | '#101413' {
   const clean = hex.replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
@@ -215,7 +242,7 @@ export function QuranPagePlayerBar({
   const [rangeEnd, setRangeEnd] = useState<number>(1);
   const [sleepState, setSleepState] = useState<SleepTimerSnapshot>(() => sleepSnapshot);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(() =>
-    getRemainingSleepSeconds(sleepSnapshot.sleepEndAtMs)
+    getRemainingSleepSeconds(sleepSnapshot.sleepEndAtMs),
   );
 
   const reciter = getReciterMeta(storedReciterId);
@@ -236,11 +263,11 @@ export function QuranPagePlayerBar({
   useEffect(() => {
     const initialStart = Math.min(
       maxSurahAyah,
-      Math.max(minSurahAyah, selectedAyah?.ayah ?? defaultPageMinAyah)
+      Math.max(minSurahAyah, selectedAyah?.ayah ?? defaultPageMinAyah),
     );
     const initialEnd = Math.min(
       maxSurahAyah,
-      Math.max(initialStart, defaultPageMaxAyah)
+      Math.max(initialStart, defaultPageMaxAyah),
     );
     setRangeStart(initialStart);
     setRangeEnd(initialEnd);
@@ -265,31 +292,20 @@ export function QuranPagePlayerBar({
     }
 
     ensureAudioTickWatcher();
-
-    const syncTick = () => {
-      if (expireSleepTimerIfDue()) return;
+    if (!expireSleepTimerIfDue()) {
       setSleepRemainingSec(getRemainingSleepSeconds(sleepState.sleepEndAtMs));
-    };
+    }
 
-    syncTick();
-    const intervalId = setInterval(syncTick, 1000);
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        syncTick();
+        syncCountdownFromClock();
       }
     });
 
     return () => {
-      clearInterval(intervalId);
       appStateSub.remove();
     };
   }, [sleepState.sleepEndAtMs]);
-
-  useEffect(() => {
-    if (sleepState.sleepEndAtMs === null) return;
-    if (expireSleepTimerIfDue()) return;
-    setSleepRemainingSec(getRemainingSleepSeconds(sleepState.sleepEndAtMs));
-  }, [sleepState.sleepEndAtMs, currentTimeSec, isPlaying, activeAyah?.surah, activeAyah?.ayah]);
 
   const handleMainButton = () => {
     if (isActive) {
@@ -515,7 +531,7 @@ export function QuranPagePlayerBar({
         </Text>
       ) : null}
 
-      {/* نافذة التبديل السريع للقارئ (دون تكرار خيارات الإعدادات) */}
+      {/* نافذة التبديل السريع للقارئ */}
       <Modal
         visible={pickerOpen}
         transparent
@@ -524,11 +540,11 @@ export function QuranPagePlayerBar({
       >
         <Pressable
           onPress={() => setPickerOpen(false)}
-          className="flex-1 bg-black/50 justify-center px-6"
+          className="flex-1 bg-black/50 justify-center items-center px-6"
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{ backgroundColor: paperSurface }}
+            style={{ backgroundColor: paperSurface, width: '100%', maxWidth: 480, alignSelf: 'center' }}
             className="rounded-3xl p-4 gap-2"
           >
             <View className="flex-row items-center justify-between mb-1">
@@ -588,11 +604,11 @@ export function QuranPagePlayerBar({
       >
         <Pressable
           onPress={() => setHifzOpen(false)}
-          className="flex-1 bg-black/50 justify-center px-6"
+          className="flex-1 bg-black/50 justify-center items-center px-6"
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{ backgroundColor: paperSurface }}
+            style={{ backgroundColor: paperSurface, width: '100%', maxWidth: 480, alignSelf: 'center' }}
             className="rounded-3xl p-4 gap-3"
           >
             <View className="flex-row items-center justify-between">
@@ -830,11 +846,11 @@ export function QuranPagePlayerBar({
       >
         <Pressable
           onPress={() => setSleepOpen(false)}
-          className="flex-1 bg-black/50 justify-center px-6"
+          className="flex-1 bg-black/50 justify-center items-center px-6"
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{ backgroundColor: paperSurface }}
+            style={{ backgroundColor: paperSurface, width: '100%', maxWidth: 480, alignSelf: 'center' }}
             className="rounded-3xl p-4 gap-3"
           >
             <View className="flex-row items-center justify-between">
