@@ -6,6 +6,8 @@ import * as Sharing from 'expo-sharing';
 import type { NafsiBackupPayload as BaseNafsiBackupPayload } from '@/lib/localBackupTypes';
 import { resetPrayerPromptDbSync, savePrayerLogSync } from '@/lib/prayerPromptDb';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+import { clearOfflineAudioCacheAsync, requestCancelSurahDownload } from '@/lib/quranAudioCache';
+import { clearExtraTafsirCacheAsync } from '@/lib/quranDb';
 import { resetWirdPlannerToFreshAsync } from '@/lib/quranPlannerDb';
 import { useAppPrefsStore } from '@/store/useAppPrefsStore';
 import { useDhikrStore } from '@/store/useDhikrStore';
@@ -277,7 +279,29 @@ export async function importLocalBackupAsync(passphrase?: string): Promise<Nafsi
 
 export async function resetAllLocalUserDataAsync(): Promise<void> {
   const today = formatGregorianDateKey(new Date());
+  requestCancelSurahDownload();
   resetPrayerPromptDbSync();
+
+  await Promise.allSettled([
+    clearOfflineAudioCacheAsync(),
+    clearExtraTafsirCacheAsync(),
+    resetWirdPlannerToFreshAsync(),
+  ]);
+
+  const existingKeys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
+  const keysToRemove = Array.from(
+    new Set<string>([
+      ...existingKeys,
+      'nafsi_answered_prompts_v1',
+      'nafsi-salafi-tafsir-v1',
+      ...PROGRESS_STORAGE_KEYS,
+    ])
+  );
+  if (keysToRemove.length > 0) {
+    await AsyncStorage.multiRemove(keysToRemove).catch(() => {});
+  }
+  await AsyncStorage.clear().catch(() => {});
+
   usePrayerStreakStore.getState().resetAllStreakState();
   useNafsiStore.setState({ selectedCityId: 'riyadh', characterGender: 'male', completedWindowsByDate: {}, completedSunanByDate: {}, shareGoodCount: 0, muhasabahCount: 0, customGlbUrl: '', lastActivityFeedback: null, lastActiveDateKey: today });
   useDhikrStore.setState({ totalTasbeehCount: 0, afterPrayerRotationIndex: 0, leftForAllahCount: 0, lastLeftForAllahDate: null, completedPresetIdsToday: [], lastCompletedDateKey: today });
@@ -288,11 +312,6 @@ export async function resetAllLocalUserDataAsync(): Promise<void> {
   useTravelStore.setState({ homeCoords: null, lastDistanceKm: 0, stayIntent: 'unknown' });
   useAppPrefsStore.getState().resetPrefsToDefaults();
   useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true });
-  await Promise.all([
-    AsyncStorage.removeItem('nafsi_answered_prompts_v1').catch(() => {}),
-    ...PROGRESS_STORAGE_KEYS.map((key) => AsyncStorage.removeItem(key).catch(() => {})),
-  ]);
-  await resetWirdPlannerToFreshAsync();
 }
 
 export const wipeAllUserData = resetAllLocalUserDataAsync;
