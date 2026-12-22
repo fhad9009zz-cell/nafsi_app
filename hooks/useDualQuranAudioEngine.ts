@@ -10,6 +10,21 @@ import { getAyahNeighbor, getSurahAyahs } from '@/lib/quranDb';
 import { stopExternalAudioPreview, useQuranAudioStore } from '@/store/useQuranAudioStore';
 import type { QuranReciterId } from '@/types/quran';
 
+function getStandbyTargetAyah(
+  surahAyahs: EngineRuntime['surahAyahs'],
+  curAyahNum: number,
+  state: ReturnType<typeof useQuranAudioStore.getState>
+) {
+  if (state.mode === 'single_ayah') return undefined;
+  if (state.mode === 'hifz_loop' && state.loopStartAyah !== null && state.loopEndAyah !== null) {
+    if (curAyahNum >= state.loopEndAyah && state.repeatDone + 1 < state.repeatTarget) {
+      return surahAyahs.find((a) => a.ayah === state.loopStartAyah);
+    }
+    return surahAyahs.find((a) => a.ayah === curAyahNum + 1);
+  }
+  return surahAyahs.find((a) => a.ayah === curAyahNum + 1);
+}
+
 export function useDualQuranAudioEngine() {
   const player0 = useAudioPlayer(null, { updateInterval: 50, keepAudioSessionActive: true, preferredForwardBufferDuration: 25 });
   const player1 = useAudioPlayer(null, { updateInterval: 50, keepAudioSessionActive: true, preferredForwardBufferDuration: 25 });
@@ -166,10 +181,11 @@ export function useDualQuranAudioEngine() {
       p.play();
       store.syncHostState({ isActive: true, isLoading: false, isFullSurahMode: false, activeAyah: ayahObj, currentTimeSec: 0, errorMsg: null });
       updateAudioLockScreen(rt, p, ayahObj, reciterId);
-      const nextObj = rt.surahAyahs.find((a) => a.ayah === ayahObj.ayah + 1);
-      if (nextObj && store.mode !== 'single_ayah') {
+      const latestStore = useQuranAudioStore.getState();
+      const nextObj = getStandbyTargetAyah(rt.surahAyahs, ayahObj.ayah, latestStore);
+      if (nextObj) {
         triggerStandby(mySeq, otherSlot, targetSurah, nextObj.ayah, reciterId);
-      } else if (!nextObj && store.mode === 'continuous' && targetSurah < 114) {
+      } else if (latestStore.mode === 'continuous' && targetSurah < 114 && !rt.surahAyahs.some((a) => a.ayah === ayahObj.ayah + 1)) {
         void prefetchAyahAudioAsync(reciterId, targetSurah + 1, 1).catch(() => {});
       }
     } catch { if (rt.sessionSeq === mySeq) store.syncHostState({ isLoading: false, isPlaying: false, errorMsg: 'تعذر تشغيل التلاوة.' }); }
@@ -177,38 +193,139 @@ export function useDualQuranAudioEngine() {
   };
 
   const executeSkip = async (delta: 1 | -1) => {
-    const st = useQuranAudioStore.getState(); const curr = st.activeAyah; if (!st.isActive || !curr) return;
-    clearGap(); const mySeq = ++rtRef.current.sessionSeq; const rt = rtRef.current; const curSlot = rt.activeSlot; const p = curSlot === 0 ? player0 : player1;
-    let nb = rt.surah === curr.surah && rt.surahAyahs.length > 0 ? rt.surahAyahs.find((a) => a.ayah === curr.ayah + delta) ?? null : null;
-    if (!nb) { nb = await getAyahNeighbor(curr.surah, curr.ayah, delta); if (rt.sessionSeq !== mySeq || !useQuranAudioStore.getState().isActive) return; }
-    if (!nb) return;
-    if (st.mode === 'single_ayah') { await executePlay(nb.surah, nb.ayah, st.reciterId, rt.playbackRate || 1, true); return; }
-    if (rt.bundle?.isTimed && !rt.isEveryAyahFallback && rt.loadedUrl === rt.bundle.url && nb.surah === rt.surah) {
-      const tm = rt.bundle.timings.find((t) => t.ayah === nb.ayah);
-      if (tm) {
-        rt.expectedStartSec = tm.startSec; rt.expectedEndSec = tm.endSec; rt.hasEnteredRange = nb.ayah === 1; rt.wasPlaying = true; rt.playSeq += 1; rt.playStartedAtMs = Date.now(); rt.pendingSeekSec = null;
-        st.syncHostState({ activeAyah: nb, isLoading: false, isPlaying: true, errorMsg: null });
-        updateAudioLockScreen(rt, p, nb, st.reciterId);
-        const skipMargin = getReciterMeta(st.reciterId).qcomId ? 0.45 : 0.85;
-        await p.seekTo(nb.ayah === 1 ? 0 : Math.max(0, tm.startSec - skipMargin));
-        if (rt.sessionSeq === mySeq && useQuranAudioStore.getState().isActive) try { rt.playStartedAtMs = Date.now(); applyPlayerPlaybackRate(p, rt.playbackRate || 1); p.play(); } catch {}
+    const st = useQuranAudioStore.getState();
+    const curr = st.activeAyah;
+    if (!st.isActive || !curr) return;
+    clearGap();
+    const rt = rtRef.current;
+    const mySeq = ++rt.sessionSeq;
+    const curSlot = rt.activeSlot;
+    const p = curSlot === 0 ? player0 : player1;
+    rt.advancing = true;
+
+    try {
+      let nb =
+        rt.surah === curr.surah && rt.surahAyahs.length > 0
+          ? rt.surahAyahs.find((a) => a.ayah === curr.ayah + delta) ?? null
+          : null;
+      if (!nb) {
+        st.syncHostState({ isLoading: true, errorMsg: null });
+        nb = await getAyahNeighbor(curr.surah, curr.ayah, delta);
+        if (rt.sessionSeq !== mySeq || !useQuranAudioStore.getState().isActive) return;
+      }
+      if (!nb) {
+        st.syncHostState({ isLoading: false });
         return;
       }
+
+      const latestStore = useQuranAudioStore.getState();
+      const hifzPatch: Partial<ReturnType<typeof useQuranAudioStore.getState>> =
+        latestStore.mode === 'hifz_loop' &&
+        (nb.surah !== curr.surah ||
+          (latestStore.loopStartAyah !== null &&
+            latestStore.loopEndAyah !== null &&
+            latestStore.loopStartAyah === latestStore.loopEndAyah &&
+            nb.ayah !== latestStore.loopStartAyah))
+          ? { loopStartAyah: nb.ayah, loopEndAyah: nb.ayah, repeatDone: 0 }
+          : latestStore.mode === 'single_ayah'
+            ? { loopStartAyah: nb.ayah, loopEndAyah: nb.ayah }
+            : {};
+
+      if (latestStore.mode === 'single_ayah') {
+        st.syncHostState({ activeAyah: nb, isLoading: true, errorMsg: null, ...hifzPatch });
+        await executePlay(nb.surah, nb.ayah, latestStore.reciterId, rt.playbackRate || 1, true);
+        return;
+      }
+
+      if (rt.bundle?.isTimed && !rt.isEveryAyahFallback && rt.loadedUrl === rt.bundle.url && nb.surah === rt.surah) {
+        const tm = rt.bundle.timings.find((t) => t.ayah === nb.ayah);
+        if (tm) {
+          rt.expectedStartSec = tm.startSec;
+          rt.expectedEndSec = tm.endSec;
+          rt.hasEnteredRange = false;
+          rt.wasPlaying = true;
+          rt.playSeq += 1;
+          rt.playStartedAtMs = Date.now();
+          rt.pendingSeekSec = null;
+          rt.lastSyncedClockSec = -1;
+          rateAppliedPlaySeqRef.current = -1;
+          st.syncHostState({ activeAyah: nb, isLoading: false, isPlaying: true, errorMsg: null, ...hifzPatch });
+          updateAudioLockScreen(rt, p, nb, latestStore.reciterId);
+          const skipMargin = getReciterMeta(latestStore.reciterId).qcomId ? 0.45 : 0.85;
+          await p.seekTo(nb.ayah === 1 ? 0 : Math.max(0, tm.startSec - skipMargin));
+          if (rt.sessionSeq === mySeq && useQuranAudioStore.getState().isActive) {
+            rt.hasEnteredRange = nb.ayah === 1;
+            rt.playStartedAtMs = Date.now();
+            try {
+              applyPlayerPlaybackRate(p, rt.playbackRate || 1);
+              p.play();
+            } catch {}
+          }
+          return;
+        }
+      }
+
+      if (
+        rt.isEveryAyahFallback &&
+        rt.preloaded &&
+        rt.preloaded.surah === nb.surah &&
+        rt.preloaded.ayah === nb.ayah &&
+        rt.preloaded.slot !== curSlot
+      ) {
+        const pre = rt.preloaded;
+        const np = pre.slot === 0 ? player0 : player1;
+        rt.activeSlot = pre.slot;
+        rt.preloaded = null;
+        rt.wasPlaying = false;
+        rt.hasEnteredRange = false;
+        rt.expectedStartSec = 0;
+        rt.expectedEndSec = 99999;
+        rt.pendingSeekSec = null;
+        rt.lastSyncedClockSec = -1;
+        rt.loadedUrl = pre.uri;
+        rt.playSeq += 1;
+        rt.playStartedAtMs = Date.now();
+        rateAppliedPlaySeqRef.current = -1;
+        standbyAppliedRateKeyRef.current = '';
+        standbyRequestedSeqRef.current = -1;
+        setActiveSlot(pre.slot);
+        st.syncHostState({
+          activeAyah: nb,
+          isLoading: false,
+          isPlaying: true,
+          currentTimeSec: 0,
+          errorMsg: null,
+          ...hifzPatch,
+        });
+        try {
+          applyPlayerPlaybackRate(np, rt.playbackRate || 1);
+          np.play();
+        } catch {}
+        setTimeout(() => {
+          if (rt.sessionSeq === mySeq && rt.activeSlot !== curSlot) {
+            try { (curSlot === 0 ? player0 : player1).pause(); } catch {}
+          }
+        }, 35);
+        updateAudioLockScreen(rt, np, nb, latestStore.reciterId);
+        const afterSyncStore = useQuranAudioStore.getState();
+        const aft = getStandbyTargetAyah(rt.surahAyahs, nb.ayah, afterSyncStore);
+        if (aft) {
+          triggerStandby(mySeq, curSlot, nb.surah, aft.ayah, afterSyncStore.reciterId);
+        } else if (
+          afterSyncStore.mode === 'continuous' &&
+          nb.surah < 114 &&
+          !rt.surahAyahs.some((a) => a.ayah === nb.ayah + 1)
+        ) {
+          void prefetchAyahAudioAsync(afterSyncStore.reciterId, nb.surah + 1, 1).catch(() => {});
+        }
+        return;
+      }
+
+      st.syncHostState({ activeAyah: nb, isLoading: true, errorMsg: null, ...hifzPatch });
+      await executePlay(nb.surah, nb.ayah, latestStore.reciterId, rt.playbackRate || 1, false);
+    } finally {
+      if (rt.sessionSeq === mySeq) rt.advancing = false;
     }
-    if (delta === 1 && rt.isEveryAyahFallback && rt.preloaded && rt.preloaded.surah === nb.surah && rt.preloaded.ayah === nb.ayah && rt.preloaded.slot !== curSlot) {
-      const pre = rt.preloaded; const np = pre.slot === 0 ? player0 : player1;
-      rt.activeSlot = pre.slot; rt.preloaded = null; rt.wasPlaying = false; rt.hasEnteredRange = false;
-      rt.loadedUrl = pre.uri; rt.playSeq += 1; rt.playStartedAtMs = Date.now();
-      setActiveSlot(pre.slot);
-      st.syncHostState({ activeAyah: nb, isLoading: false, isPlaying: true, errorMsg: null });
-      try { applyPlayerPlaybackRate(np, rt.playbackRate || 1); np.play(); } catch {}
-      setTimeout(() => { if (rt.sessionSeq === mySeq && rt.activeSlot !== curSlot) try { (curSlot === 0 ? player0 : player1).pause(); } catch {} }, 35);
-      updateAudioLockScreen(rt, np, nb, st.reciterId);
-      const aft = rt.surahAyahs.find((a) => a.ayah === nb.ayah + 1);
-      if (aft) triggerStandby(mySeq, curSlot, nb.surah, aft.ayah, st.reciterId);
-      return;
-    }
-    st.syncHostState({ activeAyah: nb, isLoading: true }); await executePlay(nb.surah, nb.ayah, st.reciterId, rt.playbackRate || 1, false);
   };
 
   useEffect(() => {
@@ -259,7 +376,9 @@ export function useDualQuranAudioEngine() {
     const standbyP = otherSlot === 0 ? player0 : player1;
     const standbySt = otherSlot === 0 ? status0 : status1;
 
-    if (state.isActive && !rt.isPausedForGap && st.playing !== state.isPlaying) state.syncHostState({ isPlaying: st.playing });
+    if (state.isActive && !rt.isPausedForGap && st.playing !== state.isPlaying && (st.playing || !st.isLoaded || st.isBuffering)) {
+      state.syncHostState({ isPlaying: st.playing });
+    }
     if (state.isActive && st.isLoaded) {
       const wholeSec = Math.floor(Math.max(0, st.currentTime || 0));
       const wholeDur = Math.floor(Math.max(0, st.duration || 0));
@@ -282,7 +401,7 @@ export function useDualQuranAudioEngine() {
           applyPlayerPlaybackRate(standbyP, rt.playbackRate || 1);
         }
       } else if (!rt.preloaded && st.playing && standbyRequestedSeqRef.current !== rt.playSeq && state.activeAyah) {
-        const nextObj = rt.surah === state.activeAyah.surah ? rt.surahAyahs.find((a) => a.ayah === state.activeAyah!.ayah + 1) : undefined;
+        const nextObj = rt.surah === state.activeAyah.surah ? getStandbyTargetAyah(rt.surahAyahs, state.activeAyah.ayah, state) : undefined;
         if (nextObj) triggerStandby(rt.sessionSeq, otherSlot, state.activeAyah.surah, nextObj.ayah, state.reciterId);
       }
     }
