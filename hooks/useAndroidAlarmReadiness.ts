@@ -7,7 +7,6 @@ import {
   getNativeAdhanDiagnosticsAsync,
   openNativeBatterySettingsAsync,
   openNativeFullScreenSettingsAsync,
-  openNativeOverlaySettingsAsync,
   requestNativeAdhanPermissionsAsync,
 } from '@/modules/nafsi-adhan-alarm';
 
@@ -91,7 +90,7 @@ async function fetchSharedReadinessSnapshot(forceFresh = false): Promise<Readine
       exactAlarmGranted: exactOk || (Platform.OS === 'android' && diag.available && diag.exactAlarmGranted),
       batteryOptimizationIgnored: diag.available ? diag.batteryOptimizationIgnored : Platform.OS !== 'android',
       fullScreenIntentGranted: diag.available ? diag.fullScreenIntentGranted : true,
-      overlayGranted: diag.available ? Boolean(diag.overlayGranted) : Platform.OS !== 'android',
+      overlayGranted: true,
       alarmVolume: diag.alarmVolume,
       alarmMaxVolume: Math.max(1, diag.alarmMaxVolume),
       dndFilter: diag.dndFilter,
@@ -113,7 +112,7 @@ export function useAndroidAlarmReadiness() {
   const [exactAlarmGranted, setExactAlarmGranted] = useState(Platform.OS !== 'android');
   const [batteryOptimizationIgnored, setBatteryOptimizationIgnored] = useState(Platform.OS !== 'android');
   const [fullScreenIntentGranted, setFullScreenIntentGranted] = useState(true);
-  const [overlayGranted, setOverlayGranted] = useState(Platform.OS !== 'android');
+  const [overlayGranted, setOverlayGranted] = useState(true);
   const [alarmVolume, setAlarmVolume] = useState(1);
   const [alarmMaxVolume, setAlarmMaxVolume] = useState(1);
   const [dndFilter, setDndFilter] = useState(1);
@@ -141,7 +140,7 @@ export function useAndroidAlarmReadiness() {
       setExactAlarmGranted(snap.exactAlarmGranted);
       setBatteryOptimizationIgnored(snap.batteryOptimizationIgnored);
       setFullScreenIntentGranted(snap.fullScreenIntentGranted);
-      setOverlayGranted(snap.overlayGranted);
+      setOverlayGranted(true);
       setAlarmVolume(snap.alarmVolume);
       setAlarmMaxVolume(snap.alarmMaxVolume);
       setDndFilter(snap.dndFilter);
@@ -239,13 +238,7 @@ export function useAndroidAlarmReadiness() {
     }
   }, []);
 
-  const openOverlaySettings = useCallback(async () => {
-    if (Platform.OS !== 'android') return;
-    if (!(await openNativeOverlaySettingsAsync())) {
-      try { await IntentLauncher.startActivityAsync('android.settings.action.MANAGE_OVERLAY_PERMISSION', { data: 'package:app.nafsi.serenity' }); }
-      catch { await Linking.openSettings(); }
-    }
-  }, []);
+  const openOverlaySettings = useCallback(async () => {}, []);
 
   const openFullScreenIntentSettings = useCallback(async () => {
     if (Platform.OS !== 'android') return;
