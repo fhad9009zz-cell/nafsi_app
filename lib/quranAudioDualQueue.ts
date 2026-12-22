@@ -80,10 +80,23 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
 
 let netCacheMs = 0; let netCacheVal = true;
 export async function isAudioNetOnlineAsync(): Promise<boolean> {
-  if (Platform.OS === 'web') return true;
+  if (Platform.OS === "web") return true;
   if (Date.now() - netCacheMs < 8000) return netCacheVal;
-  try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 1800); const r = await fetch('https://cdn.mp3quran.net/audio/yasser-dosari/r1/001.mp3', { method: 'HEAD', signal: c.signal }); clearTimeout(t); netCacheVal = r.ok; } catch { netCacheVal = false; }
-  netCacheMs = Date.now(); return netCacheVal;
+  try {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 2500);
+    const r = await fetch("https://everyayah.com", {
+      method: "GET",
+      headers: { Range: "bytes=0-15" },
+      signal: c.signal,
+    });
+    clearTimeout(t);
+    netCacheVal = r.status === 200 || r.status === 206 || r.ok;
+  } catch {
+    netCacheVal = false;
+  }
+  netCacheMs = Date.now();
+  return netCacheVal;
 }
 
 export function clearAudioLockScreen(rt: EngineRuntime, player: AudioPlayer) {
