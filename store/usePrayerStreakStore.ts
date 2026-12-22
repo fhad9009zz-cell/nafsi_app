@@ -71,10 +71,23 @@ export function computePendingQadaPrayers(p: {
 }): PendingQadaEntry[] {
   const out: PendingQadaEntry[] = [];
   const beforeFajrToday = typeof p.todayFajrMs === 'number' && p.nowMs < p.todayFajrMs;
+  const latestPreviousExcuseDateKey = p.isExcuseMode
+    ? Object.keys(p.excuseDates)
+        .filter((k) => Boolean(p.excuseDates[k]) && /^\d{4}-\d{2}-\d{2}$/.test(k) && k < p.todayKey)
+        .sort()
+        .pop() ?? null
+    : null;
+
   if (p.trackingStartDateKey) {
     for (let d = 14; d >= 1; d--) {
       const dk = shiftPrayerDateKey(p.todayKey, -d);
-      if (dk < p.trackingStartDateKey || p.excuseDates[dk]) continue;
+      const isExcusedDate =
+        Boolean(p.excuseDates[dk]) ||
+        (p.isExcuseMode &&
+          latestPreviousExcuseDateKey !== null &&
+          dk >= latestPreviousExcuseDateKey &&
+          dk <= p.todayKey);
+      if (dk < p.trackingStartDateKey || isExcusedDate) continue;
       for (const k of FIVE_PRAYER_KEYS) {
         if (dk === p.trackingStartDateKey && p.preInstallSkippedPrayers?.[k]) continue;
         if (d === 1 && beforeFajrToday && k === 'isha') continue;
