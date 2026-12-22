@@ -3,7 +3,7 @@
     "name": "صحبة القرآن",
     "slug": "nafsi",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "nafsi",
     "userInterfaceStyle": "automatic",
@@ -15,7 +15,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSUserNotificationsUsageDescription": "لإرسال تنبيهات مواقيت الصلاة والأذكار مع صوت الأذان في أوقاتها.",
-        "NSLocationWhenInUseUsageDescription": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة بدقة.",
+        "NSLocationWhenInUseUsageDescription": "يستخدم التطبيق موقعك عند طلبك لحساب مواقيت الصلاة واتجاه القبلة بدقة في مدينتك.",
         "NSFaceIDUsageDescription": "لقفل الأقسام الحساسة وسجل المحاسبة السري.",
         "NSAlarmKitUsageDescription": "يُستخدم لتنبيهك بمواقيت الصلاة والأذان في وقتها الدقيق."
       },
@@ -129,7 +129,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "لتحديد إحداثيات مدينتك لمرة واحدة لحساب مواقيت الصلاة.",
+          "locationWhenInUsePermission": "يستخدم التطبيق موقعك عند طلبك لحساب مواقيت الصلاة واتجاه القبلة بدقة في مدينتك.",
           "isAndroidBackgroundLocationEnabled": false
         }
       ],

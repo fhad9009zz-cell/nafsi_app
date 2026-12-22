@@ -26,9 +26,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNafsiTheme } from '@/constants/theme';
 
 type ZakahTab = 'wealth' | 'fitr';
+type NisabStandard = 'silver' | 'gold';
 type FitrStandard = 'ibn_baz' | 'uthaymeen';
 
 const GOLD_NISAB_GRAMS = 85;
+const SILVER_NISAB_GRAMS = 595;
 const ZAKAH_RATE = 0.025;
 const SA_KG_IBN_BAZ = 3;
 const SA_KG_UTHAYMEEN = 2.04;
@@ -92,14 +94,17 @@ export default function ZakahScreen() {
 
   const [activeTab, setActiveTab] = useState<ZakahTab>('wealth');
 
-  // Wealth & Gold state
+  // Wealth & Gold/Silver Nisab state
+  const [nisabStandard, setNisabStandard] = useState<NisabStandard>('silver');
   const [cashStr, setCashStr] = useState('');
   const [tradeGoodsStr, setTradeGoodsStr] = useState('');
   const [stocksStr, setStocksStr] = useState('');
+  const [dueDebtsStr, setDueDebtsStr] = useState('');
   const [gold24Str, setGold24Str] = useState('');
   const [gold21Str, setGold21Str] = useState('');
   const [gold18Str, setGold18Str] = useState('');
   const [goldPrice24Str, setGoldPrice24Str] = useState('437');
+  const [silverPriceStr, setSilverPriceStr] = useState('5.1');
 
   // Zakat al-Fitr state
   const [familyMembersStr, setFamilyMembersStr] = useState('1');
@@ -109,36 +114,60 @@ export default function ZakahScreen() {
     const cash = parseLocalizedNumber(cashStr);
     const tradeGoods = parseLocalizedNumber(tradeGoodsStr);
     const stocks = parseLocalizedNumber(stocksStr);
+    const dueDebts = parseLocalizedNumber(dueDebtsStr);
     const g24 = parseLocalizedNumber(gold24Str);
     const g21 = parseLocalizedNumber(gold21Str);
     const g18 = parseLocalizedNumber(gold18Str);
     const goldPrice24 = parseLocalizedNumber(goldPrice24Str);
+    const silverPrice = parseLocalizedNumber(silverPriceStr);
 
     const pureGoldGrams = g24 + g21 * (21 / 24) + g18 * (18 / 24);
     const goldValue = goldPrice24 > 0 ? pureGoldGrams * goldPrice24 : 0;
-    const totalWealth = cash + tradeGoods + stocks + goldValue;
-    const nisabValue = goldPrice24 > 0 ? GOLD_NISAB_GRAMS * goldPrice24 : 0;
+    const grossWealth = cash + tradeGoods + stocks + goldValue;
+    const netWealth = Math.max(0, grossWealth - dueDebts);
+
+    const goldNisabValue = goldPrice24 > 0 ? GOLD_NISAB_GRAMS * goldPrice24 : 0;
+    const silverNisabValue = silverPrice > 0 ? SILVER_NISAB_GRAMS * silverPrice : 0;
+
+    // Pure gold held alone (with no cash/trade/stocks) has a Shar'i nisab of 85g gold
+    const isPureGoldOnly =
+      pureGoldGrams > 0 && cash === 0 && tradeGoods === 0 && stocks === 0;
+    const effectiveStandard: NisabStandard =
+      isPureGoldOnly && nisabStandard === 'silver' ? 'gold' : nisabStandard;
+    const nisabValue = effectiveStandard === 'silver' ? silverNisabValue : goldNisabValue;
 
     const hasAnyAsset = cash > 0 || tradeGoods > 0 || stocks > 0 || pureGoldGrams > 0;
-    const reachedByMoney = nisabValue > 0 && totalWealth >= nisabValue;
-    const reachedByGoldWeightOnly = nisabValue === 0 && pureGoldGrams >= GOLD_NISAB_GRAMS;
+    const reachedByMoney = nisabValue > 0 && netWealth >= nisabValue;
+    const reachedByGoldWeightOnly =
+      effectiveStandard === 'gold' &&
+      nisabValue === 0 &&
+      dueDebts === 0 &&
+      pureGoldGrams >= GOLD_NISAB_GRAMS;
     const isNisabReached = reachedByMoney || reachedByGoldWeightOnly;
 
-    const zakahMoney = reachedByMoney ? totalWealth * ZAKAH_RATE : 0;
+    const zakahMoney = reachedByMoney ? netWealth * ZAKAH_RATE : 0;
     const zakahGoldGramsOnly = reachedByGoldWeightOnly ? pureGoldGrams * ZAKAH_RATE : 0;
-    const remainingToNisab = nisabValue > 0 && totalWealth < nisabValue ? nisabValue - totalWealth : 0;
+    const remainingToNisab =
+      nisabValue > 0 && netWealth < nisabValue ? nisabValue - netWealth : 0;
     const progressPct =
-      nisabValue > 0 ? Math.min(100, Math.round((totalWealth / nisabValue) * 100)) : 0;
+      nisabValue > 0 ? Math.min(100, Math.round((netWealth / nisabValue) * 100)) : 0;
 
     return {
       cash,
       tradeGoods,
       stocks,
+      dueDebts,
       pureGoldGrams,
       goldValue,
       goldPrice24,
-      totalWealth,
+      silverPrice,
+      grossWealth,
+      netWealth,
+      goldNisabValue,
+      silverNisabValue,
       nisabValue,
+      isPureGoldOnly,
+      effectiveStandard,
       hasAnyAsset,
       reachedByMoney,
       reachedByGoldWeightOnly,
@@ -148,7 +177,18 @@ export default function ZakahScreen() {
       remainingToNisab,
       progressPct,
     };
-  }, [cashStr, tradeGoodsStr, stocksStr, gold24Str, gold21Str, gold18Str, goldPrice24Str]);
+  }, [
+    nisabStandard,
+    cashStr,
+    tradeGoodsStr,
+    stocksStr,
+    dueDebtsStr,
+    gold24Str,
+    gold21Str,
+    gold18Str,
+    goldPrice24Str,
+    silverPriceStr,
+  ]);
 
   const familyMembersCount = useMemo(() => {
     const parsed = Math.floor(parseLocalizedNumber(familyMembersStr));
@@ -174,6 +214,7 @@ export default function ZakahScreen() {
     setCashStr('');
     setTradeGoodsStr('');
     setStocksStr('');
+    setDueDebtsStr('');
     setGold24Str('');
     setGold21Str('');
     setGold18Str('');
@@ -305,11 +346,11 @@ export default function ZakahScreen() {
                         ? 'أدخل أصولك لحساب النصاب والزكاة فوراً'
                         : wealthCalc.isNisabReached
                           ? 'بلغ المال النصاب — الزكاة واجبة (2.5%)'
-                          : 'لم يبلغ المال النصاب الشرعي بعد'}
+                          : 'لم يبلغ صافي المال النصاب الشرعي بعد'}
                     </Text>
                   </View>
 
-                  {wealthCalc.hasAnyAsset ? (
+                  {wealthCalc.hasAnyAsset || wealthCalc.dueDebts > 0 ? (
                     <Pressable
                       onPress={handleResetWealth}
                       style={{
@@ -368,10 +409,10 @@ export default function ZakahScreen() {
                         className="flex-1 rounded-2xl border p-2.5"
                       >
                         <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold text-right">
-                          إجمالي الوعاء الزكوي
+                          صافي الوعاء الزكوي
                         </Text>
                         <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right mt-0.5">
-                          {formatAmount(wealthCalc.totalWealth)}
+                          {formatAmount(wealthCalc.netWealth)}
                         </Text>
                       </View>
 
@@ -380,13 +421,27 @@ export default function ZakahScreen() {
                         className="flex-1 rounded-2xl border p-2.5"
                       >
                         <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold text-right">
-                          النصاب (85 جم عيار 24)
+                          {wealthCalc.effectiveStandard === 'silver'
+                            ? 'النصاب (595 جم فضة)'
+                            : 'النصاب (85 جم ذهب عيار 24)'}
                         </Text>
                         <Text style={{ color: theme.gold }} className="text-sm font-black text-right mt-0.5">
                           {formatAmount(wealthCalc.nisabValue)}
                         </Text>
                       </View>
                     </View>
+
+                    {wealthCalc.dueDebts > 0 ? (
+                      <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold text-right">
+                        إجمالي الأصول: {formatAmount(wealthCalc.grossWealth)} − الديون الحالة المخصومة: {formatAmount(wealthCalc.dueDebts)}
+                      </Text>
+                    ) : null}
+
+                    {wealthCalc.isPureGoldOnly && nisabStandard === 'silver' ? (
+                      <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right leading-4">
+                        تنبيه فقهي: الذهب المنفرد دون نقود أو عروض تجارة يُعتبر فيه نصاب الذهب (85 جم عيار 24)، أما النقود وعروض التجارة والمختلط فيُقوَّم بنصاب الفضة.
+                      </Text>
+                    ) : null}
 
                     {wealthCalc.hasAnyAsset && !wealthCalc.isNisabReached ? (
                       <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold text-right">
@@ -396,12 +451,80 @@ export default function ZakahScreen() {
                   </View>
                 ) : (
                   <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-right">
-                    أدخل سعر جرام الذهب عيار 24 اليوم لحساب قيمة النصاب (85 جم) ومقدار الزكاة النقدي.
+                    {wealthCalc.effectiveStandard === 'silver'
+                      ? 'أدخل سعر جرام الفضة الخالصة اليوم لحساب قيمة النصاب (595 جم) ومقدار الزكاة النقدي.'
+                      : 'أدخل سعر جرام الذهب عيار 24 اليوم لحساب قيمة النصاب (85 جم) ومقدار الزكاة النقدي.'}
                   </Text>
                 )}
               </View>
 
-              {/* Cash, Trade Goods & Stocks Card */}
+              {/* Nisab Standard Selector Card (Silver vs Gold) */}
+              <View
+                style={{ backgroundColor: theme.surface, borderColor: theme.border }}
+                className="rounded-3xl border p-4 gap-2.5"
+              >
+                <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">
+                  اختيار معيار حساب نصاب المال
+                </Text>
+
+                <Pressable
+                  onPress={() => setNisabStandard('silver')}
+                  style={{
+                    backgroundColor:
+                      nisabStandard === 'silver' ? theme.sageSoftBg : theme.surfaceElevated,
+                    borderColor: nisabStandard === 'silver' ? theme.sage : theme.border,
+                    flexDirection: headerRowDirection,
+                  }}
+                  className="rounded-2xl border p-3.5 items-center justify-between gap-2.5"
+                >
+                  <View className="flex-1">
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">
+                      نصاب الفضة (595 جم فضة خالصة) — الأحظ للفقراء
+                    </Text>
+                    <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-0.5 leading-4">
+                      فتوى اللجنة الدائمة والشيخ ابن باز رحمه الله • النصاب التقديري: {formatAmount(wealthCalc.silverNisabValue)}
+                    </Text>
+                  </View>
+                  {nisabStandard === 'silver' ? (
+                    <CheckCircle2 size={20} color={theme.sage} />
+                  ) : null}
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setNisabStandard('gold')}
+                  style={{
+                    backgroundColor:
+                      nisabStandard === 'gold' ? theme.goldSoftBg : theme.surfaceElevated,
+                    borderColor: nisabStandard === 'gold' ? theme.gold : theme.border,
+                    flexDirection: headerRowDirection,
+                  }}
+                  className="rounded-2xl border p-3.5 items-center justify-between gap-2.5"
+                >
+                  <View className="flex-1">
+                    <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">
+                      نصاب الذهب (85 جم ذهب خالص عيار 24)
+                    </Text>
+                    <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-0.5 leading-4">
+                      المعيار الذهبي (عشرون مثقالاً) • النصاب التقديري: {formatAmount(wealthCalc.goldNisabValue)}
+                    </Text>
+                  </View>
+                  {nisabStandard === 'gold' ? (
+                    <CheckCircle2 size={20} color={theme.gold} />
+                  ) : null}
+                </Pressable>
+
+                <View
+                  style={{ backgroundColor: theme.surfaceElevated, flexDirection: headerRowDirection }}
+                  className="rounded-2xl p-3 items-start gap-2 mt-0.5"
+                >
+                  <Info size={16} color={theme.gold} />
+                  <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5 flex-1">
+                    <Text style={{ color: theme.textPrimary }} className="font-black">الفرق الفقهي المبسط:</Text> كانت قيمة 85 جم ذهباً تقارب قيمة 595 جم فضة في العصور الأولى، أما اليوم فنصاب الفضة أقل بكثير؛ لذا أفتت اللجنة الدائمة والشيخ ابن باز رحمه الله بتقويم النقود وعروض التجارة بنصاب الفضة لأنه الأحظ للفقراء وأبرأ للذمة، بينما أخذ بعض المعاصرين بنصاب الذهب لثبات قيمته عالمياً.
+                  </Text>
+                </View>
+              </View>
+
+              {/* Cash, Trade Goods, Stocks & Deductible Debts Card */}
               <View
                 style={{ backgroundColor: theme.surface, borderColor: theme.border }}
                 className="rounded-3xl border p-4 gap-3"
@@ -414,7 +537,7 @@ export default function ZakahScreen() {
                     <Coins size={18} color={theme.sage} />
                   </View>
                   <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">
-                    النقد وعروض التجارة والأسهم
+                    النقد وعروض التجارة والأسهم والديون
                   </Text>
                 </View>
 
@@ -477,9 +600,32 @@ export default function ZakahScreen() {
                     className="rounded-2xl border px-3.5 py-2 text-right text-sm font-bold"
                   />
                 </View>
+
+                <View className="gap-1.5 pt-1">
+                  <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">
+                    الديون الحالة الواجب خصمها (اختياري)
+                  </Text>
+                  <TextInput
+                    value={dueDebtsStr}
+                    onChangeText={setDueDebtsStr}
+                    placeholder="0"
+                    placeholderTextColor={theme.textMuted}
+                    keyboardType="decimal-pad"
+                    style={{
+                      backgroundColor: theme.background,
+                      borderColor: wealthCalc.dueDebts > 0 ? theme.gold : theme.border,
+                      color: theme.textPrimary,
+                      minHeight: 46,
+                    }}
+                    className="rounded-2xl border px-3.5 py-2 text-right text-sm font-bold"
+                  />
+                  <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4">
+                    تُخصم الديون المستحقة السداد حالاً من وعاء الزكاة قبل حساب ربع العشر (2.5%) — ولا يُخصم كامل القروض طويلة الأجل المؤجلة.
+                  </Text>
+                </View>
               </View>
 
-              {/* Gold Weight & Daily Price Card */}
+              {/* Gold & Silver Weight / Daily Price Card */}
               <View
                 style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
                 className="rounded-3xl border p-4 gap-3"
@@ -493,7 +639,7 @@ export default function ZakahScreen() {
                       <Sparkles size={18} color={theme.gold} />
                     </View>
                     <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right flex-1">
-                      الذهب وسعر الجرام اليومي
+                      الذهب وأسعار الجرام اليومية (الفضة والذهب)
                     </Text>
                   </View>
 
@@ -506,33 +652,56 @@ export default function ZakahScreen() {
                   ) : null}
                 </View>
 
-                <View className="gap-1.5">
-                  <Text style={{ color: theme.textPrimary }} className="text-xs font-bold text-right">
-                    سعر جرام الذهب الخالص (عيار 24) اليوم
-                  </Text>
-                  <TextInput
-                    value={goldPrice24Str}
-                    onChangeText={setGoldPrice24Str}
-                    placeholder="مثال: 437"
-                    placeholderTextColor={theme.textMuted}
-                    keyboardType="decimal-pad"
-                    style={{
-                      backgroundColor: theme.background,
-                      borderColor: theme.gold,
-                      color: theme.textPrimary,
-                      minHeight: 46,
-                    }}
-                    className="rounded-2xl border px-3.5 py-2 text-right text-sm font-black"
-                  />
-                  <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">
-                    قيمة استرشادية تقريبية بالريال السعودي — عدّلها حسب سعر الذهب اليومي في بلدك وعملتك.
-                  </Text>
+                <View className="flex-row gap-2.5">
+                  <View className="flex-1 gap-1.5">
+                    <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold text-right">
+                      جرام الفضة الخالصة (999)
+                    </Text>
+                    <TextInput
+                      value={silverPriceStr}
+                      onChangeText={setSilverPriceStr}
+                      placeholder="مثال: 5.1"
+                      placeholderTextColor={theme.textMuted}
+                      keyboardType="decimal-pad"
+                      style={{
+                        backgroundColor: theme.background,
+                        borderColor: nisabStandard === 'silver' ? theme.sage : theme.border,
+                        color: theme.textPrimary,
+                        minHeight: 46,
+                      }}
+                      className="rounded-2xl border px-3 py-2 text-right text-sm font-black"
+                    />
+                  </View>
+
+                  <View className="flex-1 gap-1.5">
+                    <Text style={{ color: theme.textPrimary }} className="text-[11px] font-bold text-right">
+                      جرام الذهب الخالص (24)
+                    </Text>
+                    <TextInput
+                      value={goldPrice24Str}
+                      onChangeText={setGoldPrice24Str}
+                      placeholder="مثال: 437"
+                      placeholderTextColor={theme.textMuted}
+                      keyboardType="decimal-pad"
+                      style={{
+                        backgroundColor: theme.background,
+                        borderColor: nisabStandard === 'gold' ? theme.gold : theme.border,
+                        color: theme.textPrimary,
+                        minHeight: 46,
+                      }}
+                      className="rounded-2xl border px-3 py-2 text-right text-sm font-black"
+                    />
+                  </View>
                 </View>
+
+                <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">
+                  قيم استرشادية تقريبية بالريال السعودي — عدّلها حسب سعر الفضة والذهب اليومي في بلدك وعملتك.
+                </Text>
 
                 <View className="flex-row gap-2">
                   <View className="flex-1 gap-1">
                     <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold text-center">
-                      عيار 24 (جم)
+                      ذهب عيار 24 (جم)
                     </Text>
                     <TextInput
                       value={gold24Str}
@@ -552,7 +721,7 @@ export default function ZakahScreen() {
 
                   <View className="flex-1 gap-1">
                     <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold text-center">
-                      عيار 21 (جم)
+                      ذهب عيار 21 (جم)
                     </Text>
                     <TextInput
                       value={gold21Str}
@@ -572,7 +741,7 @@ export default function ZakahScreen() {
 
                   <View className="flex-1 gap-1">
                     <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold text-center">
-                      عيار 18 (جم)
+                      ذهب عيار 18 (جم)
                     </Text>
                     <TextInput
                       value={gold18Str}
@@ -612,13 +781,16 @@ export default function ZakahScreen() {
                   </Text>
                 </View>
                 <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
-                  • يُشترط لوجوب الزكاة بلوغ النصاب (ما يعادل 85 جراماً من الذهب الخالص) ومضي حولٍ هجري كامل على الأصل، والواجب إخراج ربع العشر (2.5%).
+                  • يُشترط لوجوب الزكاة بلوغ النصاب ومضي حولٍ هجري كامل على الأصل، والواجب إخراج ربع العشر (2.5%).
                 </Text>
                 <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
-                  • تُقوَّم عروض التجارة بسعر بيعها وقت تمام الحول، وتُزكى أسهم المضاربة بقيمتها السوقية، أما أسهم الاستثمار فتُزكى موجوداتها الزكوية.
+                  • أفتت اللجنة الدائمة والشيخ ابن باز رحمه الله بتقدير نصاب الأوراق النقدية وعروض التجارة بالأحظ للفقراء (نصاب الفضة: 595 جم فضة خالصة)؛ لأنه أكثر نفعاً للفقراء وأحوط للمزكي، بينما يُشترط لوجوب الزكاة في الذهب المنفرد بلوغ 85 جم عيار 24.
                 </Text>
                 <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
-                  • مذهب اللجنة الدائمة والشيخ ابن باز رحمه الله وجوب الزكاة في حلي الذهب والفضة المعد للزينة إذا بلغ النصاب وحال عليه الحول.
+                  • تُخصم الديون الحالة الواجب أداؤها حالاً عند جمهور الفقهاء (بينما اختار الشيخان ابن باز وابن عثيمين رحمهما الله أن الدين لا يمنع زكاة المال الحاضر، والأحوط للمدين سداد الديون الحالة قبل تمام الحول).
+                </Text>
+                <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
+                  • تُقوَّم عروض التجارة بسعر بيعها وقت تمام الحول، وتُزكى أسهم المضاربة بقيمتها السوقية، ومذهب اللجنة الدائمة والشيخ ابن باز رحمه الله وجوب الزكاة في حلي الذهب والفضة المعد للزينة إذا بلغ النصاب وحال عليه الحول.
                 </Text>
               </View>
             </View>
