@@ -92,7 +92,7 @@ export const TAJWEED_RULES_META: Record<TajweedRuleKey, TajweedRuleMeta> = {
     titleAr: 'قلقلة',
     countsAr: 'اضطراب المخرج',
     reasonAr: 'اهتزاز الصوت عند النطق بأحد حروف (ق ط ب ج د) حال سكونها.',
-    exampleAr: '﴿يَدْخُلُونَ﴾ • ﴿أَحَدٌ﴾',
+    exampleAr: '﴿يَدْخُلُونَ﴾ • ﴿أَحَدٌ﴾ (وقفاً)',
     underlineStyle: 'dotted',
   },
   madd_2: {
@@ -110,7 +110,7 @@ export const TAJWEED_RULES_META: Record<TajweedRuleKey, TajweedRuleMeta> = {
     titleAr: 'مد عارض للسكون / لين',
     countsAr: '2 أو 4 أو 6 حركات',
     reasonAr: 'يُمدّ عند الوقف على الحرف الأخير من الكلمة بمقدار 2 أو 4 أو 6 حركات.',
-    exampleAr: '﴿الْعَٰلَمِينَ﴾ • ﴿خَوْفٍ﴾',
+    exampleAr: '﴿الْعَٰلَمِينَ﴾ • ﴿خَوْفٍ﴾ (وقفاً)',
     underlineStyle: 'double',
   },
   madd_muttasil: {
@@ -119,7 +119,7 @@ export const TAJWEED_RULES_META: Record<TajweedRuleKey, TajweedRuleMeta> = {
     titleAr: 'مد واجب متصل',
     countsAr: '4 أو 5 حركات',
     reasonAr: 'اجتماع حرف المد والهمزة في كلمة واحدة؛ فيجب مده 4 أو 5 حركات.',
-    exampleAr: '﴿إِذَا جَاءَ﴾ • ﴿أُوْلَٰٓئِكَ﴾',
+    exampleAr: '﴿إِذَا جَاءَ﴾ • ﴿أُو۟لَٰٓئِكَ﴾',
     underlineStyle: 'double',
   },
   madd_munfasil: {
@@ -128,7 +128,7 @@ export const TAJWEED_RULES_META: Record<TajweedRuleKey, TajweedRuleMeta> = {
     titleAr: 'مد جائز منفصل / صلة كبرى',
     countsAr: '4 أو 5 حركات',
     reasonAr: 'حرف المد آخر الكلمة الأولى والهمزة أول الكلمة التالية (من طريق الشاطبية).',
-    exampleAr: '﴿إِنَّا أَعْطَيْنَٰكَ﴾ • ﴿بِمَا أُنزِلَ﴾',
+    exampleAr: '﴿إِنَّآ أَعْطَيْنَٰكَ﴾ • ﴿بِمَآ أُنزِلَ﴾',
     underlineStyle: 'double',
   },
   madd_6: {
@@ -163,8 +163,8 @@ export const TAJWEED_RULES_META: Record<TajweedRuleKey, TajweedRuleMeta> = {
     category: 'silent',
     titleAr: 'حرف مكتوب غير منطوق',
     countsAr: 'يُكتب ولا يُلفظ',
-    reasonAr: 'حرف عليه الصفر المستدير (ْ) أو المستطيل (۠) يُحفظ رسمه ولا يُنطق وصلاً.',
-    exampleAr: '﴿أُوْلَٰٓئِكَ﴾ • ﴿كَفَرُواْ﴾ • ﴿أَنَا۠﴾',
+    reasonAr: 'حرف عليه الصفر المستدير (۟) (U+06DF) يُحفظ رسمه ولا يُنطق وصلاً ولا وقفاً، أو الصفر المستطيل (۠) (U+06E0) فيسقط وصلاً ويثبت وقفاً.',
+    exampleAr: '﴿أُو۟لَٰٓئِكَ﴾ • ﴿كَفَرُوا۟﴾ • ﴿أَنَا۠﴾',
     underlineStyle: 'none',
   },
 };

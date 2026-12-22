@@ -16,17 +16,17 @@ export const GHARIB_QURAN_BANK: readonly GharibWordEntry[] = [
   { word: 'صيب', rootHint: 'صوب', meaningAr: 'المطر الغزير النازل من السماء.', sourceAr: 'غريب القرآن ومفردات الألفاظ' },
   { word: 'غلف', rootHint: 'غلف', meaningAr: 'مغطاة في أكنة عن قبول الحق (أو أوعية للعلم في زعمهم).', sourceAr: 'تفسير غريب القرآن لابن قتيبة والموسوعة' },
   { word: 'يكلؤكم', rootHint: 'كلأ', meaningAr: 'يحفظكم ويحرسكم بالليل والنهار.', sourceAr: 'تفسير غريب القرآن' },
-  { word: 'واكدى', rootHint: 'كدى', meaningAr: 'قطع عطيته وأمسك عن البذل (من كدية البئر الصخرية).', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'وأكدى', rootHint: 'كدى', meaningAr: 'قطع عطيته وأمسك عن البذل (من كدية البئر الصخرية).', sourceAr: 'تفسير غريب القرآن' },
   { word: 'ضريع', rootHint: 'ضرع', meaningAr: 'شجر ذو شوك مرّ منتن في النار.', sourceAr: 'الإتقان وغريب القرآن' },
   { word: 'نمارق', rootHint: 'نمرق', meaningAr: 'المرافق والوسائد المصفوفة.', sourceAr: 'الإتقان وغريب القرآن' },
   { word: 'بمسيطر', rootHint: 'سيطر', meaningAr: 'بجبّار مسلّط عليهم تُكرههم على الإيمان.', sourceAr: 'الإتقان وغريب القرآن' },
   { word: 'لبالمرصاد', rootHint: 'رصد', meaningAr: 'يسمع ويرى ويراقب أعمال العباد ولا يفوته شيء.', sourceAr: 'تفسير غريب القرآن' },
   { word: 'جما', rootHint: 'جمم', meaningAr: 'كثيراً شديداً لا يشبع.', sourceAr: 'غريب القرآن' },
   { word: 'النجدين', rootHint: 'نجد', meaningAr: 'طريقا الخير والشر (الهدى والضلالة).', sourceAr: 'غريب القرآن' },
-  { word: 'القارعه', rootHint: 'قرع', meaningAr: 'اسم من أسماء يوم القيامة تقرع القلوب بأهوالها.', sourceAr: 'مفردات ألفاظ القرآن' },
+  { word: 'القارعة', rootHint: 'قرع', meaningAr: 'اسم من أسماء يوم القيامة تقرع القلوب بأهوالها.', sourceAr: 'مفردات ألفاظ القرآن' },
   { word: 'مسد', rootHint: 'مسد', meaningAr: 'حبل محكم الفتل من ليف خشن.', sourceAr: 'غريب القرآن' },
   { word: 'الصمد', rootHint: 'صمد', meaningAr: 'السيد الكامل الذي يُقصد ويُصمد إليه في الحوائج كلها.', sourceAr: 'تفسير غريب القرآن' },
-  { word: 'كفوا', rootHint: 'كفأ', meaningAr: 'مثيلاً ونظيراً وشبيهاً.', sourceAr: 'تفسير غريب القرآن' },
+  { word: 'كفواً', rootHint: 'كفأ', meaningAr: 'مثيلاً ونظيراً وشبيهاً.', sourceAr: 'تفسير غريب القرآن' },
   { word: 'الفلق', rootHint: 'فلق', meaningAr: 'الصبح الذي ينفلق عن ظلمة الليل.', sourceAr: 'تفسير غريب القرآن' },
   { word: 'غاسق', rootHint: 'غسق', meaningAr: 'الليل إذا اشتدت ظلمته، وقيل القمر إذا خسف.', sourceAr: 'غريب القرآن لابن قتيبة' },
   { word: 'وقب', rootHint: 'وقب', meaningAr: 'دخل في كل شيء وأظلم.', sourceAr: 'غريب القرآن' },
@@ -39,11 +39,14 @@ export const MUTASHABIHAT_BANK: readonly MutashabihEntry[] = [
     phraseAr: 'وَإِذْ قُلْنَا لِلْمَلَائِكَةِ اسْجُدُوا لِآدَمَ فَسَجَدُوا إِلَّا إِبْلِيسَ...',
     refs: [
       { surah: 2, ayah: 34, noteAr: 'البقرة (٣٤): «أَبَىٰ وَاسْتَكْبَرَ وَكَانَ مِنَ الْكَافِرِينَ»' },
+      { surah: 7, ayah: 11, noteAr: 'الأعراف (١١): «ثُمَّ قُلْنَا لِلْمَلَائِكَةِ اسْجُدُوا لِآدَمَ فَسَجَدُوا إِلَّا إِبْلِيسَ لَمْ يَكُن مِّنَ السَّاجِدِينَ»' },
+      { surah: 15, ayah: 30, noteAr: 'الحجر (٣٠–٣١): «فَسَجَدَ الْمَلَائِكَةُ كُلُّهُمْ أَجْمَعُونَ ۝ إِلَّا إِبْلِيسَ أَبَىٰ أَن يَكُونَ مَعَ السَّاجِدِينَ»' },
       { surah: 17, ayah: 61, noteAr: 'الإسراء (٦١): «قَالَ أَأَسْجُدُ لِمَنْ خَلَقْتَ طِينًا»' },
       { surah: 18, ayah: 50, noteAr: 'الكهف (٥٠): «كَانَ مِنَ الْجِنِّ فَفَسَقَ عَنْ أَمْرِ رَبِّهِ»' },
       { surah: 20, ayah: 116, noteAr: 'طه (١١٦): «أَبَىٰ» فقط (بلا واو ولا استكبر)' },
+      { surah: 38, ayah: 73, noteAr: 'ص (٧٣–٧٤): «فَسَجَدَ الْمَلَائِكَةُ كُلُّهُمْ أَجْمَعُونَ ۝ إِلَّا إِبْلِيسَ اسْتَكْبَرَ وَكَانَ مِنَ الْكَافِرِينَ»' },
     ],
-    distinctionTipAr: 'ضابط الحفظ: في البقرة «أبى واستكبر»، وفي الكهف «كان من الجن ففسق»، وفي طه اختُصرت بـ «أبى».',
+    distinctionTipAr: 'ضابط الحفظ للمواضع السبعة: البقرة «أبى واستكبر»، والأعراف «لم يكن من الساجدين»، والحجر «كلهم أجمعون… أبى أن يكون مع الساجدين»، والإسراء «أأسجد لمن خلقت طيناً»، والكهف «كان من الجن ففسق»، وطه اختُصرت بـ «أبى»، وص «كلهم أجمعون… استكبر وكان من الكافرين».',
   },
   {
     id: 'mut_adam_sakn',
@@ -67,7 +70,9 @@ export const MUTASHABIHAT_BANK: readonly MutashabihEntry[] = [
 
 export function extractGharibForAyah(cleanText: string): GharibWordEntry[] {
   const norm = cleanText.replace(/[ً-ٰٟٱ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
-  return GHARIB_QURAN_BANK.filter((entry) => norm.includes(entry.word.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')));
+  return GHARIB_QURAN_BANK.filter((entry) =>
+    norm.includes(entry.word.replace(/[ً-ٰٟٱ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه'))
+  );
 }
 
 export function findMutashabihForAyah(surah: number, ayah: number): MutashabihEntry[] {
