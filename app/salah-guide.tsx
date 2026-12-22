@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -66,6 +67,8 @@ interface ActiveModalState {
   kind: ModalKind;
 }
 
+const SALAH_PROGRESS_STORAGE_KEY = '@nafsi_progress_salah_guide_v1';
+
 const SALAH_TABS: { id: SalahTabId; label: string }[] = [
   { id: 'salah', label: 'صفة صلاة النبي ﷺ' },
   { id: 'witr', label: 'صلاة الوتر' },
@@ -85,7 +88,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'أول ما تدخل الصلاة ارفع يدينك يا قدام كتوفك يا قدام أذانيك وقل «الله أكبر».',
     evidenceAr:
       'ثبت أن هذا هو الموضع الأول من المواضع الأربعة الثابتة لرفع اليدين في الصلاة عند افتتاحها.',
-    sourceAr: 'حديث عبد الله بن عمر وأبي حميد الساعدي رضي الله عنهما (متفق عليه / البخاري ومسلم).',
+    sourceAr:
+      'حديث عبد الله بن عمر وأبي حميد الساعدي رضي الله عنهما (متفق عليه / البخاري ومسلم).',
     wisdomAr:
       'استفتاح الصلاة بتعظيم الله تعالى والدخول في إحرامها، وتحريم ما كان مباحاً قبلها من الكلام والأفعال، والتأسي التام بهيئة النبي ﷺ عند الشروع في الصلاة.',
   },
@@ -99,7 +103,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'بعد التكبيرة على طول حط يدك اليمين فوق يدك اليسار على صدرك، لا تنزّلها تحت وبعدين ترفعها.',
     evidenceAr:
       'ثبت في السنة صفة وضع اليد اليمنى على اليسرى على الصدر في القيام، دون إرسالٍ يسبق الوضع.',
-    sourceAr: 'حديث وائل بن حجر وسهل بن سعد رضي الله عنهما (صحيح البخاري وصحيح ابن خزيمة).',
+    sourceAr:
+      'حديث وائل بن حجر وسهل بن سعد رضي الله عنهما (صحيح البخاري وصحيح ابن خزيمة).',
     wisdomAr:
       'وضع اليمنى على اليسرى على الصدر هيئةُ ذلٍّ وخشوعٍ وأدبٍ بين يدي الله تعالى، وفي ترك الإرسال مبادرةٌ إلى السنة الثابتة دون حركة زائدة لم ترد.',
   },
@@ -115,7 +120,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'استفتاح الصلاة سنة، كل فترة نوّع بين هالأدعية عشان تحيي السنة ويحضر قلبك وما يصير كلامك مجرد عادة.',
     evidenceAr:
       'ثبت أن النبي ﷺ كان يستفتح صلاته بأدعية متنوعة من التسبيح والتمجيد وطلب تنقية الخطايا، ووردت هذه الصيغ بأسانيد صحيحة.',
-    sourceAr: 'صحيح البخاري ومسلم (حديث أبي هريرة وعلي) والسنن (حديث عائشة وأبي سعيد).',
+    sourceAr:
+      'صحيح البخاري ومسلم (حديث أبي هريرة وعلي) والسنن (حديث عائشة وأبي سعيد).',
     wisdomAr:
       'التنويع بين أدعية الاستفتاح الثابتة يحيي السنة المهجورة ويجدد حضور القلب وتدبر الألفاظ؛ ولا يُشرع تكرار دعاء الاستفتاح في الركعة الثانية أو الثالثة من نفس التسليمة.',
   },
@@ -131,7 +137,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'في أول ركعة قل «أعوذ بالله من الشيطان الرجيم» و«بسم الله الرحمن الرحيم» واقرأ الفاتحة والسورة، وبالركعات الثانية بس بسمل واقرأ.',
     evidenceAr:
       'عملاً بقول الله تعالى: ﴿فَإِذَا قَرَأْتَ الْقُرْآنَ فَاسْتَعِذْ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ﴾، وقد رجّح الشيخ ابن باز رحمه الله الاكتفاء بالتعوذ في الركعة الأولى فقط.',
-    sourceAr: 'سورة النحل [آية: 98]، وفتاوى سماحة الشيخ عبد العزيز بن باز رحمه الله.',
+    sourceAr:
+      'سورة النحل [آية: 98]، وفتاوى سماحة الشيخ عبد العزيز بن باز رحمه الله.',
     wisdomAr:
       'لأن القراءة في الصلاة متصلة كالشيء الواحد؛ فيكفي التعوذ في أولها لطرد وسوسة الشيطان عند البدء، وتُشرع البسملة في بقية الركعات عند افتتاح سورة جديدة.',
   },
@@ -146,7 +153,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'إذا جيت تركع ارفع يدينك مثل تكبيرة الإحرام وقل «الله أكبر» وانحنِ مطمئن.',
     evidenceAr:
       'ثبت أن النبي ﷺ كان يرفع يديه حذو منكبيه أو أذنيه إذا كبّر للركوع، وهو الموضع الثاني من المواضع الأربعة.',
-    sourceAr: 'صحيح البخاري ومسلم من حديث ابن عمر ومالك بن الحويرث رضي الله عنهما.',
+    sourceAr:
+      'صحيح البخاري ومسلم من حديث ابن عمر ومالك بن الحويرث رضي الله عنهما.',
     wisdomAr:
       'اتباع هدي النبي ﷺ في رفع اليدين عند الركوع، وتحقيق الخشوع البدني والقلبي بالطمأنينة وتسوية الظهر وتعظيم الرب سبحانه في هذا الركن.',
   },
@@ -162,7 +170,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'لا قمت من الركوع ارفع يدينك، وإذا وقفت رجّع يدينك على صدرك وقل «ربنا ولك الحمد حمداً كثيراً طيباً مباركاً فيه» بدون زيادة «والشكر».',
     evidenceAr:
       'ثبت الرفع من الركوع مع رفع اليدين (الموضع الثالث)، وصح وضع اليمنى على اليسرى حال القيام مطلقاً، كما ثبتت صيغة التحميد في السنة ولم ترد زيادة «والشكر».',
-    sourceAr: 'الصحيحان (حديث ابن عمر وأبي حميد الساعدي ووائل بن حجر)، وفتاوى ابن باز.',
+    sourceAr:
+      'الصحيحان (حديث ابن عمر وأبي حميد الساعدي ووائل بن حجر)، وفتاوى ابن باز.',
     wisdomAr:
       'إعادة وضع اليدين على الصدر بعد الركوع اقتداءً بسنة القيام في الصلاة، والوقوف على الألفاظ النبوية المأثورة في التحميد دون إحداث زيادة لم ترد.',
   },
@@ -178,7 +187,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'إذا نزلت تسجد لا ترفع يدينك، بس قل «الله أكبر» وانزل، وسبّح وادعِ ربك في السجود.',
     evidenceAr:
       'ثبت في حديث ابن عمر رضي الله عنهما في الصحيحين أن النبي ﷺ كان يرفع يديه عند الإحرام والركوع والرفع منه، ولا يفعل ذلك في السجود؛ وبيّن الشيخ ابن باز أن أحاديث رفع اليدين عند السجود ضعيفة شاذة.',
-    sourceAr: 'صحيح البخاري ومسلم، وتحقيقات وفتاوى الشيخ عبد العزيز بن باز رحمه الله.',
+    sourceAr:
+      'صحيح البخاري ومسلم، وتحقيقات وفتاوى الشيخ عبد العزيز بن باز رحمه الله.',
     wisdomAr:
       'الالتزام بمواضع رفع اليدين الصحيحة واجتناب الروايات الشاذة، واغتنام أقرب موضع للعبد من ربه بالإكثار من الدعاء والتسبيح في طمأنينة تامة.',
   },
@@ -193,7 +203,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'بين السجدتين اقعد على رجلك اليسرى وخلّك مطمئن وقل «رب اغفر لي، رب اغفر لي».',
     evidenceAr:
       'ثبتت صفة الافتراش في الجلوس بين السجدتين والتشهد الأول، مع تطويل الاعتدال والدعاء بالمغفرة.',
-    sourceAr: 'حديث أبي حميد الساعدي رضي الله عنه (صحيح البخاري)، والسنن (حديث حذيفة وابن عباس).',
+    sourceAr:
+      'حديث أبي حميد الساعدي رضي الله عنه (صحيح البخاري)، والسنن (حديث حذيفة وابن عباس).',
     wisdomAr:
       'تحقيق الطمأنينة الكاملة في ركنٍ يغفل كثير من المصلين عن إتمام اعتداله، والتوسل إلى الله بطلب المغفرة بين السجدتين.',
   },
@@ -207,14 +218,16 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'إذا خلّصت السجدة الثانية في الركعة الأولى أو الثالثة، لا تفز واقف على طول؛ اقعد ثانية وحدة خفيفة بدون ذكر ثم قم، وهذي سنة يغفل عنها كثير من الناس.',
     evidenceAr:
       'ثبت أن النبي ﷺ كان إذا كان في وتر من صلاته (أي نهاية الأولى والثالثة) لم ينهض حتى يستوي قاعداً؛ وقرر الشيخ ابن باز أن الصواب ثبوتها من صفة الصلاة للصغير والكبير وليست خاصة بكبره ﷺ.',
-    sourceAr: 'صحيح البخاري (حديث مالك بن الحويرث رضي الله عنه)، وفتاوى الشيخ ابن باز.',
+    sourceAr:
+      'صحيح البخاري (حديث مالك بن الحويرث رضي الله عنه)، وفتاوى الشيخ ابن باز.',
     wisdomAr:
       'إحياء سنة مهجورة من صفة الصلاة النبوية، وتمكين الجسد من الاستقرار والاتزان قبل النهوض إلى الركعة التالية دون عجلة.',
   },
   {
     id: 'salah-10',
     stepNumber: 10,
-    titleAr: 'التشهد الأول (الافتراش والإشارة بالسبابة) والقيام للثالثة (الموضع الرابع للرفع)',
+    titleAr:
+      'التشهد الأول (الافتراش والإشارة بالسبابة) والقيام للثالثة (الموضع الرابع للرفع)',
     actionAndSpeechAr:
       'تجلس مفترشاً، وتقبض أصابع يدك اليمنى وتشير بالسبابة محنيةً قليلاً من أول الجلوس وتحركها قليلاً عند الدعاء وتقرأ التشهد (ويستحب عند ابن باز الصلاة على النبي ﷺ فيه)، ثم تقوم للثالثة رافعاً يديك حذو منكبيك أو أذنيك (الموضع الرابع للرفع).',
     recitationBoxAr:
@@ -223,14 +236,16 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'بالتشهد الأول اقعد مفترش واشِر بالسبابة وحركها شوي عند الدعاء، وقل التحيات وصلّ على النبي، وإذا جيت تقوم للثالثة ارفع يدينك حذو كتوفك أو أذانيك.',
     evidenceAr:
       'ثبتت صيغتا التشهد عن ابن مسعود وابن عباس، وثبت الافتراش والإشارة بالسبابة، وثبت رفع اليدين عند القيام من الركعتين الأوليين وهو الموضع الرابع في السنة.',
-    sourceAr: 'صحيح البخاري ومسلم، وفتاوى سماحة الشيخ عبد العزيز بن باز رحمه الله.',
+    sourceAr:
+      'صحيح البخاري ومسلم، وفتاوى سماحة الشيخ عبد العزيز بن باز رحمه الله.',
     wisdomAr:
       'عقدُ اليد اليمنى والإشارة بالسبابة يجمعان القلب على معنى التوحيد والإخلاص، ورفع اليدين عند القيام للثالثة يُكمل المواضع الأربعة الثابتة في الصلاة.',
   },
   {
     id: 'salah-11',
     stepNumber: 11,
-    titleAr: 'التشهد الأخير (التورك في الثلاثية والرباعية، والافتراش في الثنائية)',
+    titleAr:
+      'التشهد الأخير (التورك في الثلاثية والرباعية، والافتراش في الثنائية)',
     actionAndSpeechAr:
       'في الثلاثية والرباعية تتورك فتجلس بمقعدتك على الأرض وتخرج رجلك اليسرى من جهة اليمين تحت فخذك وساقك وتنصب اليمنى؛ أما في الثنائية (الفجر، الجمعة، النوافل) فالسنة الافتراش. وتقرأ التشهد ثم الصلاة الإبراهيمية:',
     recitationBoxAr:
@@ -239,7 +254,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'لو الصلاة ثنتين (زي الفجر والسنن) اقعد مفترش، ولو ثلاث أو أربع (الظهر والعصر والمغرب والعشاء) قعدتك الأخيرة تورّك، طلّع رجلك اليسرى من تحت ساقك اليمين واقعد على الأرض واقرأ التشهد والصلاة الإبراهيمية.',
     evidenceAr:
       'ثبت التورك في الجلسة الأخيرة في الصلاة ذات التشهدين من حديث أبي حميد الساعدي، وبحسب فتاوى الشيخ ابن باز فالسنة في الصلاة الثنائية الافتراش في تشهدها الأخير. والصلاة الإبراهيمية ثابتة في الصحيحين.',
-    sourceAr: 'صحيح البخاري (حديث أبي حميد الساعدي وكعب بن عجرة) وفتاوى ابن باز.',
+    sourceAr:
+      'صحيح البخاري (حديث أبي حميد الساعدي وكعب بن عجرة) وفتاوى ابن باز.',
     wisdomAr:
       'الافتراش أليق بالتشهد الأول والثنائية لقصر الجلسة أو التهيؤ للقيام، بينما التورك أريح وأثبت للمصلي في الجلسة الأخيرة الطويلة في الثلاثية والرباعية مع الدعاء بعد الصلاة الإبراهيمية.',
   },
@@ -255,7 +271,8 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
       'لا تسلم على طول بعد الصلاة على النبي؛ تعوّذ بالله من الأربع وادعِ لنفسك بما تحب من خير الدنيا والآخرة.',
     evidenceAr:
       'أمر النبي ﷺ بالتعوذ من هذه الأربع بعد التشهد الأخير قبل السلام، وكان يفعل ذلك في الفريضة والنافلة ويرشد إلى التخير من الدعاء بعده.',
-    sourceAr: 'صحيح مسلم (حديث أبي هريرة رضي الله عنه) وصحيح البخاري (حديث ابن مسعود).',
+    sourceAr:
+      'صحيح مسلم (حديث أبي هريرة رضي الله عنه) وصحيح البخاري (حديث ابن مسعود).',
     wisdomAr:
       'تُعد من آكد السنن في ختام الصلاة؛ فتحصّن المسلم من أعظم الفتن والعذاب في الدنيا والآخرة، وهي من أرجى مواطن استجابة الدعاء لأن المصلي لا يزال في صلاته.',
   },
@@ -263,15 +280,15 @@ const PROPHETIC_SALAH_STEPS: SalahStepItem[] = [
     id: 'salah-13',
     stepNumber: 13,
     titleAr: 'التسليم',
-    actionAndSpeechAr:
-      'تلتفت عن يمينك ثم عن يسارك وتقول في كل جهة:',
+    actionAndSpeechAr: 'تلتفت عن يمينك ثم عن يسارك وتقول في كل جهة:',
     recitationBoxAr:
       'عن اليمين: «السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ»\nعن اليسار: «السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ»',
     simpleSaudiAr:
       'اختم صلاتك بالتسليم يمين ويسار وقل «السلام عليكم ورحمة الله» ثم ابدأ أذكار ما بعد الصلاة.',
     evidenceAr:
       'ثبت في صفة تسليم النبي ﷺ من صلاته عن يمينه وعن يساره؛ والمحفوظ في السنة عند الشيخ ابن باز هو «السلام عليكم ورحمة الله» فقط، مع وجود خلاف معتبر في زيادة «وبركاته» في بعض الروايات.',
-    sourceAr: 'سنن أبي داود والترمذي والنسائي (حديث ابن مسعود) وفتاوى ابن باز.',
+    sourceAr:
+      'سنن أبي داود والترمذي والنسائي (حديث ابن مسعود) وفتاوى ابن باز.',
     wisdomAr:
       'التسليم هو التحليل الذي ينهي به المصلي إحرام صلاته، وفيه إلقاء السلام والدعاء بالرحمة على من عن يمينه وشماله من المصلين والملائكة الكرام.',
   },
@@ -316,7 +333,8 @@ const WITR_STEPS: SalahStepItem[] = [
       'إن صليت ثلاث وتر، الأفضل تصلي ثنتين وتسلم ثم وحدة وتسلم، أو تسردها ثلاث ورا بعض بس بتشهد واحد بالأخير عشان ما تشبه المغرب.',
     evidenceAr:
       'ثبت أن النبي ﷺ أوتر بأعداد فردية متنوعة، وورد النهي عن الإيتار بثلاثٍ تشبَّه بصلاة المغرب (أي بجلستين وتشهدين).',
-    sourceAr: 'صحيح البخاري ومسلم، ومستدرك الحاكم وسنن البيهقي (النهي عن التشبيه بالمغرب).',
+    sourceAr:
+      'صحيح البخاري ومسلم، ومستدرك الحاكم وسنن البيهقي (النهي عن التشبيه بالمغرب).',
     wisdomAr:
       'فسحة الشريعة في اختيار العدد المناسب لهمة المصلي وحاله، والبعد عن مشابهة صلاة الفريضة (المغرب) في الهيئة بالفصل بتسليمتين أو بالاقتصار على تشهد واحد في آخرها.',
   },
@@ -328,11 +346,11 @@ const WITR_STEPS: SalahStepItem[] = [
       'إذا أوترت بواحدة فاقرأ بعد الفاتحة ما شئت (وإن قرأت «قل هو الله أحد» فلا حرج). وإذا أوترت بثلاث فالسنة أن تقرأ بعد الفاتحة بالترتيب:',
     recitationBoxAr:
       '• الركعة الأولى: سورة ﴿سَبِّحِ اسْمَ رَبِّكَ الْأَعْلَى﴾\n• الركعة الثانية: سورة ﴿قُلْ يَا أَيُّهَا الْكَافِرُونَ﴾\n• الركعة الثالثة: سورة ﴿قُلْ هُوَ اللَّهُ أَحَدٌ﴾ فقط',
-    simpleSaudiAr:
-      'إذا أوترت بثلاث اقرأ بالترتيب: الأعلى، الكافرون، الإخلاص.',
+    simpleSaudiAr: 'إذا أوترت بثلاث اقرأ بالترتيب: الأعلى، الكافرون، الإخلاص.',
     evidenceAr:
       'ثبت في السنة قراءة هذه السور الثلاث في ركعات الوتر الثلاث؛ ونبّه الشيخ ابن باز رحمه الله على ضعف رواية قراءة المعوذتين مع الإخلاص في الثالثة وأن المحفوظ الإخلاص فقط.',
-    sourceAr: 'سنن أبي داود والترمذي والنسائي (حديث أبي بن كعب وابن عباس) وتنبيه ابن باز.',
+    sourceAr:
+      'سنن أبي داود والترمذي والنسائي (حديث أبي بن كعب وابن عباس) وتنبيه ابن باز.',
     wisdomAr:
       'ختم صلاة الليل بهذه السور التي تجمع تنزيه الله وتسبيحه، والبراءة من الشرك، وتحقيق التوحيد الخالص، مع التحري في اتباع الرواية المحفوظة دون الزيادة الضعيفة.',
   },
@@ -346,7 +364,8 @@ const WITR_STEPS: SalahStepItem[] = [
       'بعد ما ترفع من الركوع بالركعة الأخيرة ارفع يدينك وادعِ القنوت، ولو كنت مستعجل أو نسيت القنوت صلاتك صحيحة وما عليك شي.',
     evidenceAr:
       'ثبتت صفة القنوت بعد الركوع وقبله في السنن، والأكثر والأرجح بعد الرفع من الركوع، وقررت الفتاوى أن القنوت في الوتر مستحب غير واجب.',
-    sourceAr: 'الصحيحان والسنن، وفتاوى اللجنة الدائمة والإمامين ابن باز وابن عثيمين رحمهما الله.',
+    sourceAr:
+      'الصحيحان والسنن، وفتاوى اللجنة الدائمة والإمامين ابن باز وابن عثيمين رحمهما الله.',
     wisdomAr:
       'بيان استحباب القنوت دون إيجاب حتى لا يتحرج المسلم من أداء الوتر إذا نسي القنوت أو كان مستعجلاً في ختام ليله.',
   },
@@ -440,7 +459,8 @@ const QIYAM_STEPS: SalahStepItem[] = [
       'إذا كنت موتر قبل تنام وصحيت الفجر بدري، صلِّ شفع (ثنتين ثنتين) لين الأذان ولا توتر مرة ثانية.',
     evidenceAr:
       'قال النبي ﷺ: «اجْعَلُوا آخِرَ صَلَاتِكُمْ بِاللَّيْلِ وِتْرًا»، وقال ﷺ: «لَا وِتْرَانِ فِي لَيْلَةٍ».',
-    sourceAr: 'صحيح البخاري ومسلم، وسنن أبي داود والترمذي (وصححه الألباني).',
+    sourceAr:
+      'صحيح البخاري ومسلم، وسنن أبي داود والترمذي (وصححه الألباني).',
     wisdomAr:
       'إزالة الحرج عمن أوتر قبل نومه احتياطاً ثم تيسر له الاستيقاظ آخر الليل؛ فلا ينقض وتره ولا يعيده بل يتنفل شفعاً حتى الفجر.',
   },
@@ -457,7 +477,8 @@ const SUJUD_SAHW_STEPS: SalahStepItem[] = [
       'السهو يقع بسبب واحد من ثلاث أشياء: زدت شي بالصلاة، أو نقصت شي، أو شكيت في عدد الركعات.',
     evidenceAr:
       'حُصرت أسباب سجود السهو في الزيادة والنقص والشك استقراءً من أحاديث السهو النبوية كما فصّلها الشيخ ابن عثيمين رحمه الله في «رسالة سجود السهو».',
-    sourceAr: 'رسالة سجود السهو للشيخ محمد بن صالح العثيمين رحمه الله وأحاديث الصحيحين.',
+    sourceAr:
+      'رسالة سجود السهو للشيخ محمد بن صالح العثيمين رحمه الله وأحاديث الصحيحين.',
     wisdomAr:
       'من رحمة الله وتيسيره ألا تبطل الصلاة بالسهو البشري المعتاد، بل تُجبر بسجدتين خفيفتين ترغمان الشيطان وتكملان الصلاة.',
   },
@@ -471,7 +492,8 @@ const SUJUD_SAHW_STEPS: SalahStepItem[] = [
       'إذا نسيت التشهد الأول وقمت؛ لو لسه ما استقريت واقف ارجع واجلس، بس لو وقفت كامل خلاص كمل صلاتك واسجد للسهو قبل ما تسلم.',
     evidenceAr:
       'ثبت في حديث عبد الله بن بحينة رضي الله عنه أن النبي ﷺ قام من اثنتين ولم يجلس، فمضى في صلاته وسجد سجدتين قبل السلام؛ وورد التفصيل قبل استتمام القيام في حديث المغيرة.',
-    sourceAr: 'صحيح البخاري ومسلم، وسنن أبي داود وابن ماجه، وفتاوى ابن باز وابن عثيمين.',
+    sourceAr:
+      'صحيح البخاري ومسلم، وسنن أبي داود وابن ماجه، وفتاوى ابن باز وابن عثيمين.',
     wisdomAr:
       'لأن التشهد الأول واجب والقيام للركعة التالية ركن؛ فإذا انتقل المصلي وتلبّس بالركن واستتم قائماً لم يجز له ترك الركن للعودة إلى الواجب بل يجبره بسجود السهو.',
   },
@@ -485,7 +507,8 @@ const SUJUD_SAHW_STEPS: SalahStepItem[] = [
       'غالباً سجود السهو يكون قبل السلام، إلا لو سلمت بدري وكملت الركعة الناقصة أو شكيت وبنيت على ظنك الغالب فالأفضل تسجده بعد السلام.',
     evidenceAr:
       'قرّر الإمام عبد العزيز بن باز رحمه الله سعة الأمر مع تفضيل السجود قبل السلام إلا في هاتين الحالتين: حديث ذي اليدين (أبي هريرة) وعمران بن حصين في السلام عن نقص، وحديث ابن مسعود في الشك مع التحري وغلبة الظن.',
-    sourceAr: 'الصحيحان، ومجموع فتاوى سماحة الشيخ عبد العزيز بن باز رحمه الله.',
+    sourceAr:
+      'الصحيحان، ومجموع فتاوى سماحة الشيخ عبد العزيز بن باز رحمه الله.',
     wisdomAr:
       'رفع المشقة والحيرة عن المصلين ببيان سعة الأمر، مع ضبط الأفضلية بحسب فعل النبي ﷺ في جبر النقص قبل السلام والزيادة أو تمام التحري بعده.',
   },
@@ -499,7 +522,8 @@ const SUJUD_SAHW_STEPS: SalahStepItem[] = [
       'إذا جا وقت سجود السهو، كبّر واسجد سجدتين عاديتين وبينهم جلسة خفيفة، وبعدها سلّم يمين ويسار وبكذا تكون صلاتك انْجَبَرت بإذن الله.',
     evidenceAr:
       'ثبت في الصحيحين والسنن التكبير عند الخفض والرفع بين سجدتي السهو، وثبوت التسليم بعدهما سواء وقعتا قبل السلام أو بعده.',
-    sourceAr: 'صحيح البخاري ومسلم، وفتاوى الشيخ ابن باز ورسالة سجود السهو لابن عثيمين.',
+    sourceAr:
+      'صحيح البخاري ومسلم، وفتاوى الشيخ ابن باز ورسالة سجود السهو لابن عثيمين.',
     wisdomAr:
       'لأن سجدتي السهو تابعتان للصلاة وجابرتان لها فلا تفتقران إلى إحرام جديد، ويكون التسليم ختاماً للخروج منهما في الحالتين.',
   },
@@ -539,6 +563,15 @@ const SAHW_CASES_TABLE: SahwTableRow[] = [
     referenceAr: 'ابن باز / رسالة سجود السهو',
   },
 ];
+
+const ALL_STEP_IDS = new Set<string>([
+  ...PROPHETIC_SALAH_STEPS.map((s) => s.id),
+  ...WITR_STEPS.map((s) => s.id),
+  ...QIYAM_STEPS.map((s) => s.id),
+  ...SUJUD_SAHW_STEPS.map((s) => s.id),
+]);
+
+const TOTAL_STEPS_COUNT = ALL_STEP_IDS.size;
 
 function SalahStepCard({
   item,
@@ -692,7 +725,9 @@ export default function SalahGuideScreen() {
   const [completedSteps, setCompletedSteps] = useState<Record<string, boolean>>(
     {}
   );
+  const [isProgressLoaded, setIsProgressLoaded] = useState(false);
   const [modalState, setModalState] = useState<ActiveModalState | null>(null);
+  const [isResetModalVisible, setIsResetModalVisible] = useState(false);
 
   useEffect(() => {
     const t = params.tab;
@@ -705,6 +740,62 @@ export default function SalahGuideScreen() {
       setActiveTab(t);
     }
   }, [params.tab]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadSavedProgress = async () => {
+      try {
+        const raw = await AsyncStorage.getItem(SALAH_PROGRESS_STORAGE_KEY);
+        if (!isMounted || !raw) return;
+
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const sanitized: Record<string, boolean> = {};
+          for (const [key, value] of Object.entries(parsed)) {
+            if (value === true && ALL_STEP_IDS.has(key)) {
+              sanitized[key] = true;
+            }
+          }
+          setCompletedSteps((prev) => ({ ...sanitized, ...prev }));
+        }
+      } catch {
+        // Ignore storage read or JSON parse errors gracefully
+      } finally {
+        if (isMounted) {
+          setIsProgressLoaded(true);
+        }
+      }
+    };
+
+    void loadSavedProgress();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isProgressLoaded) return;
+
+    const persistProgress = async () => {
+      try {
+        const hasCompletedSteps = Object.values(completedSteps).some(Boolean);
+        if (hasCompletedSteps) {
+          await AsyncStorage.setItem(
+            SALAH_PROGRESS_STORAGE_KEY,
+            JSON.stringify(completedSteps)
+          );
+        } else {
+          await AsyncStorage.removeItem(SALAH_PROGRESS_STORAGE_KEY);
+        }
+      } catch {
+        // Ignore storage write errors gracefully
+      }
+    };
+
+    void persistProgress();
+  }, [completedSteps, isProgressLoaded]);
 
   const currentTabSteps = useMemo(() => {
     switch (activeTab) {
@@ -722,6 +813,14 @@ export default function SalahGuideScreen() {
   const completedInCurrentTab = useMemo(
     () => currentTabSteps.filter((s) => Boolean(completedSteps[s.id])).length,
     [currentTabSteps, completedSteps]
+  );
+
+  const totalCompletedCount = useMemo(
+    () =>
+      Object.entries(completedSteps).filter(
+        ([id, done]) => Boolean(done) && ALL_STEP_IDS.has(id)
+      ).length,
+    [completedSteps]
   );
 
   const progressRatio =
@@ -745,10 +844,15 @@ export default function SalahGuideScreen() {
         void Haptics.selectionAsync().catch(() => {});
       }
     }
-    setCompletedSteps((prev) => ({
-      ...prev,
-      [stepId]: nextValue,
-    }));
+    setCompletedSteps((prev) => {
+      const updated = { ...prev };
+      if (!prev[stepId]) {
+        updated[stepId] = true;
+      } else {
+        delete updated[stepId];
+      }
+      return updated;
+    });
   };
 
   const handleResetCurrentTab = () => {
@@ -762,6 +866,28 @@ export default function SalahGuideScreen() {
       }
       return updated;
     });
+  };
+
+  const handleOpenResetModal = () => {
+    if (Platform.OS !== 'web') {
+      void Haptics.selectionAsync().catch(() => {});
+    }
+    setIsResetModalVisible(true);
+  };
+
+  const handleConfirmResetAll = async () => {
+    if (Platform.OS !== 'web') {
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Warning
+      ).catch(() => {});
+    }
+    setIsResetModalVisible(false);
+    setCompletedSteps({});
+    try {
+      await AsyncStorage.removeItem(SALAH_PROGRESS_STORAGE_KEY);
+    } catch {
+      // Ignore storage removal errors gracefully
+    }
   };
 
   const handleOpenModal = (step: SalahStepItem, kind: ModalKind) => {
@@ -831,6 +957,61 @@ export default function SalahGuideScreen() {
         </View>
 
         <View className="w-9 h-9" />
+      </View>
+
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderBottomColor: theme.border,
+        }}
+        className="flex-row items-center justify-between px-4 py-2 border-b gap-2"
+      >
+        <View className="flex-row items-center gap-1.5 flex-1">
+          <CheckCircle2
+            size={14}
+            color={totalCompletedCount > 0 ? theme.sage : theme.textMuted}
+          />
+          <Text
+            style={{
+              color:
+                totalCompletedCount > 0
+                  ? theme.textPrimary
+                  : theme.textSecondary,
+            }}
+            className="text-xs font-bold"
+          >
+            إجمالي التقدّم المحفوظ: {totalCompletedCount} من {TOTAL_STEPS_COUNT}
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={handleOpenResetModal}
+          disabled={!isProgressLoaded || totalCompletedCount === 0}
+          accessibilityRole="button"
+          accessibilityLabel="إعادة ضبط التقدم"
+          style={{
+            backgroundColor:
+              totalCompletedCount > 0
+                ? theme.goldSoftBg
+                : theme.surfaceElevated,
+            borderColor: theme.border,
+            opacity: totalCompletedCount > 0 ? 1 : 0.5,
+          }}
+          className="flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 active:opacity-75"
+        >
+          <RotateCcw
+            size={12}
+            color={totalCompletedCount > 0 ? theme.gold : theme.textMuted}
+          />
+          <Text
+            style={{
+              color: totalCompletedCount > 0 ? theme.gold : theme.textMuted,
+            }}
+            className="text-[11px] font-bold"
+          >
+            إعادة ضبط التقدم
+          </Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -1282,10 +1463,7 @@ export default function SalahGuideScreen() {
                 </Text>
               </View>
 
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                className="mb-4"
-              >
+              <ScrollView showsVerticalScrollIndicator={false} className="mb-4">
                 {modalState.kind === 'evidence' ? (
                   <View className="gap-3">
                     <Text
@@ -1371,6 +1549,118 @@ export default function SalahGuideScreen() {
               </View>
             </View>
           ) : null}
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={isResetModalVisible}
+        onRequestClose={() => setIsResetModalVisible(false)}
+      >
+        <View className="flex-1 justify-center items-center px-5">
+          <Pressable
+            onPress={() => setIsResetModalVisible(false)}
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.55)',
+            }}
+          />
+
+          <View
+            style={{
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              width: '100%',
+              maxWidth: 400,
+            }}
+            className="rounded-3xl border p-5"
+          >
+            <View className="flex-row items-center justify-between mb-3">
+              <Pressable
+                onPress={() => setIsResetModalVisible(false)}
+                style={{ backgroundColor: theme.surfaceElevated }}
+                className="w-8 h-8 rounded-full items-center justify-center"
+              >
+                <X size={16} color={theme.textPrimary} />
+              </Pressable>
+
+              <View className="flex-row items-center gap-2 flex-1 justify-end">
+                <Text
+                  style={{ color: theme.gold }}
+                  className="text-sm font-black text-right"
+                >
+                  إعادة ضبط التقدم
+                </Text>
+                <View
+                  style={{ backgroundColor: theme.goldSoftBg }}
+                  className="w-9 h-9 rounded-xl items-center justify-center"
+                >
+                  <RotateCcw size={18} color={theme.gold} />
+                </View>
+              </View>
+            </View>
+
+            <View
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.border,
+              }}
+              className="rounded-2xl border p-3.5 mb-4"
+            >
+              <Text
+                style={{ color: theme.textPrimary }}
+                className="text-xs font-bold text-right leading-6 mb-1"
+              >
+                هل تريد مسح جميع الخطوات المنجزة والبدء من جديد؟
+              </Text>
+              <Text
+                style={{ color: theme.textSecondary }}
+                className="text-xs text-right leading-5"
+              >
+                سيتم مسح التقدّم المحفوظ ({totalCompletedCount} من{' '}
+                {TOTAL_STEPS_COUNT} خطوات) في جميع الأقسام.
+              </Text>
+            </View>
+
+            <View className="flex-row items-center gap-2">
+              <Pressable
+                onPress={() => setIsResetModalVisible(false)}
+                style={{
+                  backgroundColor: theme.surfaceElevated,
+                  borderColor: theme.border,
+                }}
+                className="flex-1 rounded-2xl border py-3 px-3 items-center justify-center active:opacity-80"
+              >
+                <Text
+                  style={{ color: theme.textPrimary }}
+                  className="text-xs font-bold"
+                >
+                  إلغاء
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleConfirmResetAll()}
+                style={{
+                  backgroundColor: theme.goldSoftBg,
+                  borderColor: theme.gold,
+                }}
+                className="flex-1 rounded-2xl border py-3 px-3 items-center justify-center active:opacity-85"
+              >
+                <Text
+                  style={{ color: theme.gold }}
+                  className="text-xs font-black"
+                >
+                  نعم، ابدأ من جديد
+                </Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </Modal>
     </SafeAreaView>
