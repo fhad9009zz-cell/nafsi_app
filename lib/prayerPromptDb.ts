@@ -73,6 +73,15 @@ export function saveDismissedWindowSync(dateKey: string, windowId: string): void
   if (db) try { db.runSync('INSERT OR REPLACE INTO dismissed_windows (date_key, window_id, dismissed_at_ms) VALUES (?, ?, ?)', [dateKey, windowId, Date.now()]); } catch {}
 }
 
+export async function deleteDismissedWindowAsync(windowId: string, hijriDayKey: string): Promise<void> {
+  if (!windowId || !hijriDayKey) return;
+  const db = getSyncDb();
+  if (!db) return;
+  try {
+    db.runSync('DELETE FROM dismissed_windows WHERE date_key = ? AND window_id = ?', [hijriDayKey, windowId]);
+  } catch {}
+}
+
 export function readPrayerUiSnapshotSync(todayKey: string, yesterdayKey: string): PrayerUiSnapshotSync {
   const empty: PrayerUiSnapshotSync = { installMeta: null, answersByDate: {}, logsByDate: {}, dismissedWindowsByDate: {} };
   const db = getSyncDb();

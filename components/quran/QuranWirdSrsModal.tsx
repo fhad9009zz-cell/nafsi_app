@@ -30,7 +30,7 @@ export function QuranWirdSrsModal({ visible, currentPage, pageAyahs, onJumpToPag
   const storeDailyWirdTargetPages = useAppPrefsStore((s) => s.dailyWirdTargetPages);
   const updatePrefs = useAppPrefsStore((s) => s.updatePrefs);
   const [tab, setTab] = useState<'plan' | 'srs' | 'audio'>('plan');
-  const [plan, setPlan] = useState<WirdPlanState>({ preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, progressPage: 0, lastCompletedHijri: '', tajweedUnlockedStage: 1, completedWirdsCount: 0 });
+  const [plan, setPlan] = useState<WirdPlanState>({ preset: 'khatmah_30', currentPage: 1, dailyPages: 20, reminderHour: 6, wifiOnlyAudio: true, progressPage: 0, lastCompletedHijri: '', tajweedUnlockedStage: 1, completedWirdsCount: 0, prevCurrentPage: 1, prevProgressPage: 0 });
   const [preset, setPreset] = useState<WirdPresetId>('khatmah_30');
   const [startPage, setStartPage] = useState(1);
   const [dailyPages, setDailyPages] = useState(storeDailyWirdTargetPages || 20);
