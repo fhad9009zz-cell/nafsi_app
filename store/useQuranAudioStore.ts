@@ -59,6 +59,7 @@ interface QuranAudioState {
     reciterId: QuranReciterId;
   }) => void;
   togglePlayPause: () => void;
+  pauseAudio: () => void;
   skipAyah: (direction: 1 | -1) => void;
   stopAudio: () => void;
   switchReciterLive: (reciterId: QuranReciterId) => void;
@@ -187,6 +188,13 @@ export const useQuranAudioStore = create<QuranAudioState>((set, get) => ({
     if (!isPlaying) stopExternalAudioPreview();
     cmdSeq += 1;
     set({ isPlaying: !isPlaying, command: { nonce: cmdSeq, action: isPlaying ? 'pause' : 'resume' } });
+  },
+
+  pauseAudio: () => {
+    const { isActive, isPlaying } = get();
+    if (!isActive || !isPlaying) return;
+    cmdSeq += 1;
+    set({ isPlaying: false, command: { nonce: cmdSeq, action: 'pause' } });
   },
 
   skipAyah: (direction) => {

@@ -42,12 +42,17 @@ export const QURAN_RECITERS: readonly ReciterCatalogItem[] = [
 ] as const;
 
 const bundleCache = new Map<string, SurahAudioBundle>();
+
 function setBoundedBundleCache(key: string, bundle: SurahAudioBundle) {
   if (bundleCache.size >= 60) {
     const oldest = bundleCache.keys().next().value;
     if (oldest) bundleCache.delete(oldest);
   }
   bundleCache.set(key, bundle);
+}
+
+export function invalidateSurahAudioBundleCache(reciterId: QuranReciterId, surah: number): void {
+  bundleCache.delete(`${reciterId}:${surah}`);
 }
 
 export function getReciterMeta(reciterId: QuranReciterId): ReciterCatalogItem {
@@ -66,11 +71,62 @@ export function getEveryAyahUrl(
   return `https://everyayah.com/data/${meta.everyAyahFolder}/${sPad}${aPad}.mp3`;
 }
 
-async function fetchWithTimeout(url: string, ms = 6000): Promise<Response> {
+function normalizeQcomAudioUrl(rawAudioUrl?: string): string | null {
+  if (!rawAudioUrl) return null;
+  if (rawAudioUrl.startsWith('//')) return `https:${rawAudioUrl}`;
+  if (rawAudioUrl.startsWith('http')) return rawAudioUrl;
+  return `https://verses.quran.com/${rawAudioUrl.replace(/^\/+/, '')}`;
+}
+
+async function fetchWithTimeout(url: string, ms = 4500): Promise<Response> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { signal: ctrl.signal }); }
-  finally { clearTimeout(timer); }
+  const timer = setTimeout(() => {
+    try {
+      ctrl.abort();
+    } catch {}
+  }, ms);
+  try {
+    return await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: ctrl.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getFallbackAyahAudioUrlAsync(
+  reciterId: QuranReciterId,
+  surah: number,
+  ayah: number,
+  failedUrl?: string
+): Promise<string | null> {
+  const meta = getReciterMeta(reciterId);
+
+  if (meta.qcomId) {
+    try {
+      const res = await fetchWithTimeout(
+        `https://api.quran.com/api/v4/recitations/${meta.qcomId}/by_ayah/${surah}:${ayah}`,
+        4000
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          audio_files?: { url?: string }[];
+        };
+        const qUrl = normalizeQcomAudioUrl(data.audio_files?.[0]?.url);
+        if (qUrl && qUrl !== failedUrl) return qUrl;
+      }
+    } catch {}
+  }
+
+  if (meta.everyAyahFolder) {
+    const sPad = String(surah).padStart(3, '0');
+    const aPad = String(ayah).padStart(3, '0');
+    const wwwUrl = `https://www.everyayah.com/data/${meta.everyAyahFolder}/${sPad}${aPad}.mp3`;
+    if (wwwUrl !== failedUrl) return wwwUrl;
+  }
+
+  return null;
 }
 
 async function fetchQcomSurahBundle(
@@ -92,14 +148,7 @@ async function fetchQcomSurahBundle(
         }[];
       };
     };
-    const rawAudioUrl = data.audio_file?.audio_url;
-    const url = !rawAudioUrl
-      ? undefined
-      : rawAudioUrl.startsWith('//')
-        ? 'https:' + rawAudioUrl
-        : rawAudioUrl.startsWith('http')
-          ? rawAudioUrl
-          : 'https://verses.quran.com/' + rawAudioUrl.replace(/^\/+/, '');
+    const url = normalizeQcomAudioUrl(data.audio_file?.audio_url);
     const rawTs = data.audio_file?.timestamps;
     if (!url || !Array.isArray(rawTs) || rawTs.length === 0) return null;
 
@@ -111,7 +160,8 @@ async function fetchQcomSurahBundle(
         !Number.isNaN(ayahNum) &&
         ayahNum > 0 &&
         typeof item.timestamp_from === 'number' &&
-        typeof item.timestamp_to === 'number'
+        typeof item.timestamp_to === 'number' &&
+        item.timestamp_to > item.timestamp_from
       ) {
         timings.push({
           ayah: ayahNum,
@@ -137,7 +187,7 @@ async function fetchMp3QuranSurahBundle(
   const url = `${server}${sPad}.mp3`;
   try {
     const res = await fetchWithTimeout(
-      `https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${readId}`
+      `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${readId}`
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -162,10 +212,11 @@ async function fetchMp3QuranSurahBundle(
       }))
       .sort((a, b) => a.ayah - b.ayah);
 
+    if (timings.length === 0) return null;
     return {
       url,
       timings,
-      isTimed: timings.length > 0,
+      isTimed: true,
     };
   } catch {
     return null;

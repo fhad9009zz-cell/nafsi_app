@@ -60,8 +60,13 @@ export function applyPlayerPlaybackRate(player: AudioPlayer, rate: number): void
   } catch {}
 }
 
-export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ayah: QuranAyahRecord, reciterId: QuranReciterId) {
-  if (Platform.OS === 'web' || rt.lockScreenFailed) return;
+export function updateAudioLockScreen(
+  rt: EngineRuntime,
+  player: AudioPlayer,
+  ayah: QuranAyahRecord,
+  reciterId: QuranReciterId,
+) {
+  if (Platform.OS === 'web') return;
   const meta = {
     title: `${getSurahMeta(ayah.surah).name} • آية ${ayah.ayah}`,
     artist: getReciterMeta(reciterId).label,
@@ -96,8 +101,9 @@ export function updateAudioLockScreen(rt: EngineRuntime, player: AudioPlayer, ay
         return;
       } catch {}
     }
+    // Never permanently lock out lock-screen activation for the rest of the session; allow retry on next playing update.
     rt.lockScreenOn = false;
-    rt.lockScreenFailed = true;
+    rt.lockScreenFailed = false;
   }
 }
 
@@ -108,7 +114,11 @@ export async function getDeviceNetworkConnectedAsync(): Promise<boolean | null> 
         expo?: {
           modules?: {
             ExpoNetwork?: {
-              getNetworkStateAsync?: () => Promise<{ type?: string; isConnected?: boolean; isInternetReachable?: boolean }>;
+              getNetworkStateAsync?: () => Promise<{
+                type?: string;
+                isConnected?: boolean;
+                isInternetReachable?: boolean;
+              }>;
             };
           };
         };
@@ -118,15 +128,17 @@ export async function getDeviceNetworkConnectedAsync(): Promise<boolean | null> 
       const st = await expoNet.getNetworkStateAsync();
       const t = String(st?.type ?? '').toUpperCase();
       if (st?.isConnected === false || t === 'NONE') return false;
-      if (st?.isConnected === true && (t === 'WIFI' || t === 'CELLULAR' || t === 'ETHERNET' || t === 'VPN')) {
-        return true;
-      }
+      if (st?.isConnected === true) return true;
     }
   } catch {}
 
   try {
     const netInfo = NativeModules?.RNCNetInfo as
-      | { getCurrentState?: (requestedInterface?: string) => Promise<{ type?: string; isConnected?: boolean | null }> }
+      | {
+          getCurrentState?: (
+            requestedInterface?: string,
+          ) => Promise<{ type?: string; isConnected?: boolean | null }>;
+        }
       | undefined;
     if (typeof netInfo?.getCurrentState === 'function') {
       const st = await netInfo.getCurrentState();
@@ -138,7 +150,7 @@ export async function getDeviceNetworkConnectedAsync(): Promise<boolean | null> 
 
   try {
     const nav = (globalThis as { navigator?: { onLine?: boolean } }).navigator;
-    return true;
+    if (typeof nav?.onLine === 'boolean') return nav.onLine;
   } catch {}
 
   return null;
@@ -154,7 +166,8 @@ export function markAudioNetOnline(): void {
 
 async function probeHttpEndpointAsync(
   url: string,
-  timeoutMs = 3500,
+  timeoutMs = 4500,
+  method: 'GET' | 'HEAD' = 'GET',
   headers?: Record<string, string>,
 ): Promise<boolean> {
   const c = new AbortController();
@@ -165,11 +178,15 @@ async function probeHttpEndpointAsync(
   }, timeoutMs);
   try {
     const r = await fetch(url, {
-      method: 'GET',
+      method,
       headers,
       signal: c.signal,
     });
-    return r.status === 200 || r.status === 206 || (r.status >= 300 && r.status < 400) || r.ok;
+    const body = (r as unknown as { body?: { cancel?: () => Promise<void> } }).body;
+    try {
+      await body?.cancel?.();
+    } catch {}
+    return r.status === 200 || r.status === 204 || r.status === 206 || (r.status >= 300 && r.status < 400) || r.ok;
   } catch {
     return false;
   } finally {
@@ -177,7 +194,43 @@ async function probeHttpEndpointAsync(
   }
 }
 
-export async function isAudioNetOnlineAsync(forceFresh = false): Promise<boolean> {
+function raceFirstSuccess(promises: Promise<boolean>[]): Promise<boolean> {
+  return new Promise((resolve) => {
+    let remaining = promises.length;
+    if (remaining === 0) {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    for (const p of promises) {
+      p.then(
+        (ok) => {
+          if (settled) return;
+          if (ok) {
+            settled = true;
+            resolve(true);
+            return;
+          }
+          remaining -= 1;
+          if (remaining <= 0) {
+            settled = true;
+            resolve(false);
+          }
+        },
+        () => {
+          if (settled) return;
+          remaining -= 1;
+          if (remaining <= 0) {
+            settled = true;
+            resolve(false);
+          }
+        },
+      );
+    }
+  });
+}
+
+export async function isAudioNetOnlineAsync(forceFresh = false, timeoutMs = 4500): Promise<boolean> {
   if (Platform.OS === 'web') {
     try {
       const nav = (globalThis as { navigator?: { onLine?: boolean } }).navigator;
@@ -186,31 +239,19 @@ export async function isAudioNetOnlineAsync(forceFresh = false): Promise<boolean
     return true;
   }
 
-  const devConnected = await getDeviceNetworkConnectedAsync();
-  if (devConnected === false) {
-    netCacheVal = false;
-    netCacheMs = 0;
-    return false;
-  }
-
-  if (!forceFresh && netCacheVal && Date.now() - netCacheMs < 10000) {
+  if (!forceFresh && netCacheVal && Date.now() - netCacheMs < 15000) {
     return true;
   }
 
-  // Fast and reliable GET probe with Range bytes=0-15 to EveryAyah CDN, with fallback probes.
-  let ok = await probeHttpEndpointAsync(
-    'https://everyayah.com/data/Alafasy_128kbps/001001.mp3',
-    3500,
-    { Range: 'bytes=0-15' },
-  );
-
-  if (!ok) {
-    const fallbacks = await Promise.all([
-      probeHttpEndpointAsync('https://everyayah.com', 3500, { Range: 'bytes=0-15' }),
-      probeHttpEndpointAsync('https://api.quran.com/api/v4/chapters/1', 3500),
-    ]);
-    ok = fallbacks[0] || fallbacks[1];
-  }
+  // Always verify via parallel HTTP probes instead of blindly trusting OS network flags (which can report stale NONE/false).
+  const ok = await raceFirstSuccess([
+    probeHttpEndpointAsync('https://everyayah.com/data/Alafasy_128kbps/001001.mp3', timeoutMs, 'GET', {
+      Range: 'bytes=0-15',
+    }),
+    probeHttpEndpointAsync('https://api.quran.com/api/v4/chapters/1', timeoutMs, 'GET'),
+    probeHttpEndpointAsync('https://www.mp3quran.net/api/v3/languages', timeoutMs, 'GET'),
+    probeHttpEndpointAsync('https://clients3.google.com/generate_204', timeoutMs, 'GET'),
+  ]);
 
   netCacheVal = ok;
   // Never poison cache with a negative result; only cache positive connectivity.
@@ -255,20 +296,14 @@ export async function prepareStandbyAyah(params: {
   if (nextAyah > surahAyahCount || !remoteUrl) return;
 
   const cached = await getCachedAyahAudioUriAsync(reciterId, surah, nextAyah);
-  const devConnected = cached ? true : await getDeviceNetworkConnectedAsync();
+  if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
 
-  if (!cached && devConnected === false) {
-    const bundledOffline = await getBundledOfflineAyahUriAsync(surah, nextAyah);
-    if (!bundledOffline || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
-    try {
-      standbyPlayer.pause();
-      standbyPlayer.replace({ uri: bundledOffline });
-      rt.preloaded = { slot: standbySlot, surah, ayah: nextAyah, uri: bundledOffline };
-    } catch {}
-    return;
-  }
+  const bundled = !cached ? await getBundledOfflineAyahUriAsync(surah, nextAyah) : null;
+  if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
 
-  const netOk = cached ? true : await isAudioNetOnlineAsync();
+  const netOk = cached ? true : await isAudioNetOnlineAsync(false, 3000);
+  if (rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
+
   if (!cached && netOk && allowPrefetch && allowRemoteStream) {
     for (const offset of [0, 1, 2]) {
       const target = nextAyah + offset;
@@ -277,15 +312,14 @@ export async function prepareStandbyAyah(params: {
     }
   }
 
-  const bundled = !cached ? await getBundledOfflineAyahUriAsync(surah, nextAyah) : null;
-  // Do not block standby replacement waiting for file download; stream remoteUrl directly if uncached while allowed.
+  // Do not block standby replacement waiting for file download; stream remoteUrl directly unless offline fallback applies.
   const standbyUri =
     cached ??
-    (!allowRemoteStream
-      ? bundled
-      : netOk
+    (allowRemoteStream
+      ? netOk
         ? remoteUrl
-        : (bundled ?? (devConnected !== false ? remoteUrl : null)));
+        : (bundled ?? remoteUrl)
+      : bundled);
 
   if (!standbyUri || rt.sessionSeq !== sessionSeq || rt.activeSlot === standbySlot) return;
   try {
