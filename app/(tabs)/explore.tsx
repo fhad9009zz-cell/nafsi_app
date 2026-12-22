@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookOpen, Compass, HandHeart, Heart, Search, Share2, Sparkles, X } from 'lucide-react-native';
+import { BookOpen, Calculator, Compass, HandHeart, Heart, Navigation, Search, Share2, Sparkles, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -221,7 +221,41 @@ export default function ExploreTab() {
           </Pressable>
         ) : null}
 
+        <View className="flex-row-reverse flex-wrap justify-between gap-y-3 mb-3.5">
+          <Pressable
+            onPress={() => router.push('/qibla' as never)}
+            style={{ backgroundColor: theme.surface, borderColor: theme.sage, width: '48.5%' }}
+            className="rounded-3xl border p-4 gap-2 active:opacity-85"
+          >
+            <View className="flex-row-reverse items-center justify-between">
+              <View style={{ backgroundColor: theme.sageSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center">
+                <Navigation size={20} color={theme.sage} />
+              </View>
+              <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2.5 py-0.5">
+                <Text style={{ color: theme.sage }} className="text-[10px] font-black">اتجاه الكعبة</Text>
+              </View>
+            </View>
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">بوصلة القبلة الدقيقة</Text>
+            <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>تحديد اتجاه القبلة الحي والمسافة أوفلاين</Text>
+          </Pressable>
 
+          <Pressable
+            onPress={() => router.push('/zakah' as never)}
+            style={{ backgroundColor: theme.surface, borderColor: theme.gold, width: '48.5%' }}
+            className="rounded-3xl border p-4 gap-2 active:opacity-85"
+          >
+            <View className="flex-row-reverse items-center justify-between">
+              <View style={{ backgroundColor: theme.goldSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center">
+                <Calculator size={20} color={theme.gold} />
+              </View>
+              <View style={{ backgroundColor: theme.goldSoftBg }} className="rounded-full px-2.5 py-0.5">
+                <Text style={{ color: theme.gold }} className="text-[10px] font-black">المال والفطر</Text>
+              </View>
+            </View>
+            <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">حاسبة الزكاة وزكاة الفطر</Text>
+            <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>حساب النصاب والزكاة وفق الفتاوى المعتمدة</Text>
+          </Pressable>
+        </View>
 
         <Pressable onPress={() => router.push('/quran')} style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-5 mb-3.5 active:opacity-90">
           <View className="flex-row items-center justify-between gap-2 mb-2.5">
@@ -271,7 +305,7 @@ export default function ExploreTab() {
               <Text style={{ color: theme.sage }} className="text-[10px] font-black">15 قسماً</Text>
             </View>
             <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">الأذكار اليومية والسنن</Text>
-            <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>الصباح والمساء والصلاة والنوم والسفر</Text>
+            <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4" numberOfLines={2}>15 قسماً: الصباح والمساء والصلاة والنوم والسفر</Text>
           </Pressable>
 
           <Pressable onPress={() => router.push('/tasbih')} style={{ backgroundColor: theme.surface, borderColor: theme.border, width: '48.5%' }} className="rounded-3xl border p-3.5 gap-2 active:opacity-85">
