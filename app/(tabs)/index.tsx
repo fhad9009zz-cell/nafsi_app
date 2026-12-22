@@ -50,6 +50,35 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 
 const EMPTY_IDS: PropheticWindowId[] = [];
 const EXIT_ANIM_MS = 340;
+const TRAVEL_KEY_REGEX = /travel|safar|musafir|qasr|jama|trip|journey|departure|return|homeCity|destination/i;
+
+const QADA_HADITH_TEXT_AR =
+  '«مَنْ نَسِيَ صَلَاةً فَلْيُصَلِّهَا إِذَا ذَكَرَهَا، لَا كَفَّارَةَ لَهَا إِلَّا ذَلِكَ»';
+
+const QADA_WHY_AND_HOW_AR =
+  'تجب المبادرة إلى قضاء الصلوات الفائتة فور التذكّر أو الاستيقاظ لأن ذمّة المسلم لا تبرأ إلا بأدائها. ' +
+  'ويُشرع قضاء الفوائت مرتبةً كما فُرضت (مثلاً: الفجر ثم الظهر ثم العصر)؛ فقد صلّى النبي ﷺ أربع صلوات فاتته يوم الخندق على الترتيب. ' +
+  'ويسقط الترتيب عند نسيان الفائتة، أو خشية خروج وقت الحاضرة فتُقدَّم الحاضرة ثم تُقضى الفائتة فوراً، ويجوز القضاء في كل وقت حتى في أوقات النهي.';
+
+const QADA_EVIDENCE_PAYLOAD: EvidencePayload = {
+  titleAr: 'قضاء الصلوات الفائتة ووجوب الترتيب',
+  authenticText:
+    '«مَنْ نَسِيَ صَلَاةً فَلْيُصَلِّهَا إِذَا ذَكَرَهَا، لَا كَفَّارَةَ لَهَا إِلَّا ذَلِكَ»\n' +
+    'وعن ابن مسعودٍ رضي الله عنه: «أَنَّ الْمُشْرِكِينَ شَغَلُوا النَّبِيَّ ﷺ عَنْ أَرْبَعِ صَلَوَاتٍ يَوْمَ الْخَنْدَقِ... فَأَمَرَ بِلَالًا فَأَذَّنَ ثُمَّ أَقَامَ فَصَلَّى الظُّهْرَ، ثُمَّ أَقَامَ فَصَلَّى الْعَصْرَ، ثُمَّ أَقَامَ فَصَلَّى الْمَغْرِبَ، ثُمَّ أَقَامَ فَصَلَّى الْعِشَاءَ».',
+  whyEvidenceAr:
+    'دلّ الحديثان على وجوب قضاء الصلاة الفائتة بعذرٍ فور تذكّرها، وعلى مشروعية الترتيب بين الفوائت كما فعل النبي ﷺ يوم الخندق، لأن القضاء يحكي الأداء.',
+  sourceCitation:
+    'صحيح البخاري (597) وصحيح مسلم (684) • وحديث الخندق: الترمذي (179) والنسائي (662) وصححه الألباني، وأصله في البخاري (4112)',
+  grade: 'sahih',
+  disputeNote:
+    'ذهب جمهور الفقهاء إلى وجوب الترتيب بين الفوائت وبينها وبين الحاضرة، ويسقط عندهم بالنسيان أو خوف خروج وقت الحاضرة أو كثرة الفوائت؛ وذهب الشافعية إلى أن الترتيب سنة مؤكدة.',
+  howToStepsAr: [
+    'توضأ وأقبل على الصلاة بخشوعٍ واطمئنان فور تذكّرك، ولا تؤخرها لانتظار وقتٍ آخر.',
+    'رتّب الفوائت من الأقدم إلى الأحدث بحسب ترتيب الصلوات المفروضة.',
+    'إن ضاق وقت الصلاة الحاضرة وخشيت خروجه فصلِّ الحاضرة أولاً ثم اقضِ الفائتة بعدها مباشرة.',
+    'صلِّ كل فائتة بعدد ركعاتها وصفتها من الجهر أو الإسرار كما شُرعت، ثم وثّقها بضغط «تم القضاء ✓».',
+  ],
+};
 
 type CircleFilterTab = 'pending' | 'done';
 
@@ -127,8 +156,20 @@ function getAccentHex(
   }
 }
 
+function getOnAccentHex(
+  tone: 'gold' | 'sage' | 'sky' | 'violet',
+  theme: ReturnType<typeof useNafsiTheme>
+): string {
+  switch (tone) {
+    case 'gold': return theme.onGold;
+    case 'sage': return theme.onSage;
+    case 'sky': return theme.isDark ? '#0B1614' : '#FFFFFF';
+    case 'violet': return '#0B1614';
+  }
+}
+
 function getCircleAccent(item: SmartCircleItem, theme: ReturnType<typeof useNafsiTheme>): string {
-  if (item.kind === 'prayer') return '#2EE59D';
+  if (item.kind === 'prayer') return theme.sage;
   if (item.kind === 'qada') return theme.gold;
   return getAccentHex(item.win.accentTone, theme);
 }
@@ -175,6 +216,16 @@ function formatCompactCircleCountdown(expiresAtMs: number | undefined, nowMs: nu
   if (hrs > 0 && mins > 0) return `${hrs}س ${mins}د`;
   if (hrs > 0) return `${hrs} س`;
   return `${mins} د`;
+}
+
+function readTravelSignature(state: object): string {
+  const rec = state as Record<string, unknown>;
+  return JSON.stringify(
+    Object.keys(rec)
+      .filter((k) => TRAVEL_KEY_REGEX.test(k))
+      .sort()
+      .map((k) => [k, rec[k]])
+  );
 }
 
 interface AnimatedSmartCircleProps {
@@ -265,8 +316,8 @@ function AnimatedSmartCircle({
     outputRange: [0, 5],
   });
 
-  const orbBg = theme.isDark ? 'rgba(13,26,23,0.68)' : 'rgba(252,249,240,0.82)';
-  const pillBg = theme.isDark ? 'rgba(9,19,17,0.92)' : 'rgba(255,255,255,0.95)';
+  const orbBg = theme.isDark ? 'rgba(13,26,23,0.68)' : 'rgba(252,249,240,0.88)';
+  const pillBg = theme.isDark ? 'rgba(9,19,17,0.92)' : 'rgba(255,255,255,0.96)';
 
   return (
     <Animated.View
@@ -319,14 +370,14 @@ function AnimatedSmartCircle({
                   width: 20,
                   height: 20,
                   borderRadius: 10,
-                  backgroundColor: '#2EE59D',
+                  backgroundColor: theme.sage,
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderWidth: 1.5,
                   borderColor: theme.isDark ? '#0B1614' : '#FFFFFF',
                 }}
               >
-                <Check size={11} color="#0B1614" strokeWidth={3} />
+                <Check size={11} color={theme.onSage} strokeWidth={3} />
               </View>
             ) : null}
 
@@ -380,11 +431,16 @@ export default function NafsiHomeTab() {
   const shareGoodCount = useNafsiStore((s) => s.shareGoodCount);
   const muhasabahCount = useNafsiStore((s) => s.muhasabahCount);
   const toggleWindowCompletion = useNafsiStore((s) => s.toggleWindowCompletion);
+  const nafsiTravelSignature = useNafsiStore(readTravelSignature);
   const locationMode = useAppPrefsStore((s) => s.locationMode);
   const customLat = useAppPrefsStore((s) => s.customCoords?.latitude ?? null);
   const customLon = useAppPrefsStore((s) => s.customCoords?.longitude ?? null);
   const customLabel = useAppPrefsStore((s) => s.customCoords?.labelAr ?? '');
   const hijriDayOffset = useAppPrefsStore((s) => s.hijriDayOffset);
+  const calculationMethod = useAppPrefsStore((s) => s.calculationMethod);
+  const asrJuristic = useAppPrefsStore((s) => s.asrJuristic);
+  const manualMinuteOffsets = useAppPrefsStore((s) => s.manualMinuteOffsets);
+  const travelPrefsSignature = useAppPrefsStore(readTravelSignature);
   const contributeUmmahPulse = useAppPrefsStore((s) => s.contributeUmmahPulse);
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const isExcuseMode = useFastingStore((s) => s.excuseModeActive);
@@ -416,6 +472,7 @@ export default function NafsiHomeTab() {
   const [tickMs, setTickMs] = useState(() => Date.now());
   const [cityOpen, setCityOpen] = useState(false);
   const [adhkarOpen, setAdhkarOpen] = useState(false);
+  const [adhkarModalSuspended, setAdhkarModalSuspended] = useState(false);
   const [wirdModalOpen, setWirdModalOpen] = useState(false);
   const [wirdPickerOpen, setWirdPickerOpen] = useState(false);
   const [hubModal, setHubModal] = useState<{ open: boolean; sec: 'hub' | 'streak' | 'ahwal' | 'emergency' }>({
@@ -430,10 +487,19 @@ export default function NafsiHomeTab() {
 
   const [circleFilter, setCircleFilter] = useState<CircleFilterTab>('pending');
   const [selectedCircleId, setSelectedCircleId] = useState<string | null>(null);
+  const [circleModalSuspended, setCircleModalSuspended] = useState(false);
   const [showWhyAndHow, setShowWhyAndHow] = useState(false);
   const [leavingIds, setLeavingIds] = useState<Record<string, boolean>>({});
   const [revertedByDate, setRevertedByDate] = useState<Record<string, Record<string, boolean>>>({});
+
   const exitTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingCircleEvidenceRef = useRef<EvidencePayload | null>(null);
+  const evidenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resumeCircleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const adhkarEvidenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resumeAdhkarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredModalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const whisperTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPrayerSnapshotRef = useRef<SmartCircleItem | null>(null);
 
   useEffect(() => {
@@ -447,8 +513,20 @@ export default function NafsiHomeTab() {
   useEffect(() => {
     return () => {
       Object.values(exitTimersRef.current).forEach((t) => clearTimeout(t));
+      if (evidenceTimerRef.current) clearTimeout(evidenceTimerRef.current);
+      if (resumeCircleTimerRef.current) clearTimeout(resumeCircleTimerRef.current);
+      if (adhkarEvidenceTimerRef.current) clearTimeout(adhkarEvidenceTimerRef.current);
+      if (resumeAdhkarTimerRef.current) clearTimeout(resumeAdhkarTimerRef.current);
+      if (deferredModalTimerRef.current) clearTimeout(deferredModalTimerRef.current);
+      if (whisperTimerRef.current) clearTimeout(whisperTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedCircleId && circleModalSuspended) {
+      setCircleModalSuspended(false);
+    }
+  }, [selectedCircleId, circleModalSuspended]);
 
   const ummahPulse = useUmmahPulse(pulseDeviceId, contributeUmmahPulse && Boolean(pulseDeviceId));
 
@@ -469,7 +547,20 @@ export default function NafsiHomeTab() {
 
   const proactive = useMemo(
     () => evaluateProactiveContext(new Date(tickMs)),
-    [tickMs, selectedCityId, hijriDayOffset, isExcuseMode, locationMode, customLat, customLon]
+    [
+      tickMs,
+      selectedCityId,
+      hijriDayOffset,
+      isExcuseMode,
+      locationMode,
+      customLat,
+      customLon,
+      calculationMethod,
+      asrJuristic,
+      manualMinuteOffsets,
+      travelPrefsSignature,
+      nafsiTravelSignature,
+    ]
   );
   const snapshot = proactive.daySnapshot;
   const dateKey = snapshot.gregorianDateKey;
@@ -662,9 +753,128 @@ export default function NafsiHomeTab() {
   const adhkarDone = periodAdhkar.filter((d) => (dailyDhikrCounts[d.id] ?? 0) >= d.repeatCount).length;
 
   const showToast = useCallback((msg: string) => {
+    if (whisperTimerRef.current) clearTimeout(whisperTimerRef.current);
     setWhisper(msg);
-    setTimeout(() => setWhisper((c) => (c === msg ? null : c)), 2800);
+    whisperTimerRef.current = setTimeout(() => {
+      whisperTimerRef.current = null;
+      setWhisper((c) => (c === msg ? null : c));
+    }, 2800);
   }, []);
+
+  const closeCircleModal = useCallback(() => {
+    if (evidenceTimerRef.current) {
+      clearTimeout(evidenceTimerRef.current);
+      evidenceTimerRef.current = null;
+    }
+    if (resumeCircleTimerRef.current) {
+      clearTimeout(resumeCircleTimerRef.current);
+      resumeCircleTimerRef.current = null;
+    }
+    pendingCircleEvidenceRef.current = null;
+    setCircleModalSuspended(false);
+    setSelectedCircleId(null);
+    setShowWhyAndHow(false);
+  }, []);
+
+  const openEvidenceFromCircle = useCallback((payload: EvidencePayload) => {
+    if (evidenceTimerRef.current) {
+      clearTimeout(evidenceTimerRef.current);
+      evidenceTimerRef.current = null;
+    }
+    if (resumeCircleTimerRef.current) {
+      clearTimeout(resumeCircleTimerRef.current);
+      resumeCircleTimerRef.current = null;
+    }
+
+    if (Platform.OS === 'ios') {
+      pendingCircleEvidenceRef.current = payload;
+      setCircleModalSuspended(true);
+      evidenceTimerRef.current = setTimeout(() => {
+        evidenceTimerRef.current = null;
+        const pending = pendingCircleEvidenceRef.current;
+        if (pending) {
+          pendingCircleEvidenceRef.current = null;
+          setEvidencePayload(pending);
+        }
+      }, reduceMotion ? 80 : 360);
+    } else {
+      setCircleModalSuspended(true);
+      setEvidencePayload(payload);
+    }
+  }, [reduceMotion]);
+
+  const handleCircleModalDismiss = useCallback(() => {
+    if (evidenceTimerRef.current) {
+      clearTimeout(evidenceTimerRef.current);
+      evidenceTimerRef.current = null;
+    }
+    const pending = pendingCircleEvidenceRef.current;
+    if (pending) {
+      pendingCircleEvidenceRef.current = null;
+      setEvidencePayload(pending);
+    }
+  }, []);
+
+  const openEvidenceFromAdhkar = useCallback((payload: EvidencePayload) => {
+    if (adhkarEvidenceTimerRef.current) {
+      clearTimeout(adhkarEvidenceTimerRef.current);
+      adhkarEvidenceTimerRef.current = null;
+    }
+    if (resumeAdhkarTimerRef.current) {
+      clearTimeout(resumeAdhkarTimerRef.current);
+      resumeAdhkarTimerRef.current = null;
+    }
+
+    setAdhkarModalSuspended(true);
+    if (Platform.OS === 'ios') {
+      adhkarEvidenceTimerRef.current = setTimeout(() => {
+        adhkarEvidenceTimerRef.current = null;
+        setEvidencePayload(payload);
+      }, reduceMotion ? 80 : 340);
+    } else {
+      setEvidencePayload(payload);
+    }
+  }, [reduceMotion]);
+
+  const handleCloseEvidenceModal = useCallback(() => {
+    setEvidencePayload(null);
+
+    if (circleModalSuspended) {
+      if (resumeCircleTimerRef.current) clearTimeout(resumeCircleTimerRef.current);
+      if (Platform.OS === 'ios') {
+        resumeCircleTimerRef.current = setTimeout(() => {
+          resumeCircleTimerRef.current = null;
+          setCircleModalSuspended(false);
+        }, reduceMotion ? 60 : 340);
+      } else {
+        setCircleModalSuspended(false);
+      }
+    }
+
+    if (adhkarModalSuspended) {
+      if (resumeAdhkarTimerRef.current) clearTimeout(resumeAdhkarTimerRef.current);
+      if (Platform.OS === 'ios') {
+        resumeAdhkarTimerRef.current = setTimeout(() => {
+          resumeAdhkarTimerRef.current = null;
+          setAdhkarModalSuspended(false);
+        }, reduceMotion ? 60 : 340);
+      } else {
+        setAdhkarModalSuspended(false);
+      }
+    }
+  }, [circleModalSuspended, adhkarModalSuspended, reduceMotion]);
+
+  const scheduleAfterCircleClose = useCallback((fn: () => void) => {
+    if (deferredModalTimerRef.current) clearTimeout(deferredModalTimerRef.current);
+    if (Platform.OS === 'ios') {
+      deferredModalTimerRef.current = setTimeout(() => {
+        deferredModalTimerRef.current = null;
+        fn();
+      }, reduceMotion ? 60 : 320);
+    } else {
+      fn();
+    }
+  }, [reduceMotion]);
 
   const isWinDone = useCallback((id: string) => {
     if (revertedByDate[dateKey]?.[id]) return false;
@@ -688,8 +898,7 @@ export default function NafsiHomeTab() {
 
   const completeCircleWindow = useCallback((id: string, titleAr: string) => {
     const storeKey = (`st_${id}`) as PropheticWindowId;
-    setSelectedCircleId(null);
-    setShowWhyAndHow(false);
+    closeCircleModal();
     triggerSmoothExit(id);
     setRevertedByDate((prev) => {
       if (!prev[dateKey]?.[id]) return prev;
@@ -704,12 +913,11 @@ export default function NafsiHomeTab() {
       toggleWindowCompletion(dateKey, storeKey, titleAr);
     }
     showToast(getTaskCompletionPraiseAr(titleAr, completedWindows.length));
-  }, [dateKey, completedWindows, toggleWindowCompletion, triggerSmoothExit, showToast]);
+  }, [dateKey, completedWindows, toggleWindowCompletion, triggerSmoothExit, showToast, closeCircleModal]);
 
   const undoCircleWindow = useCallback((id: string, titleAr: string) => {
     const storeKey = (`st_${id}`) as PropheticWindowId;
-    setSelectedCircleId(null);
-    setShowWhyAndHow(false);
+    closeCircleModal();
     triggerSmoothExit(id);
     setRevertedByDate((prev) => ({
       ...prev,
@@ -719,7 +927,7 @@ export default function NafsiHomeTab() {
       toggleWindowCompletion(dateKey, storeKey, titleAr);
     }
     showToast(`أُعيدت «${titleAr}» إلى المهام الحالية`);
-  }, [dateKey, completedWindows, toggleWindowCompletion, triggerSmoothExit, showToast]);
+  }, [dateKey, completedWindows, toggleWindowCompletion, triggerSmoothExit, showToast, closeCircleModal]);
 
   const allCircles: SmartCircleItem[] = useMemo(() => {
     const items: SmartCircleItem[] = [];
@@ -860,18 +1068,23 @@ export default function NafsiHomeTab() {
     [allCircles, selectedCircleId]
   );
 
-  const skyText = theme.isDark || snapshot.isNightSleepTime || snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset'
-    ? '#F6F2E6'
-    : '#182422';
-  const skySub = theme.isDark || snapshot.isNightSleepTime || snapshot.atmospherePhase === 'fajr_dawn' || snapshot.atmospherePhase === 'maghrib_sunset'
-    ? 'rgba(246,242,230,0.72)'
-    : 'rgba(24,36,34,0.72)';
+  const isSkyDark = theme.isDark
+    || snapshot.isNightSleepTime
+    || snapshot.atmospherePhase === 'fajr_dawn'
+    || snapshot.atmospherePhase === 'maghrib_sunset';
+
+  const skyText = isSkyDark ? '#F6F2E6' : '#182422';
+  const skySub = isSkyDark ? 'rgba(246,242,230,0.74)' : 'rgba(24,36,34,0.72)';
+  const skyGold = !theme.isDark && isSkyDark ? '#E8C55A' : theme.gold;
+  const skyPillBg = isSkyDark ? 'rgba(13,26,23,0.64)' : 'rgba(252,249,240,0.86)';
+  const skyPillBorder = isSkyDark ? 'rgba(212,175,55,0.34)' : 'rgba(24,36,34,0.16)';
 
   const sheetBg = theme.isDark ? '#0D1B18' : '#FCF9F0';
   const sheetText = theme.isDark ? '#F6F2E6' : '#182422';
   const sheetSub = theme.isDark ? 'rgba(246,242,230,0.76)' : 'rgba(24,36,34,0.72)';
   const sheetBoxBg = theme.isDark ? 'rgba(255,255,255,0.05)' : 'rgba(24,36,34,0.04)';
   const sheetBorder = theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(24,36,34,0.12)';
+  const sageTintBg = theme.isDark ? 'rgba(52,211,153,0.12)' : 'rgba(15,118,110,0.09)';
 
   const switchFilter = (next: CircleFilterTab) => {
     if (next === circleFilter) return;
@@ -883,10 +1096,9 @@ export default function NafsiHomeTab() {
   };
 
   const handleActionRoute = (win: EngineSmartActionWindow) => {
-    setSelectedCircleId(null);
-    setShowWhyAndHow(false);
+    closeCircleModal();
     if (win.id === 'daily_wird') {
-      setWirdModalOpen(true);
+      scheduleAfterCircleClose(() => setWirdModalOpen(true));
       return;
     }
     if (win.actionRoute) {
@@ -916,219 +1128,251 @@ export default function NafsiHomeTab() {
           />
         </View>
 
-        <SafeAreaView style={{ flex: 1, justifyContent: 'space-between' }} edges={['top', 'left', 'right']} pointerEvents="box-none">
-          {/* الشريط العلوي */}
-          <View className="px-5 pt-2 gap-1.5" pointerEvents="box-none">
-            <View className="flex-row-reverse items-center justify-between flex-wrap gap-y-1.5">
-              <View className="flex-row-reverse items-center gap-2 flex-wrap">
-                <Pressable
-                  onPress={() => setHubModal({ open: true, sec: 'streak' })}
-                  style={{ backgroundColor: 'rgba(212,175,55,0.18)', borderColor: theme.gold }}
-                  className="rounded-full border px-2.5 py-1"
-                >
-                  <Text style={{ color: theme.gold }} className="text-xs font-black">🔥 {currentStreak}</Text>
-                </Pressable>
-                <Pressable onPress={() => setCityOpen(true)} className="flex-row-reverse items-center gap-1">
-                  <MapPin size={12} color={theme.gold} />
-                  <Text style={{ color: skyText }} className="text-xs font-black">{cityLabel}</Text>
-                </Pressable>
-                {contributeUmmahPulse && ummahPulse.isLiveConnected ? (
+        <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']} pointerEvents="box-none">
+          <View
+            style={{
+              flex: 1,
+              width: '100%',
+              maxWidth: 640,
+              alignSelf: 'center',
+              justifyContent: 'space-between',
+            }}
+            pointerEvents="box-none"
+          >
+            {/* الشريط العلوي */}
+            <View className="px-5 pt-2 gap-1.5" pointerEvents="box-none">
+              <View className="flex-row-reverse items-center justify-between flex-wrap gap-y-1.5">
+                <View className="flex-row-reverse items-center gap-2 flex-wrap">
                   <Pressable
-                    onPress={() =>
-                      showToast(
-                        `نبض الأمة الحي: ${
-                          ummahPulse.activeCount === 1
-                            ? 'أنت في صحبة الذكر الآن — استمر'
-                            : `${ummahPulse.activeCount} يذكرون الله الآن في نفس اللحظة`
-                        }`
-                      )
-                    }
-                    style={{ backgroundColor: 'rgba(46,160,107,0.18)', borderColor: 'rgba(46,160,107,0.5)' }}
-                    className="flex-row-reverse items-center gap-1.5 rounded-full border px-2 py-0.5"
+                    onPress={() => setHubModal({ open: true, sec: 'streak' })}
+                    style={{
+                      backgroundColor: theme.isDark ? 'rgba(212,175,55,0.18)' : 'rgba(252,249,240,0.88)',
+                      borderColor: theme.gold,
+                    }}
+                    className="rounded-full border px-2.5 py-1"
                   >
-                    <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#2EE59D', opacity: pulseAnim }} />
-                    <Text style={{ color: skyText }} className="text-[11px] font-black">
-                      {ummahPulse.activeCount === 1 ? '1 يذكر الآن' : `${ummahPulse.activeCount} يذكرون الآن`}
-                    </Text>
+                    <Text style={{ color: theme.gold }} className="text-xs font-black">🔥 {currentStreak}</Text>
                   </Pressable>
-                ) : null}
+                  <Pressable onPress={() => setCityOpen(true)} className="flex-row-reverse items-center gap-1">
+                    <MapPin size={12} color={skyGold} />
+                    <Text style={{ color: skyText }} className="text-xs font-black">{cityLabel}</Text>
+                  </Pressable>
+                  {contributeUmmahPulse && ummahPulse.isLiveConnected ? (
+                    <Pressable
+                      onPress={() =>
+                        showToast(
+                          `نبض الأمة الحي: ${
+                            ummahPulse.activeCount === 1
+                              ? 'أنت في صحبة الذكر الآن — استمر'
+                              : `${ummahPulse.activeCount} يذكرون الله الآن في نفس اللحظة`
+                          }`
+                        )
+                      }
+                      style={{
+                        backgroundColor: theme.isDark ? 'rgba(52,211,153,0.16)' : 'rgba(252,249,240,0.9)',
+                        borderColor: theme.isDark ? 'rgba(52,211,153,0.48)' : theme.sage,
+                      }}
+                      className="flex-row-reverse items-center gap-1.5 rounded-full border px-2 py-0.5"
+                    >
+                      <Animated.View
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: theme.sage,
+                          opacity: pulseAnim,
+                        }}
+                      />
+                      <Text
+                        style={{ color: theme.isDark ? skyText : theme.sage }}
+                        className="text-[11px] font-black"
+                      >
+                        {ummahPulse.activeCount === 1 ? '1 يذكر الآن' : `${ummahPulse.activeCount} يذكرون الآن`}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Pressable onPress={() => setHubModal({ open: true, sec: 'ahwal' })} className="flex-row items-center gap-1.5">
+                  {weather.isRaining ? <CloudRain size={12} color={theme.sky} /> : null}
+                  <Text style={{ color: skySub }} className="text-[11px] font-bold">
+                    {snapshot.hijriFormattedAr}{weather.temperatureC !== null ? ` • ${weather.temperatureC}°` : ''}
+                  </Text>
+                </Pressable>
               </View>
-              <Pressable onPress={() => setHubModal({ open: true, sec: 'ahwal' })} className="flex-row items-center gap-1.5">
-                {weather.isRaining ? <CloudRain size={12} color={theme.sky} /> : null}
-                <Text style={{ color: skySub }} className="text-[11px] font-bold">
-                  {snapshot.hijriFormattedAr}{weather.temperatureC !== null ? ` • ${weather.temperatureC}°` : ''}
-                </Text>
-              </Pressable>
+              <TravelStatusBanner />
             </View>
-            <TravelStatusBanner />
-          </View>
 
-          {/* منتصف السماء: الصلاة القادمة وعدّادها فقط دون أي بطاقات ثقيلة */}
-          <View className="items-center px-6" pointerEvents="none">
-            <Text style={{ color: skyText }} className="text-4xl font-black text-center">{snapshot.nextPrayerNameAr}</Text>
-            <Text style={{ color: theme.gold }} className="text-sm font-black mt-1">{snapshot.nextPrayerCountdownAr}</Text>
-            {whisper ? (
-              <Text style={{ color: skyText }} className="text-xs font-bold mt-2 text-center">{whisper}</Text>
-            ) : null}
-          </View>
-
-          {/* أسفل الشاشة: فلتر الدوائر + صف الدوائر الذكية + شريط الوصول السريع */}
-          <View className="pb-3 gap-2.5" pointerEvents="box-none">
-            <View className="px-4 flex-row-reverse items-center justify-between">
-              <View className="flex-row-reverse items-center gap-2">
-                <Pressable
-                  onPress={() => switchFilter('pending')}
-                  style={{
-                    backgroundColor: circleFilter === 'pending'
-                      ? 'rgba(212,175,55,0.26)'
-                      : theme.isDark ? 'rgba(13,26,23,0.52)' : 'rgba(255,255,255,0.55)',
-                    borderColor: circleFilter === 'pending' ? theme.gold : 'rgba(212,175,55,0.28)',
-                  }}
-                  className="rounded-full border px-3.5 py-1"
-                >
-                  <Text style={{ color: circleFilter === 'pending' ? theme.gold : skyText }} className="text-xs font-black">
-                    الكل ({pendingCount})
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => switchFilter('done')}
-                  style={{
-                    backgroundColor: circleFilter === 'done'
-                      ? 'rgba(46,229,157,0.22)'
-                      : theme.isDark ? 'rgba(13,26,23,0.52)' : 'rgba(255,255,255,0.55)',
-                    borderColor: circleFilter === 'done' ? '#2EE59D' : 'rgba(46,229,157,0.32)',
-                  }}
-                  className="rounded-full border px-3.5 py-1"
-                >
-                  <Text style={{ color: circleFilter === 'done' ? '#2EE59D' : skyText }} className="text-xs font-black">
-                    ✓ تم ({doneCount})
-                  </Text>
-                </Pressable>
-              </View>
-
-              {snapshot.prohibitedPrayerWindow ? (
-                <Pressable
-                  onPress={() => showToast(snapshot.prohibitedPrayerWindow?.guidanceAr ?? '')}
-                  style={{ backgroundColor: 'rgba(212,175,55,0.14)', borderColor: 'rgba(212,175,55,0.38)' }}
-                  className="rounded-full border px-2.5 py-1"
-                >
-                  <Text style={{ color: theme.gold }} className="text-[10px] font-black">تنبيه وقت نهي</Text>
-                </Pressable>
+            {/* منتصف السماء: الصلاة القادمة وعدّادها فقط دون أي بطاقات ثقيلة */}
+            <View className="items-center px-6" pointerEvents="none">
+              <Text style={{ color: skyText }} className="text-4xl font-black text-center">{snapshot.nextPrayerNameAr}</Text>
+              <Text style={{ color: skyGold }} className="text-sm font-black mt-1">{snapshot.nextPrayerCountdownAr}</Text>
+              {whisper ? (
+                <Text style={{ color: skyText }} className="text-xs font-bold mt-2 text-center">{whisper}</Text>
               ) : null}
             </View>
 
-            {displayedCircles.length === 0 ? (
-              <View className="items-center justify-center py-4 px-5">
-                <Pressable
-                  onPress={() => switchFilter(circleFilter === 'pending' ? 'done' : 'pending')}
-                  style={{
-                    backgroundColor: theme.isDark ? 'rgba(13,26,23,0.56)' : 'rgba(255,255,255,0.68)',
-                    borderColor: 'rgba(212,175,55,0.35)',
-                  }}
-                  className="rounded-full border px-4 py-2"
+            {/* أسفل الشاشة: فلتر الدوائر + صف الدوائر الذكية + شريط الوصول السريع */}
+            <View className="pb-3 gap-2.5" pointerEvents="box-none">
+              <View className="px-4 flex-row-reverse items-center justify-between">
+                <View className="flex-row-reverse items-center gap-2">
+                  <Pressable
+                    onPress={() => switchFilter('pending')}
+                    style={{
+                      backgroundColor: circleFilter === 'pending' ? theme.gold : skyPillBg,
+                      borderColor: circleFilter === 'pending' ? theme.gold : skyPillBorder,
+                    }}
+                    className="rounded-full border px-3.5 py-1"
+                  >
+                    <Text
+                      style={{ color: circleFilter === 'pending' ? theme.onGold : skyText }}
+                      className="text-xs font-black"
+                    >
+                      الكل ({pendingCount})
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => switchFilter('done')}
+                    style={{
+                      backgroundColor: circleFilter === 'done' ? theme.sage : skyPillBg,
+                      borderColor: circleFilter === 'done' ? theme.sage : skyPillBorder,
+                    }}
+                    className="rounded-full border px-3.5 py-1"
+                  >
+                    <Text
+                      style={{ color: circleFilter === 'done' ? theme.onSage : skyText }}
+                      className="text-xs font-black"
+                    >
+                      ✓ تم ({doneCount})
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {snapshot.prohibitedPrayerWindow ? (
+                  <Pressable
+                    onPress={() => showToast(snapshot.prohibitedPrayerWindow?.guidanceAr ?? '')}
+                    style={{
+                      backgroundColor: theme.isDark ? 'rgba(212,175,55,0.16)' : 'rgba(252,249,240,0.9)',
+                      borderColor: theme.gold,
+                    }}
+                    className="rounded-full border px-2.5 py-1"
+                  >
+                    <Text style={{ color: theme.gold }} className="text-[10px] font-black">تنبيه وقت نهي</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {displayedCircles.length === 0 ? (
+                <View className="items-center justify-center py-4 px-5">
+                  <Pressable
+                    onPress={() => switchFilter(circleFilter === 'pending' ? 'done' : 'pending')}
+                    style={{
+                      backgroundColor: skyPillBg,
+                      borderColor: skyPillBorder,
+                    }}
+                    className="rounded-full border px-4 py-2"
+                  >
+                    <Text style={{ color: skyText }} className="text-xs font-bold text-center">
+                      {circleFilter === 'pending'
+                        ? 'أتممت عبادات هذا الوقت ما شاء الله ✨ (اضغط لعرض المنجز)'
+                        : 'لا توجد دوائر منجزة بعد في هذا اليوم — ابدأ من تبويب «الكل»'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ paddingHorizontal: 14, alignItems: 'flex-start' }}
                 >
-                  <Text style={{ color: skyText }} className="text-xs font-bold text-center">
-                    {circleFilter === 'pending'
-                      ? 'أتممت عبادات هذا الوقت ما شاء الله ✨ (اضغط لعرض المنجز)'
-                      : 'لا توجد دوائر منجزة بعد في هذا اليوم — ابدأ من تبويب «الكل»'}
+                  {displayedCircles.map((item) => (
+                    <AnimatedSmartCircle
+                      key={item.id}
+                      item={item}
+                      isExiting={Boolean(leavingIds[item.id])}
+                      tickMs={tickMs}
+                      theme={theme}
+                      skyText={skyText}
+                      reduceMotion={reduceMotion}
+                      onPress={() => {
+                        setShowWhyAndHow(false);
+                        setCircleModalSuspended(false);
+                        setSelectedCircleId(item.id);
+                      }}
+                    />
+                  ))}
+                </ScrollView>
+              )}
+
+              {/* شريط وصول سريع نحيف للوحدات المساندة */}
+              <View className="px-4 pt-1 flex-row-reverse items-center justify-between gap-2">
+                <Pressable
+                  onPress={() => {
+                    setAdhkarModalSuspended(false);
+                    setAdhkarOpen(true);
+                  }}
+                  style={{
+                    backgroundColor: skyPillBg,
+                    borderColor: skyPillBorder,
+                  }}
+                  className="flex-1 rounded-full border py-2 items-center"
+                >
+                  <Text style={{ color: skyText }} className="text-[11px] font-black">
+                    الأذكار {adhkarDone}/{periodAdhkar.length}
                   </Text>
                 </Pressable>
+
+                <Pressable
+                  onPress={() => setWirdModalOpen(true)}
+                  style={{
+                    backgroundColor: skyPillBg,
+                    borderColor: skyPillBorder,
+                  }}
+                  className="flex-1 rounded-full border py-2 items-center"
+                >
+                  <Text style={{ color: skyText }} className="text-[11px] font-black">
+                    {wirdSummary?.isCompletedToday ? 'الورد ✓' : 'ورد القرآن'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setHubModal({ open: true, sec: 'hub' })}
+                  style={{
+                    backgroundColor: skyPillBg,
+                    borderColor: skyPillBorder,
+                  }}
+                  className="flex-1 rounded-full border py-2 items-center"
+                >
+                  <Text style={{ color: skyText }} className="text-[11px] font-black">السجل</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setHubModal({ open: true, sec: 'emergency' })}
+                  style={{
+                    backgroundColor: skyPillBg,
+                    borderColor: skyPillBorder,
+                  }}
+                  className="flex-1 rounded-full border py-2 items-center"
+                >
+                  <Text style={{ color: skyText }} className="text-[11px] font-black">استعاذة</Text>
+                </Pressable>
               </View>
-            ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: 14, alignItems: 'flex-start' }}
-              >
-                {displayedCircles.map((item) => (
-                  <AnimatedSmartCircle
-                    key={item.id}
-                    item={item}
-                    isExiting={Boolean(leavingIds[item.id])}
-                    tickMs={tickMs}
-                    theme={theme}
-                    skyText={skyText}
-                    reduceMotion={reduceMotion}
-                    onPress={() => {
-                      setShowWhyAndHow(false);
-                      setSelectedCircleId(item.id);
-                    }}
-                  />
-                ))}
-              </ScrollView>
-            )}
-
-            {/* شريط وصول سريع نحيف للوحدات المساندة */}
-            <View className="px-4 pt-1 flex-row-reverse items-center justify-between gap-2">
-              <Pressable
-                onPress={() => setAdhkarOpen(true)}
-                style={{
-                  backgroundColor: theme.isDark ? 'rgba(13,26,23,0.62)' : 'rgba(255,255,255,0.72)',
-                  borderColor: 'rgba(212,175,55,0.3)',
-                }}
-                className="flex-1 rounded-full border py-2 items-center"
-              >
-                <Text style={{ color: skyText }} className="text-[11px] font-black">
-                  الأذكار {adhkarDone}/{periodAdhkar.length}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setWirdModalOpen(true)}
-                style={{
-                  backgroundColor: theme.isDark ? 'rgba(13,26,23,0.62)' : 'rgba(255,255,255,0.72)',
-                  borderColor: 'rgba(212,175,55,0.3)',
-                }}
-                className="flex-1 rounded-full border py-2 items-center"
-              >
-                <Text style={{ color: skyText }} className="text-[11px] font-black">
-                  {wirdSummary?.isCompletedToday ? 'الورد ✓' : 'ورد القرآن'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setHubModal({ open: true, sec: 'hub' })}
-                style={{
-                  backgroundColor: theme.isDark ? 'rgba(13,26,23,0.62)' : 'rgba(255,255,255,0.72)',
-                  borderColor: 'rgba(212,175,55,0.3)',
-                }}
-                className="flex-1 rounded-full border py-2 items-center"
-              >
-                <Text style={{ color: skyText }} className="text-[11px] font-black">السجل</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setHubModal({ open: true, sec: 'emergency' })}
-                style={{
-                  backgroundColor: theme.isDark ? 'rgba(13,26,23,0.62)' : 'rgba(255,255,255,0.72)',
-                  borderColor: 'rgba(212,175,55,0.3)',
-                }}
-                className="flex-1 rounded-full border py-2 items-center"
-              >
-                <Text style={{ color: skyText }} className="text-[11px] font-black">استعاذة</Text>
-              </Pressable>
             </View>
           </View>
         </SafeAreaView>
 
         {/* النافذة المنبثقة النظيفة للدائرة */}
         <Modal
-          visible={Boolean(selectedCircle)}
+          visible={Boolean(selectedCircle) && !circleModalSuspended}
           transparent
-          animationType="fade"
-          onRequestClose={() => {
-            setSelectedCircleId(null);
-            setShowWhyAndHow(false);
-          }}
+          animationType={reduceMotion ? 'none' : 'fade'}
+          onDismiss={handleCircleModalDismiss}
+          onRequestClose={closeCircleModal}
         >
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.52)', justifyContent: 'flex-end' }}>
             <Pressable
               style={StyleSheet.absoluteFill}
-              onPress={() => {
-                setSelectedCircleId(null);
-                setShowWhyAndHow(false);
-              }}
+              onPress={closeCircleModal}
             />
 
             {selectedCircle ? (
@@ -1140,6 +1384,9 @@ export default function NafsiHomeTab() {
                   borderTopWidth: 1,
                   borderColor: sheetBorder,
                   maxHeight: '84%',
+                  width: '100%',
+                  maxWidth: 640,
+                  alignSelf: 'center',
                   paddingTop: 10,
                   paddingHorizontal: 20,
                   paddingBottom: 26,
@@ -1179,10 +1426,7 @@ export default function NafsiHomeTab() {
                         </View>
 
                         <Pressable
-                          onPress={() => {
-                            setSelectedCircleId(null);
-                            setShowWhyAndHow(false);
-                          }}
+                          onPress={closeCircleModal}
                           style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
                           className="w-9 h-9 rounded-full border items-center justify-center"
                         >
@@ -1270,7 +1514,7 @@ export default function NafsiHomeTab() {
                           <Pressable
                             onPress={() => {
                               const w = selectedCircle.win;
-                              setEvidencePayload({
+                              openEvidenceFromCircle({
                                 titleAr: w.titleAr,
                                 authenticText: w.hadithText,
                                 whyEvidenceAr: w.whyAndHowAr || w.subtitleAr,
@@ -1318,8 +1562,11 @@ export default function NafsiHomeTab() {
                             style={{ backgroundColor: getAccentHex(selectedCircle.win.accentTone, theme) }}
                             className="flex-row-reverse items-center justify-center gap-2 rounded-2xl py-3.5"
                           >
-                            <Check size={17} color="#0B1614" strokeWidth={3} />
-                            <Text style={{ color: '#0B1614' }} className="text-sm font-black">
+                            <Check size={17} color={getOnAccentHex(selectedCircle.win.accentTone, theme)} strokeWidth={3} />
+                            <Text
+                              style={{ color: getOnAccentHex(selectedCircle.win.accentTone, theme) }}
+                              className="text-sm font-black"
+                            >
                               تم الإنجاز بحمد الله
                             </Text>
                           </Pressable>
@@ -1331,10 +1578,10 @@ export default function NafsiHomeTab() {
                       <View className="flex-row-reverse items-start justify-between gap-3">
                         <View className="flex-1 gap-1">
                           <View
-                            style={{ backgroundColor: 'rgba(46,229,157,0.16)', borderColor: '#2EE59D', alignSelf: 'flex-end' }}
+                            style={{ backgroundColor: sageTintBg, borderColor: theme.sage, alignSelf: 'flex-end' }}
                             className="rounded-full border px-2.5 py-0.5"
                           >
-                            <Text style={{ color: '#2EE59D' }} className="text-[11px] font-black">
+                            <Text style={{ color: theme.sage }} className="text-[11px] font-black">
                               {formatTaskCountdownAr(selectedCircle.expiresAtMs, tickMs) ?? 'الآن'}
                             </Text>
                           </View>
@@ -1346,10 +1593,7 @@ export default function NafsiHomeTab() {
                           </Text>
                         </View>
                         <Pressable
-                          onPress={() => {
-                            setSelectedCircleId(null);
-                            setShowWhyAndHow(false);
-                          }}
+                          onPress={closeCircleModal}
                           style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
                           className="w-9 h-9 rounded-full border items-center justify-center"
                         >
@@ -1384,15 +1628,15 @@ export default function NafsiHomeTab() {
                       {showWhyAndHow ? (
                         <View
                           style={{
-                            backgroundColor: 'rgba(46,229,157,0.08)',
-                            borderColor: 'rgba(46,229,157,0.34)',
+                            backgroundColor: sageTintBg,
+                            borderColor: theme.sage,
                             borderRadius: 16,
                             borderWidth: 1,
                             paddingHorizontal: 14,
                             paddingVertical: 12,
                           }}
                         >
-                          <Text style={{ color: '#2EE59D' }} className="text-xs font-black text-right mb-1">
+                          <Text style={{ color: theme.sage }} className="text-xs font-black text-right mb-1">
                             لماذا وكيف:
                           </Text>
                           <Text style={{ color: sheetText }} className="text-xs font-semibold text-right leading-6">
@@ -1423,7 +1667,7 @@ export default function NafsiHomeTab() {
                           </Pressable>
 
                           <Pressable
-                            onPress={() => setEvidencePayload(selectedCircle.evidence)}
+                            onPress={() => openEvidenceFromCircle(selectedCircle.evidence)}
                             style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
                             className="flex-1 flex-row-reverse items-center justify-center gap-1.5 rounded-2xl border py-2.5"
                           >
@@ -1437,8 +1681,7 @@ export default function NafsiHomeTab() {
                             onPress={() => {
                               const dk = selectedCircle.prayerDateKey;
                               const pk = selectedCircle.prayer;
-                              setSelectedCircleId(null);
-                              setShowWhyAndHow(false);
+                              closeCircleModal();
                               triggerSmoothExit('prayer_prompt');
                               savePromptAnswerSync(dk, pk, 'later');
                               dismissPrayerPrompt(dk, pk);
@@ -1455,8 +1698,7 @@ export default function NafsiHomeTab() {
                           onPress={() => {
                             const dk = selectedCircle.prayerDateKey;
                             const pk = selectedCircle.prayer;
-                            setSelectedCircleId(null);
-                            setShowWhyAndHow(false);
+                            closeCircleModal();
                             triggerSmoothExit('prayer_prompt');
                             savePrayerLogSync(dk, pk, true, true);
                             savePromptAnswerSync(dk, pk, 'yes');
@@ -1464,11 +1706,11 @@ export default function NafsiHomeTab() {
                             setSyncSnap(readPrayerUiSnapshotSync(dateKey, shiftPrayerDateKey(dateKey, -1)));
                             showToast(`تقبّل الله ${PRAYER_LABELS_AR[pk]} في وقتها • 🔥 ${res.currentStreakDays} يوم`);
                           }}
-                          style={{ backgroundColor: '#2EE59D' }}
+                          style={{ backgroundColor: theme.sage }}
                           className="flex-row-reverse items-center justify-center gap-2 rounded-2xl py-3.5"
                         >
-                          <Check size={17} color="#0B1614" strokeWidth={3} />
-                          <Text style={{ color: '#0B1614' }} className="text-sm font-black">
+                          <Check size={17} color={theme.onSage} strokeWidth={3} />
+                          <Text style={{ color: theme.onSage }} className="text-sm font-black">
                             نعم، صليتها في وقتها
                           </Text>
                         </Pressable>
@@ -1478,7 +1720,15 @@ export default function NafsiHomeTab() {
                     <>
                       <View className="flex-row-reverse items-start justify-between gap-3">
                         <View className="flex-1 gap-1">
-                          <Text style={{ color: sheetText }} className="text-lg font-black text-right">
+                          <View
+                            style={{ backgroundColor: 'rgba(212,175,55,0.14)', borderColor: theme.gold, alignSelf: 'flex-end' }}
+                            className="rounded-full border px-2.5 py-0.5"
+                          >
+                            <Text style={{ color: theme.gold }} className="text-[11px] font-black">
+                              فائتة • {selectedCircle.entries.length}
+                            </Text>
+                          </View>
+                          <Text style={{ color: sheetText }} className="text-lg font-black text-right mt-1">
                             صلوات فائتة بانتظار القضاء ({selectedCircle.entries.length})
                           </Text>
                           <Text style={{ color: sheetSub }} className="text-xs font-semibold text-right">
@@ -1486,12 +1736,36 @@ export default function NafsiHomeTab() {
                           </Text>
                         </View>
                         <Pressable
-                          onPress={() => setSelectedCircleId(null)}
+                          onPress={closeCircleModal}
                           style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
                           className="w-9 h-9 rounded-full border items-center justify-center"
                         >
                           <X size={16} color={sheetText} />
                         </Pressable>
+                      </View>
+
+                      <View
+                        style={{
+                          backgroundColor: sheetBoxBg,
+                          borderColor: sheetBorder,
+                          borderRadius: 18,
+                          borderWidth: 1,
+                          paddingHorizontal: 16,
+                          paddingVertical: 14,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: sheetText,
+                            fontFamily: 'UthmanicHafs',
+                            fontSize: 20,
+                            lineHeight: 36,
+                            textAlign: 'right',
+                            writingDirection: 'rtl',
+                          }}
+                        >
+                          {QADA_HADITH_TEXT_AR}
+                        </Text>
                       </View>
 
                       <View className="gap-2">
@@ -1512,7 +1786,7 @@ export default function NafsiHomeTab() {
                             <Pressable
                               onPress={() => {
                                 if (selectedCircle.entries.length <= 1) {
-                                  setSelectedCircleId(null);
+                                  closeCircleModal();
                                   triggerSmoothExit('pending_qada');
                                 }
                                 if (entry.kind === 'manual' && entry.manualId) {
@@ -1526,24 +1800,78 @@ export default function NafsiHomeTab() {
                               style={{ backgroundColor: theme.gold }}
                               className="rounded-xl px-3 py-1.5"
                             >
-                              <Text style={{ color: '#0B1614' }} className="text-xs font-black">تم القضاء ✓</Text>
+                              <Text style={{ color: theme.onGold }} className="text-xs font-black">تم القضاء ✓</Text>
                             </Pressable>
                           </View>
                         ))}
                       </View>
 
-                      <Pressable
-                        onPress={() => {
-                          setSelectedCircleId(null);
-                          setHubModal({ open: true, sec: 'streak' });
-                        }}
-                        style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
-                        className="rounded-2xl border py-3 items-center"
-                      >
-                        <Text style={{ color: theme.gold }} className="text-xs font-black">
-                          فتح سجل الصلوات والقضاء الكامل
-                        </Text>
-                      </Pressable>
+                      {showWhyAndHow ? (
+                        <View
+                          style={{
+                            backgroundColor: 'rgba(212,175,55,0.09)',
+                            borderColor: 'rgba(212,175,55,0.36)',
+                            borderRadius: 16,
+                            borderWidth: 1,
+                            paddingHorizontal: 14,
+                            paddingVertical: 12,
+                          }}
+                        >
+                          <Text style={{ color: theme.gold }} className="text-xs font-black text-right mb-1">
+                            وجوب الترتيب وفقه القضاء:
+                          </Text>
+                          <Text style={{ color: sheetText }} className="text-xs font-semibold text-right leading-6">
+                            {QADA_WHY_AND_HOW_AR}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      <View className="gap-2.5 pt-1">
+                        <View className="flex-row-reverse items-center gap-2">
+                          <Pressable
+                            onPress={() => {
+                              if (!reduceMotion) {
+                                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                              }
+                              setShowWhyAndHow((v) => !v);
+                            }}
+                            style={{
+                              backgroundColor: showWhyAndHow ? 'rgba(212,175,55,0.22)' : sheetBoxBg,
+                              borderColor: showWhyAndHow ? theme.gold : sheetBorder,
+                            }}
+                            className="flex-1 flex-row-reverse items-center justify-center gap-1.5 rounded-2xl border py-2.5 px-3"
+                          >
+                            <HelpCircle size={15} color={showWhyAndHow ? theme.gold : sheetText} />
+                            <Text style={{ color: showWhyAndHow ? theme.gold : sheetText }} className="text-xs font-black">
+                              لماذا وكيف؟
+                            </Text>
+                          </Pressable>
+
+                          <Pressable
+                            onPress={() => openEvidenceFromCircle(QADA_EVIDENCE_PAYLOAD)}
+                            style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
+                            className="flex-1 flex-row-reverse items-center justify-center gap-1.5 rounded-2xl border py-2.5 px-3"
+                          >
+                            <FileText size={15} color={sheetText} />
+                            <Text style={{ color: sheetText }} className="text-xs font-black">
+                              الدليل
+                            </Text>
+                          </Pressable>
+                        </View>
+
+                        <Pressable
+                          onPress={() => {
+                            closeCircleModal();
+                            scheduleAfterCircleClose(() => setHubModal({ open: true, sec: 'streak' }));
+                          }}
+                          style={{ backgroundColor: sheetBoxBg, borderColor: sheetBorder }}
+                          className="rounded-2xl border py-3 items-center"
+                        >
+                          <Text style={{ color: theme.gold }} className="text-xs font-black">
+                            فتح سجل الصلوات والقضاء الكامل
+                          </Text>
+                        </Pressable>
+                      </View>
                     </>
                   )}
                 </ScrollView>
@@ -1563,11 +1891,14 @@ export default function NafsiHomeTab() {
           onClose={() => setCityOpen(false)}
         />
         <LiveAdhkarReaderModal
-          visible={adhkarOpen}
+          visible={adhkarOpen && !adhkarModalSuspended}
           period={currentPeriod}
           theme={theme}
-          onClose={() => setAdhkarOpen(false)}
-          onShowEvidence={setEvidencePayload}
+          onClose={() => {
+            setAdhkarModalSuspended(false);
+            setAdhkarOpen(false);
+          }}
+          onShowEvidence={openEvidenceFromAdhkar}
         />
         <ProactiveWirdModal
           visible={wirdModalOpen}
@@ -1594,7 +1925,7 @@ export default function NafsiHomeTab() {
         <EvidenceModal
           visible={Boolean(evidencePayload)}
           payload={evidencePayload}
-          onClose={() => setEvidencePayload(null)}
+          onClose={handleCloseEvidenceModal}
         />
       </View>
     </ErrorBoundary>
