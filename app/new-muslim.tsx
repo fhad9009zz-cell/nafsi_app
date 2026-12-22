@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -14,7 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
@@ -56,6 +57,14 @@ interface PlanTableRow {
   habitsAr: string;
   indicatorAr: string;
 }
+
+interface SavedNewMuslimProgress {
+  completedSteps: Record<string, boolean>;
+  shahadaCount: number;
+  justSaidShahada: boolean;
+}
+
+const NEW_MUSLIM_PROGRESS_STORAGE_KEY = '@nafsi_progress_new_muslim_v1';
 
 const STATIONS: StationMeta[] = [
   {
@@ -693,6 +702,8 @@ const GUIDE_STEPS: GuideStep[] = [
   },
 ];
 
+const VALID_STEP_IDS = new Set(GUIDE_STEPS.map((step) => step.id));
+
 const PRAYER_SCHEDULE_ROWS: PrayerScheduleRow[] = [
   {
     id: 'fajr',
@@ -778,6 +789,7 @@ export default function NewMuslimGuideScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const scrollRef = useRef<any>(null);
+  const hasInteractedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<GuideTabId>('shahada');
   const [completedSteps, setCompletedSteps] = useState<Record<string, boolean>>(
@@ -785,6 +797,8 @@ export default function NewMuslimGuideScreen() {
   );
   const [shahadaCount, setShahadaCount] = useState(0);
   const [justSaidShahada, setJustSaidShahada] = useState(false);
+  const [isStorageHydrated, setIsStorageHydrated] = useState(false);
+  const [confirmingWebReset, setConfirmingWebReset] = useState(false);
 
   useEffect(() => {
     const t = params.tab;
@@ -798,6 +812,98 @@ export default function NewMuslimGuideScreen() {
       setActiveTab(t);
     }
   }, [params.tab]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadSavedProgress = async () => {
+      try {
+        const raw = await AsyncStorage.getItem(NEW_MUSLIM_PROGRESS_STORAGE_KEY);
+        if (!isMounted || !raw) {
+          return;
+        }
+
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return;
+        }
+
+        const record = parsed as Record<string, unknown>;
+        const rawSteps =
+          record.completedSteps &&
+          typeof record.completedSteps === 'object' &&
+          !Array.isArray(record.completedSteps)
+            ? (record.completedSteps as Record<string, unknown>)
+            : record;
+
+        const sanitizedSteps: Record<string, boolean> = {};
+        for (const [key, value] of Object.entries(rawSteps)) {
+          if (VALID_STEP_IDS.has(key) && value === true) {
+            sanitizedSteps[key] = true;
+          }
+        }
+
+        const loadedShahadaCount =
+          typeof record.shahadaCount === 'number' &&
+          Number.isFinite(record.shahadaCount) &&
+          record.shahadaCount >= 0
+            ? Math.floor(record.shahadaCount)
+            : 0;
+
+        const loadedJustSaidShahada =
+          typeof record.justSaidShahada === 'boolean'
+            ? record.justSaidShahada
+            : false;
+
+        if (!isMounted) return;
+
+        setCompletedSteps((prev) => ({ ...sanitizedSteps, ...prev }));
+        setShahadaCount((prev) => Math.max(prev, loadedShahadaCount));
+        setJustSaidShahada((prev) => prev || loadedJustSaidShahada);
+      } catch {
+        // تجاهل القراءة التالفة والبدء بحالة سليمة
+      } finally {
+        if (isMounted) {
+          setIsStorageHydrated(true);
+        }
+      }
+    };
+
+    void loadSavedProgress();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isStorageHydrated || !hasInteractedRef.current) {
+      return;
+    }
+
+    const hasProgress =
+      Object.values(completedSteps).some(Boolean) ||
+      shahadaCount > 0 ||
+      justSaidShahada;
+
+    if (!hasProgress) {
+      void AsyncStorage.removeItem(NEW_MUSLIM_PROGRESS_STORAGE_KEY).catch(
+        () => {}
+      );
+      return;
+    }
+
+    const payload: SavedNewMuslimProgress = {
+      completedSteps,
+      shahadaCount,
+      justSaidShahada,
+    };
+
+    void AsyncStorage.setItem(
+      NEW_MUSLIM_PROGRESS_STORAGE_KEY,
+      JSON.stringify(payload)
+    ).catch(() => {});
+  }, [completedSteps, shahadaCount, justSaidShahada, isStorageHydrated]);
 
   const triggerSuccessHaptic = () => {
     if (Platform.OS !== 'web') {
@@ -813,16 +919,25 @@ export default function NewMuslimGuideScreen() {
   };
 
   const handleToggleStep = (stepId: string) => {
+    hasInteractedRef.current = true;
+    setConfirmingWebReset(false);
     setCompletedSteps((prev) => {
       const nextValue = !prev[stepId];
       if (nextValue) {
         triggerSuccessHaptic();
       }
-      return { ...prev, [stepId]: nextValue };
+      if (!nextValue) {
+        const updated = { ...prev };
+        delete updated[stepId];
+        return updated;
+      }
+      return { ...prev, [stepId]: true };
     });
   };
 
   const handlePronounceShahada = () => {
+    hasInteractedRef.current = true;
+    setConfirmingWebReset(false);
     triggerSuccessHaptic();
     setShahadaCount((prev) => prev + 1);
     setJustSaidShahada(true);
@@ -830,16 +945,6 @@ export default function NewMuslimGuideScreen() {
       ...prev,
       'shahada-2': true,
     }));
-  };
-
-  const handleResetStation = () => {
-    setCompletedSteps((prev) => {
-      const updated = { ...prev };
-      for (const s of currentStationSteps) {
-        delete updated[s.id];
-      }
-      return updated;
-    });
   };
 
   const currentStation = useMemo(
@@ -852,6 +957,18 @@ export default function NewMuslimGuideScreen() {
     [activeTab]
   );
 
+  const handleResetStation = () => {
+    hasInteractedRef.current = true;
+    setConfirmingWebReset(false);
+    setCompletedSteps((prev) => {
+      const updated = { ...prev };
+      for (const s of currentStationSteps) {
+        delete updated[s.id];
+      }
+      return updated;
+    });
+  };
+
   const stationDoneCount = useMemo(
     () => currentStationSteps.filter((s) => completedSteps[s.id]).length,
     [currentStationSteps, completedSteps]
@@ -862,10 +979,54 @@ export default function NewMuslimGuideScreen() {
     [completedSteps]
   );
 
+  const hasAnyProgress =
+    totalDoneCount > 0 || shahadaCount > 0 || justSaidShahada;
+
+  const overallProgressPercent =
+    GUIDE_STEPS.length > 0
+      ? Math.round((totalDoneCount / GUIDE_STEPS.length) * 100)
+      : 0;
+
   const stationProgressPercent =
     currentStationSteps.length > 0
       ? Math.round((stationDoneCount / currentStationSteps.length) * 100)
       : 0;
+
+  const performResetAllProgress = () => {
+    hasInteractedRef.current = true;
+    if (Platform.OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+        () => {}
+      );
+    }
+    setCompletedSteps({});
+    setShahadaCount(0);
+    setJustSaidShahada(false);
+    setConfirmingWebReset(false);
+    void AsyncStorage.removeItem(NEW_MUSLIM_PROGRESS_STORAGE_KEY).catch(
+      () => {}
+    );
+  };
+
+  const handleRequestResetAll = () => {
+    if (!hasAnyProgress) return;
+    if (Platform.OS === 'web') {
+      setConfirmingWebReset((prev) => !prev);
+      return;
+    }
+    Alert.alert(
+      'إعادة ضبط التقدم',
+      'هل تريد إعادة ضبط جميع الخطوات المنجزة وخطة الـ 30 يوماً للبدء من جديد؟',
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'إعادة الضبط',
+          style: 'destructive',
+          onPress: performResetAllProgress,
+        },
+      ]
+    );
+  };
 
   const renderStationIcon = () => {
     switch (activeTab) {
@@ -963,6 +1124,98 @@ export default function NewMuslimGuideScreen() {
         contentContainerStyle={{ padding: 18, paddingBottom: 36 }}
         showsVerticalScrollIndicator={false}
       >
+        {/* شريط التقدم العام وزر إعادة ضبط التقدم في الأعلى */}
+        <View
+          style={{
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          }}
+          className="rounded-2xl border px-3.5 py-2.5 mb-3.5"
+        >
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2 flex-1">
+              <View
+                style={{ backgroundColor: theme.goldSoftBg }}
+                className="w-7 h-7 rounded-xl items-center justify-center"
+              >
+                <Sparkles size={14} color={theme.gold} />
+              </View>
+              <View className="flex-1">
+                <Text
+                  style={{ color: theme.textPrimary }}
+                  className="text-xs font-black text-right"
+                >
+                  التقدم المحفوظ: {totalDoneCount} / {GUIDE_STEPS.length} (
+                  {overallProgressPercent}%)
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={handleRequestResetAll}
+              disabled={!hasAnyProgress}
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.border,
+                opacity: hasAnyProgress ? 1 : 0.5,
+              }}
+              className="flex-row items-center gap-1 rounded-full border px-2.5 py-1.5 active:opacity-80"
+            >
+              <RotateCcw size={12} color={theme.textSecondary} />
+              <Text
+                style={{ color: theme.textSecondary }}
+                className="text-[11px] font-bold"
+                numberOfLines={1}
+              >
+                إعادة ضبط التقدم
+              </Text>
+            </Pressable>
+          </View>
+
+          {confirmingWebReset && hasAnyProgress ? (
+            <View
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.border,
+              }}
+              className="mt-2.5 rounded-xl border p-2.5 flex-row items-center justify-between gap-2"
+            >
+              <Text
+                style={{ color: theme.textPrimary }}
+                className="text-[11px] font-bold text-right flex-1"
+              >
+                هل تريد مسح كل التقدم والبدء من جديد؟
+              </Text>
+              <View className="flex-row items-center gap-1.5">
+                <Pressable
+                  onPress={performResetAllProgress}
+                  style={{ backgroundColor: theme.gold }}
+                  className="rounded-full px-2.5 py-1"
+                >
+                  <Text className="text-white text-[11px] font-bold">
+                    تأكيد
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setConfirmingWebReset(false)}
+                  style={{
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  }}
+                  className="rounded-full border px-2.5 py-1"
+                >
+                  <Text
+                    style={{ color: theme.textSecondary }}
+                    className="text-[11px] font-bold"
+                  >
+                    إلغاء
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+        </View>
+
         {/* بطاقة تعريف المحطة ومتابعة التقدم */}
         <View
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
@@ -1044,7 +1297,7 @@ export default function NewMuslimGuideScreen() {
                     style={{ color: theme.textMuted }}
                     className="text-[11px] font-bold"
                   >
-                    تصفير
+                    تصفير المحطة
                   </Text>
                 </Pressable>
               ) : null}
