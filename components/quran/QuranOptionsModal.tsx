@@ -26,8 +26,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutAnimation,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Switch,
   Text,
   View,
@@ -318,12 +320,20 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
   const [offlineOpen, setOfflineOpen] = useState(false);
   const [hideForOffline, setHideForOffline] = useState(false);
 
+  const clearPendingDeferredOpen = () => {
+    if (deferredOpenTimerRef.current !== null) {
+      clearTimeout(deferredOpenTimerRef.current);
+      deferredOpenTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
     setHifzTestRevealed(false);
   }, [hifzMaskMode, p.visible]);
 
   useEffect(() => {
     if (!p.visible && !offlineOpen) {
+      clearPendingDeferredOpen();
       setHideForOffline(false);
     }
   }, [p.visible, offlineOpen]);
@@ -337,12 +347,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
     };
   }, []);
 
-  const clearPendingDeferredOpen = () => {
-    if (deferredOpenTimerRef.current !== null) {
-      clearTimeout(deferredOpenTimerRef.current);
-      deferredOpenTimerRef.current = null;
-    }
-  };
+  const modalDelayMs = Platform.OS === 'ios' ? IOS_MODAL_TRANSITION_DELAY_MS : 20;
 
   const closeAndOpenAfterDelay = (openNext: () => void) => {
     clearPendingDeferredOpen();
@@ -350,7 +355,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
     deferredOpenTimerRef.current = setTimeout(() => {
       deferredOpenTimerRef.current = null;
       openNext();
-    }, IOS_MODAL_TRANSITION_DELAY_MS);
+    }, modalDelayMs);
   };
 
   const onGoldText = getReadableTextOnAccent(p.accentGold, p.isPaperDark ? '#101413' : '#FFFFFF');
@@ -440,7 +445,16 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
     deferredOpenTimerRef.current = setTimeout(() => {
       deferredOpenTimerRef.current = null;
       setOfflineOpen(true);
-    }, IOS_MODAL_TRANSITION_DELAY_MS);
+    }, modalDelayMs);
+  };
+
+  const handleCloseOffline = () => {
+    clearPendingDeferredOpen();
+    setOfflineOpen(false);
+    deferredOpenTimerRef.current = setTimeout(() => {
+      deferredOpenTimerRef.current = null;
+      setHideForOffline(false);
+    }, modalDelayMs);
   };
 
   const previewPhrase = useMemo(() => {
@@ -477,10 +491,18 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
         animationType="slide"
         onRequestClose={p.onClose}
       >
-        <View className="flex-1 bg-black/55 justify-end pt-12">
+        <View className="flex-1 bg-black/55 justify-end items-center pt-12">
+          <Pressable onPress={p.onClose} style={StyleSheet.absoluteFill} />
           <View
-            style={{ backgroundColor: p.paperBg, borderTopColor: p.borderCol }}
-            className="rounded-t-[28px] border-t max-h-[90%] overflow-hidden"
+            style={{
+              backgroundColor: p.paperBg,
+              borderTopColor: p.borderCol,
+              borderColor: p.borderCol,
+              width: '100%',
+              maxWidth: 640,
+              alignSelf: 'center',
+            }}
+            className="rounded-t-[28px] border-t border-x max-h-[90%] overflow-hidden"
           >
             {/* مقبض السحب العلوي */}
             <View className="items-center pt-2.5 pb-1">
@@ -1619,10 +1641,7 @@ export function QuranOptionsModal(p: QuranOptionsModalProps) {
 
       <QuranOfflineDownloadModal
         visible={offlineOpen}
-        onClose={() => {
-          setOfflineOpen(false);
-          setHideForOffline(false);
-        }}
+        onClose={handleCloseOffline}
       />
     </>
   );
