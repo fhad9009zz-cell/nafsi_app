@@ -18,6 +18,14 @@ import { useQuranStore } from '@/store/useQuranStore';
 import { useTravelStore } from '@/store/useTravelStore';
 import type { AppPrefsState } from '@/types/settings';
 
+export const PROGRESS_STORAGE_KEYS = [
+  '@nafsi_progress_salah_guide_v1',
+  '@nafsi_progress_new_muslim_v1',
+  '@nafsi_progress_tazkiyah_v1',
+] as const;
+
+export type ProgressStorageKey = (typeof PROGRESS_STORAGE_KEYS)[number];
+
 export interface MajalisStatsBackupSlice {
   totalRounds: number;
   totalQuestions: number;
@@ -33,6 +41,7 @@ export interface MajalisStatsBackupSlice {
 
 export interface NafsiBackupPayload extends BaseNafsiBackupPayload {
   majalisStats?: MajalisStatsBackupSlice;
+  progressRecords?: Partial<Record<ProgressStorageKey, string>>;
 }
 
 const ENCRYPTED_MAGIC = 'nafsi-backup-v1';
@@ -43,7 +52,23 @@ interface EncryptedEnvelope {
   payloadB64: string;
 }
 
-function buildPayload(): NafsiBackupPayload {
+async function readProgressRecordsAsync(): Promise<Partial<Record<ProgressStorageKey, string>>> {
+  const entries = await Promise.all(
+    PROGRESS_STORAGE_KEYS.map(async (key) => {
+      const value = await AsyncStorage.getItem(key).catch(() => null);
+      return [key, value] as const;
+    }),
+  );
+  const progressRecords: Partial<Record<ProgressStorageKey, string>> = {};
+  for (const [key, value] of entries) {
+    if (typeof value === 'string') {
+      progressRecords[key] = value;
+    }
+  }
+  return progressRecords;
+}
+
+async function buildPayload(): Promise<NafsiBackupPayload> {
   const p = useAppPrefsStore.getState();
   const q = useQuranStore.getState();
   const d = useDhikrStore.getState();
@@ -51,6 +76,7 @@ function buildPayload(): NafsiBackupPayload {
   const f = useFastingStore.getState();
   const m = useMajalisStatsStore.getState();
   const ps = usePrayerStreakStore.getState();
+  const progressRecords = await readProgressRecordsAsync();
   return {
     schemaVersion: 3,
     exportedAtIso: new Date().toISOString(),
@@ -91,6 +117,7 @@ function buildPayload(): NafsiBackupPayload {
       graphicsQuality: p.graphicsQuality, dailyWirdTargetPages: p.dailyWirdTargetPages,
       quranLineHeightMultiplier: p.quranLineHeightMultiplier,
     },
+    progressRecords,
   };
 }
 
@@ -124,7 +151,8 @@ async function deriveBackupKey(passphrase: string, salt: Uint8Array): Promise<Cr
 export async function exportEncryptedBackupAsync(passphrase: string): Promise<boolean> {
   const salt = Crypto.getRandomValues(new Uint8Array(16));
   const key = await deriveBackupKey(passphrase, salt);
-  const plainBytes = new TextEncoder().encode(JSON.stringify(buildPayload()));
+  const payload = await buildPayload();
+  const plainBytes = new TextEncoder().encode(JSON.stringify(payload));
   const sealed = await Crypto.aesEncryptAsync(plainBytes, key);
   const envelope: EncryptedEnvelope = {
     format: ENCRYPTED_MAGIC,
@@ -142,7 +170,8 @@ export async function exportEncryptedBackupAsync(passphrase: string): Promise<bo
 export async function exportLocalBackupAsync(): Promise<boolean> {
   const file = new File(Paths.cache, `nafsi-backup-${Date.now()}.json`);
   file.create({ overwrite: true });
-  file.write(JSON.stringify(buildPayload(), null, 2));
+  const payload = await buildPayload();
+  file.write(JSON.stringify(payload, null, 2));
   if (!(await Sharing.isAvailableAsync())) return false;
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'حفظ نسخة صحبة القرآن الاحتياطية' });
   return true;
@@ -223,6 +252,25 @@ export async function importLocalBackupAsync(passphrase?: string): Promise<Nafsi
     }
     usePrayerStreakStore.getState().recomputePrayerStreak();
   }
+  if (parsed.progressRecords && typeof parsed.progressRecords === 'object') {
+    const importedRecords = parsed.progressRecords as Record<string, unknown>;
+    await Promise.all(
+      PROGRESS_STORAGE_KEYS.map(async (key) => {
+        if (Object.prototype.hasOwnProperty.call(importedRecords, key)) {
+          const rawValue = importedRecords[key];
+          if (typeof rawValue === 'string') {
+            await AsyncStorage.setItem(key, rawValue);
+            return;
+          }
+          if (rawValue !== null && rawValue !== undefined) {
+            await AsyncStorage.setItem(key, JSON.stringify(rawValue));
+            return;
+          }
+        }
+        await AsyncStorage.removeItem(key).catch(() => {});
+      }),
+    );
+  }
   useAppPrefsStore.getState().updatePrefs(parsed.prefs as Partial<AppPrefsState>);
   return parsed as NafsiBackupPayload;
 }
@@ -240,6 +288,11 @@ export async function resetAllLocalUserDataAsync(): Promise<void> {
   useTravelStore.setState({ homeCoords: null, lastDistanceKm: 0, stayIntent: 'unknown' });
   useAppPrefsStore.getState().resetPrefsToDefaults();
   useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true });
-  await AsyncStorage.removeItem('nafsi_answered_prompts_v1').catch(() => {});
+  await Promise.all([
+    AsyncStorage.removeItem('nafsi_answered_prompts_v1').catch(() => {}),
+    ...PROGRESS_STORAGE_KEYS.map((key) => AsyncStorage.removeItem(key).catch(() => {})),
+  ]);
   await resetWirdPlannerToFreshAsync();
 }
+
+export const wipeAllUserData = resetAllLocalUserDataAsync;
