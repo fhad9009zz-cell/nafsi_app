@@ -1,7 +1,6 @@
 import { CheckCircle2, Download, Pause, Search, Trash2, Volume2, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { NafsiConfirmModal } from '@/components/ui/NafsiConfirmModal';
 import { useMushafModalTheme as useNafsiTheme } from '@/components/quran/QuranMushafThemes';
 import {
   clearReciterOfflineCacheAsync, DAILY_OFFLINE_SURAHS, downloadSurahBatchForOfflineAsync,
@@ -57,19 +56,34 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
   }, [dlReciter, onChanged]);
 
   useEffect(() => { setDlReciter(storedReciter); }, [storedReciter]);
-  useEffect(() => { void refreshStats(dlReciter); }, [dlReciter]);
+  useEffect(() => { setConfirmKind(null); void refreshStats(dlReciter); }, [dlReciter]);
 
   const runSurah = async (surah: number, label: string) => {
+    setConfirmKind(null);
     setBusyLabel(label); setProgressText(`جارٍ تحضير ${label}...`);
     const res = await downloadSurahForOfflineAsync(dlReciter, surah, (d, t) => setProgressText(`${label}: ${d} / ${t} آية`));
     setBusyLabel(null); setProgressText(res.messageAr); void refreshStats(dlReciter);
   };
   const runBatch = async (surahs: readonly number[], label: string) => {
+    setConfirmKind(null);
     setBusyLabel(label); setProgressText(`جارٍ تحضير ${label}...`);
     const res = await downloadSurahBatchForOfflineAsync(dlReciter, surahs, (d, t, _s, sName) => setProgressText(`${label} (${sName}): ${d} / ${t} آية`));
     setBusyLabel(null); setProgressText(res.messageAr); void refreshStats(dlReciter);
   };
-  const askDeleteReciter = () => setConfirmKind('delete');
+  const askDeleteReciter = () => setConfirmKind((cur) => (cur === 'delete' ? null : 'delete'));
+
+  const handleConfirmDeleteReciter = () => {
+    setConfirmKind(null);
+    void clearReciterOfflineCacheAsync(dlReciter).then(() => {
+      setProgressText('تم مسح محفوظات القارئ بنجاح.');
+      void refreshStats(dlReciter);
+    });
+  };
+
+  const handleConfirmFullQuran = () => {
+    setConfirmKind(null);
+    void runBatch(Array.from({ length: 114 }, (_, i) => i + 1), 'المصحف كاملاً');
+  };
 
   return (
     <View className="gap-3">
@@ -102,12 +116,32 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
         </View>
       </View>
 
+      {confirmKind === 'delete' ? (
+        <View style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-2xl border p-3.5 gap-2.5">
+          <View className="flex-row-reverse items-center gap-2">
+            <Trash2 size={16} color={theme.coral} />
+            <Text style={{ color: theme.coral }} className="text-xs font-black text-right flex-1">تأكيد حذف محفوظات هذا القارئ</Text>
+          </View>
+          <Text style={{ color: theme.textPrimary }} className="text-[11px] text-right leading-5">
+            سيتم حذف التلاوات المحمّلة لهذا القارئ فقط لتوفير المساحة، دون المساس بباقي القراء.
+          </Text>
+          <View className="flex-row-reverse gap-2">
+            <Pressable onPress={handleConfirmDeleteReciter} style={{ backgroundColor: theme.coral }} className="flex-1 rounded-xl py-2.5 items-center active:opacity-85">
+              <Text className="text-white text-xs font-black">نعم، احذف المحفوظات</Text>
+            </Pressable>
+            <Pressable onPress={() => setConfirmKind(null)} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="flex-1 rounded-xl border py-2.5 items-center active:opacity-85">
+              <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">إلغاء</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       {progressText ? <Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{progressText}</Text> : null}
       {busyLabel ? <Pressable onPress={() => requestCancelSurahDownload()} style={{ backgroundColor: theme.coralSoftBg, borderColor: theme.coral }} className="rounded-xl border py-2 flex-row items-center justify-center gap-1.5"><Pause size={13} color={theme.coral} /><Text style={{ color: theme.coral }} className="text-xs font-bold">إيقاف التنزيل مؤقتاً (يُحفظ ما نزل)</Text></Pressable> : null}
 
       <View className="flex-row-reverse gap-1.5">
         {([{ id: 'surahs', t: 'السور (114)' }, { id: 'juz', t: 'الأجزاء (30)' }, { id: 'packs', t: 'باقات سريعة' }] as const).map((x) => (
-          <Pressable key={x.id} onPress={() => setSubTab(x.id)} style={{ backgroundColor: subTab === x.id ? theme.gold : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: subTab === x.id ? onGoldText : theme.textPrimary }} className="text-[11px] font-black">{x.t}</Text></Pressable>
+          <Pressable key={x.id} onPress={() => { setConfirmKind(null); setSubTab(x.id); }} style={{ backgroundColor: subTab === x.id ? theme.gold : theme.surfaceElevated }} className="flex-1 rounded-xl py-2 items-center"><Text style={{ color: subTab === x.id ? onGoldText : theme.textPrimary }} className="text-[11px] font-black">{x.t}</Text></Pressable>
         ))}
       </View>
 
@@ -158,21 +192,32 @@ export function QuranOfflineManagerView({ onChanged }: { onChanged?: () => void 
             <Text style={{ color: theme.gold }} className="text-xs font-black">تنزيل جزء عمّ كاملاً (37 سورة: النبأ ← الناس)</Text>
             <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">ممتاز للصلاة والأطفال والحفظ السريع بدون إنترنت.</Text>
           </Pressable>
-          <Pressable disabled={busyLabel !== null} onPress={() => setConfirmKind('full_quran')} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3.5 items-end gap-1">
+          <Pressable disabled={busyLabel !== null} onPress={() => setConfirmKind((cur) => (cur === 'full_quran' ? null : 'full_quran'))} style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }} className="rounded-2xl border p-3.5 items-end gap-1">
             <Text style={{ color: theme.textPrimary }} className="text-xs font-black">تنزيل المصحف كاملاً (114 سورة)</Text>
             <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">يعمل المصحف كله أوفلاين بصوت القارئ الذي اخترته 100%.</Text>
           </Pressable>
+
+          {confirmKind === 'full_quran' ? (
+            <View style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.gold }} className="rounded-2xl border p-3.5 gap-2.5">
+              <View className="flex-row-reverse items-center gap-2">
+                <Download size={16} color={theme.gold} />
+                <Text style={{ color: theme.gold }} className="text-xs font-black text-right flex-1">تأكيد تنزيل المصحف كاملاً (6236 آية)</Text>
+              </View>
+              <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">
+                يتطلب تنزيل المصحف كاملاً بصوت القارئ المختار نحو 500–900 MB عبر Wi-Fi ويمكنك الإيقاف والاستكمال بأي وقت.
+              </Text>
+              <View className="flex-row-reverse gap-2">
+                <Pressable onPress={handleConfirmFullQuran} style={{ backgroundColor: theme.gold }} className="flex-1 rounded-xl py-2.5 items-center active:opacity-85">
+                  <Text style={{ color: onGoldText }} className="text-xs font-black">نعم، بدء التنزيل</Text>
+                </Pressable>
+                <Pressable onPress={() => setConfirmKind(null)} style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="flex-1 rounded-xl border py-2.5 items-center active:opacity-85">
+                  <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">إلغاء</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
         </View>
       )}
-      <NafsiConfirmModal
-        visible={confirmKind !== null}
-        title={confirmKind === 'delete' ? 'حذف محفوظات هذا القارئ' : 'تنزيل المصحف كاملاً (6236 آية)'}
-        message={confirmKind === 'delete' ? 'سيتم حذف التلاوات المحمّلة لهذا القارئ فقط لتوفير المساحة، دون المساس بباقي القراء.' : 'يتطلب تنزيل المصحف كاملاً بصوت القارئ المختار نحو 500–900 MB عبر Wi-Fi ويمكنك الإيقاف والاستكمال بأي وقت.'}
-        confirmLabel={confirmKind === 'delete' ? 'حذف' : 'بدء التنزيل'}
-        tone={confirmKind === 'delete' ? 'coral' : (onGoldText === '#FFFFFF' ? 'sage' : 'gold')} iconKind={confirmKind === 'delete' ? 'trash' : 'download'} colors={theme}
-        onCancel={() => setConfirmKind(null)}
-        onConfirm={() => { const k = confirmKind; setConfirmKind(null); if (k === 'delete') void clearReciterOfflineCacheAsync(dlReciter).then(() => { setProgressText('تم مسح محفوظات القارئ بنجاح.'); void refreshStats(dlReciter); }); else void runBatch(Array.from({ length: 114 }, (_, i) => i + 1), 'المصحف كاملاً'); }}
-      />
     </View>
   );
 }
@@ -181,8 +226,18 @@ export function QuranOfflineDownloadModal({ visible, onClose }: { visible: boole
   const theme = useNafsiTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 bg-black/60 justify-end pt-10">
-        <View style={{ backgroundColor: theme.surface, borderTopColor: theme.gold }} className="flex-1 rounded-t-3xl border-t overflow-hidden">
+      <View className="flex-1 bg-black/60 justify-end items-center pt-10">
+        <View
+          style={{
+            backgroundColor: theme.surface,
+            borderTopColor: theme.gold,
+            borderColor: theme.gold,
+            width: '100%',
+            maxWidth: 680,
+            alignSelf: 'center',
+          }}
+          className="flex-1 rounded-t-3xl border-t border-x overflow-hidden"
+        >
           <View style={{ borderBottomColor: theme.border }} className="flex-row items-center justify-between px-4 py-3.5 border-b">
             <Pressable onPress={onClose} style={{ backgroundColor: theme.surfaceElevated }} className="w-9 h-9 rounded-full items-center justify-center"><X size={18} color={theme.textPrimary} /></Pressable>
             <Text style={{ color: theme.textPrimary }} className="text-sm font-black">مدير التلاوات الأوفلاين (اختيارك للقراء والسور)</Text>

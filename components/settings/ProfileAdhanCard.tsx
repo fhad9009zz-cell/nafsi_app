@@ -2,13 +2,18 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import { Bell, MapPin, Play, ShieldAlert, ShieldCheck, Square, Volume2 } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, Switch, Text, View } from 'react-native';
 import { OemAdhanGuideModal } from '@/components/settings/OemAdhanGuideModal';
 import { useNafsiTheme } from '@/constants/theme';
 import { getCityPresetById } from '@/data/cities';
 import { useAndroidAlarmReadiness } from '@/hooks/useAndroidAlarmReadiness';
 import { useStopPreviewOnBackground } from '@/hooks/useStopPreviewOnBackground';
-import { rescheduleAdhanNotifications, rescheduleIfPermittedSilentAsync, triggerTestAdhanNotification } from '@/lib/adhanNotifications';
+import {
+  ensureAdhanPermissionsAndChannel,
+  rescheduleAdhanNotifications,
+  rescheduleIfPermittedSilentAsync,
+  triggerTestAdhanNotification,
+} from '@/lib/adhanNotifications';
 import { setDefaultNativeAdhanVolumeAsync } from '@/modules/nafsi-adhan-alarm';
 import { detectAndApplyAutoLocationAsync } from '@/lib/autoLocation';
 import { playHumanVoiceReminderAsync, stopVoiceReminderAsync } from '@/lib/voiceReminder';
@@ -54,7 +59,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
     const clamped = Math.max(0.1, Math.min(1, Number(val.toFixed(1))));
     setAdhanVolume(clamped);
     void setDefaultNativeAdhanVolumeAsync(clamped);
-    if (adhanEnabled) {
+    if (adhanEnabled && notificationsGranted) {
       if (reschedTimerRef.current) clearTimeout(reschedTimerRef.current);
       reschedTimerRef.current = setTimeout(() => { void rescheduleIfPermittedSilentAsync().catch(() => {}); }, 350);
     }
@@ -62,12 +67,15 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   const voiceRemindersEnabled = useAppPrefsStore((s) => s.voiceRemindersEnabled);
   const setVoiceRemindersEnabled = useAppPrefsStore((s) => s.setVoiceRemindersEnabled);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [adhanToggleBusy, setAdhanToggleBusy] = useState(false);
   const [oemGuideOpen, setOemGuideOpen] = useState(false);
   const {
     notificationsGranted,
     exactAlarmGranted,
     batteryOptimizationIgnored,
     fullScreenIntentGranted,
+    isChecking,
+    refreshReadiness,
     openFullScreenIntentSettings,
     requestAllReadiness,
   } = useAndroidAlarmReadiness();
@@ -84,6 +92,12 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
   }, [previewPlayer]);
 
   useEffect(() => { try { previewPlayer.volume = adhanVolume; } catch {} }, [adhanVolume, previewPlayer]);
+
+  useEffect(() => {
+    if (!isChecking && Platform.OS !== 'web' && !notificationsGranted && adhanEnabled) {
+      setAdhanEnabled(false);
+    }
+  }, [isChecking, notificationsGranted, adhanEnabled, setAdhanEnabled]);
 
   useEffect(() => {
     if (!pendingPreviewPlayRef.current || !previewStatus.isLoaded) return;
@@ -114,9 +128,47 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
     : getCityPresetById(selectedCityId).nameAr;
 
   const syncSchedule = async (nextEnabled: boolean, nextMuezzin: MuezzinChoice) => {
-    if (nextEnabled && locationMode === 'auto_once') void detectAndApplyAutoLocationAsync({ requestIfDenied: true });
-    const count = await rescheduleAdhanNotifications({ cityId: useNafsiStore.getState().selectedCityId, muezzin: nextMuezzin, adhanEnabled: nextEnabled, preReminderEnabled });
+    if (nextEnabled && locationMode === 'auto_once') void detectAndApplyAutoLocationAsync({ requestIfDenied: false });
+    const count = await rescheduleAdhanNotifications({
+      cityId: useNafsiStore.getState().selectedCityId,
+      muezzin: nextMuezzin,
+      adhanEnabled: nextEnabled,
+      preReminderEnabled,
+      promptIfNeeded: false,
+    });
     setStatusMsg(nextEnabled ? `تمت جدولة ${count} تنبيه تلقائياً لـ ${activeCityLabel}.` : 'تم إيقاف تنبيهات الأذان.');
+  };
+
+  const handleToggleAdhan = async (nextValue: boolean) => {
+    if (adhanToggleBusy) return;
+    setAdhanToggleBusy(true);
+    setStatusMsg(null);
+    try {
+      if (!nextValue) {
+        setAdhanEnabled(false);
+        await syncSchedule(false, muezzin);
+        return;
+      }
+
+      if (Platform.OS === 'web') {
+        setAdhanEnabled(false);
+        setStatusMsg('تنبيهات الأذان غير متاحة على نسخة المتصفح.');
+        return;
+      }
+
+      const granted = await ensureAdhanPermissionsAndChannel(muezzin, true);
+      await refreshReadiness(true);
+      if (!granted) {
+        setAdhanEnabled(false);
+        setStatusMsg('يرجى منح إذن الإشعارات أولاً لتفعيل تنبيهات الأذان.');
+        return;
+      }
+
+      setAdhanEnabled(true);
+      await syncSchedule(true, muezzin);
+    } finally {
+      setAdhanToggleBusy(false);
+    }
   };
 
   const handleSelectMuezzin = (choice: MuezzinChoice) => {
@@ -124,7 +176,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
     pendingPreviewPlayRef.current = false;
     if (loadedMuezzinRef.current !== choice) loadedMuezzinRef.current = null;
     setMuezzin(choice);
-    if (adhanEnabled) void syncSchedule(adhanEnabled, choice);
+    if (adhanEnabled && notificationsGranted) void syncSchedule(adhanEnabled, choice);
   };
 
   const handlePreviewAudio = async () => {
@@ -172,7 +224,13 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
             </Pressable>
           </View>
         </View>
-        <Switch value={adhanEnabled} onValueChange={(v) => { setAdhanEnabled(v); void syncSchedule(v, muezzin); }} trackColor={{ false: theme.border, true: theme.sage }} thumbColor={adhanEnabled ? theme.gold : theme.textMuted} />
+        <Switch
+          value={adhanEnabled}
+          disabled={adhanToggleBusy}
+          onValueChange={(v) => { void handleToggleAdhan(v); }}
+          trackColor={{ false: theme.border, true: theme.sage }}
+          thumbColor={adhanEnabled ? theme.gold : theme.textMuted}
+        />
       </View>
 
       <View className="flex-row flex-wrap gap-1.5">
@@ -226,7 +284,7 @@ export function ProfileAdhanCard({ onOpenAdvanced }: { onOpenAdvanced: () => voi
         <Switch value={voiceRemindersEnabled} onValueChange={(v) => { setVoiceRemindersEnabled(v); if (!v) void stopVoiceReminderAsync(); }} trackColor={{ false: theme.border, true: theme.sage }} thumbColor={voiceRemindersEnabled ? theme.gold : theme.textMuted} />
       </View>
 
-      {statusMsg ? <Text style={{ color: theme.sage }} className="text-[11px] text-right font-semibold">{statusMsg}</Text> : null}
+      {statusMsg ? <Text style={{ color: notificationsGranted ? theme.sage : theme.gold }} className="text-[11px] text-right font-semibold">{statusMsg}</Text> : null}
       <Pressable
         onPress={() => setOemGuideOpen(true)}
         style={{ backgroundColor: adhanReady ? theme.sageSoftBg : theme.goldSoftBg, borderColor: adhanReady ? theme.sage : theme.gold }}

@@ -25,7 +25,7 @@ export function SupportAndPrivacyCard({ onSelectSuggestionMode }: Props) {
   };
 
   const handleDirectEmail = () => {
-    void Linking.openURL('mailto:nafsicloud1@gmail.com?subject=رسالة%20خدمة%20العملاء%20-%20تطبيق%20نفسي').catch(() => {});
+    void Linking.openURL('mailto:nafsicloud1@gmail.com?subject=رسالة%20خدمة%20العملاء%20-%20تطبيق%20صحبة%20القرآن').catch(() => {});
   };
 
   return (

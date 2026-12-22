@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { ArrowLeft, BookOpen, Check, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import type { EvidencePayload } from '@/components/nafsi/EvidenceModal';
 import type { NafsiThemePalette } from '@/constants/theme';
 import { buildEncyclopediaSeedBundle } from '@/data/adhkarDaily';
@@ -267,14 +267,49 @@ export function LiveAdhkarReaderModal({ visible, period, theme, onClose, onShowE
   );
 }
 
+const IOS_MODAL_CLOSE_DELAY_MS = 340;
+
 export function ProactiveWirdModal({ visible, theme, summary, nextSuggestedAr, onClose, onOpenPicker, onCompleteWird }: {
   visible: boolean; theme: NafsiThemePalette; summary: WirdDailySummary | null; nextSuggestedAr: string;
   onClose: () => void; onOpenPicker: () => void; onCompleteWird: () => void;
 }) {
   const router = useRouter();
   const [proactiveDoneNote, setProactiveDoneNote] = useState<string | null>(null);
+  const pickerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setProactiveDoneNote(null);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    return () => {
+      if (pickerTimerRef.current !== null) {
+        clearTimeout(pickerTimerRef.current);
+        pickerTimerRef.current = null;
+      }
+    };
+  }, []);
+
   if (!summary) return null;
   const pct = summary.isCompletedToday ? 100 : (summary.progressPct ?? Math.round((summary.readPagesToday / Math.max(1, summary.dailyPages)) * 100));
+
+  const handleOpenPickerSafely = () => {
+    if (pickerTimerRef.current !== null) {
+      clearTimeout(pickerTimerRef.current);
+      pickerTimerRef.current = null;
+    }
+    onClose();
+    if (Platform.OS === 'ios') {
+      pickerTimerRef.current = setTimeout(() => {
+        pickerTimerRef.current = null;
+        onOpenPicker();
+      }, IOS_MODAL_CLOSE_DELAY_MS);
+    } else {
+      onOpenPicker();
+    }
+  };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -293,7 +328,7 @@ export function ProactiveWirdModal({ visible, theme, summary, nextSuggestedAr, o
             <Pressable onPress={() => { onClose(); router.push({ pathname: '/quran', params: { page: String(summary.resumePage), wirdMin: String(summary.startPage), wirdMax: String(summary.targetEndPage) } }); }} style={{ backgroundColor: theme.gold }} className="rounded-2xl py-3 flex-row-reverse items-center justify-center gap-2"><BookOpen size={15} color={theme.onGold} /><Text style={{ color: theme.onGold }} className="text-xs font-black">{summary.isCompletedToday ? 'تلاوة إضافية في المصحف' : `اقرأ وردك الآن (ص ${summary.resumePage})`}</Text></Pressable>
             <View className="flex-row-reverse gap-2">
               {!summary.isCompletedToday ? <Pressable onPress={() => { onCompleteWird(); setProactiveDoneNote(`بارك الله فيك! جُهّز ورد الغد تلقائياً، والآن حان وقت: ${nextSuggestedAr}.`); }} style={{ backgroundColor: theme.sage }} className="flex-1 rounded-2xl py-2.5 flex-row-reverse items-center justify-center gap-1.5"><Check size={14} color="#FFF" /><Text className="text-white text-xs font-black">أتممت ورد اليوم</Text></Pressable> : null}
-              <Pressable onPress={() => { onClose(); onOpenPicker(); }} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="flex-1 rounded-2xl border py-2.5 flex-row-reverse items-center justify-center gap-1.5"><SlidersHorizontal size={13} color={theme.textPrimary} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تخصيص الورد</Text></Pressable>
+              <Pressable onPress={handleOpenPickerSafely} style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }} className="flex-1 rounded-2xl border py-2.5 flex-row-reverse items-center justify-center gap-1.5"><SlidersHorizontal size={13} color={theme.textPrimary} /><Text style={{ color: theme.textPrimary }} className="text-xs font-bold">تخصيص الورد</Text></Pressable>
             </View>
           </View>
         </View>
