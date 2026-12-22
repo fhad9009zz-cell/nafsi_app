@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -16,7 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SectionLinksStrip } from '@/components/SectionLinksStrip';
 import { useNafsiTheme } from '@/constants/theme';
@@ -42,6 +43,19 @@ interface MuhasabahItem {
   question: string;
   correctiveAction: string;
 }
+
+interface StoredTazkiyahProgress {
+  appliedCards: Record<string, boolean>;
+  muhasabahStates: Record<string, MuhasabahStatus>;
+}
+
+const TAZKIYAH_STORAGE_KEY = '@nafsi_progress_tazkiyah_v1';
+
+const isValidMuhasabahStatus = (value: unknown): value is MuhasabahStatus =>
+  value === 'unanswered' ||
+  value === 'good' ||
+  value === 'needs_fix' ||
+  value === 'fixed';
 
 const TAZKIYAH_TABS: { id: TazkiyahTabId; label: string }[] = [
   { id: 'khushu', label: 'مفاتيح الخشوع والقرآن' },
@@ -529,6 +543,11 @@ const MUHASABAH_ITEMS: MuhasabahItem[] = [
   },
 ];
 
+const TOTAL_CARDS_COUNT =
+  KHUSHU_STEPS.length +
+  HEART_ACTIONS_CARDS.length +
+  HEART_DISEASES_CARDS.length;
+
 export default function TazkiyahScreen() {
   const theme = useNafsiTheme();
   const router = useRouter();
@@ -545,6 +564,10 @@ export default function TazkiyahScreen() {
   const [muhasabahStates, setMuhasabahStates] = useState<
     Record<string, MuhasabahStatus>
   >({});
+  const [isStorageLoaded, setIsStorageLoaded] = useState(false);
+
+  const hasUserModifiedRef = useRef(false);
+  const hasUserResetAllRef = useRef(false);
 
   useEffect(() => {
     const t = params.tab;
@@ -557,6 +580,93 @@ export default function TazkiyahScreen() {
       setActiveTab(t);
     }
   }, [params.tab]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadSavedProgress = async () => {
+      try {
+        const raw = await AsyncStorage.getItem(TAZKIYAH_STORAGE_KEY);
+        if (raw && isMounted && !hasUserResetAllRef.current) {
+          const parsed = JSON.parse(raw) as Partial<StoredTazkiyahProgress>;
+          if (parsed && typeof parsed === 'object') {
+            const loadedApplied: Record<string, boolean> = {};
+            if (parsed.appliedCards && typeof parsed.appliedCards === 'object') {
+              for (const [key, value] of Object.entries(parsed.appliedCards)) {
+                if (typeof value === 'boolean') {
+                  loadedApplied[key] = value;
+                }
+              }
+            }
+
+            const loadedMuhasabah: Record<string, MuhasabahStatus> = {};
+            if (
+              parsed.muhasabahStates &&
+              typeof parsed.muhasabahStates === 'object'
+            ) {
+              for (const [key, value] of Object.entries(
+                parsed.muhasabahStates
+              )) {
+                if (isValidMuhasabahStatus(value)) {
+                  loadedMuhasabah[key] = value;
+                }
+              }
+            }
+
+            if (!hasUserModifiedRef.current) {
+              setAppliedCards(loadedApplied);
+              setMuhasabahStates(loadedMuhasabah);
+            } else {
+              setAppliedCards((prev) => ({ ...loadedApplied, ...prev }));
+              setMuhasabahStates((prev) => ({ ...loadedMuhasabah, ...prev }));
+            }
+          }
+        }
+      } catch {
+        // Ignore storage read errors safely
+      } finally {
+        if (isMounted) {
+          setIsStorageLoaded(true);
+        }
+      }
+    };
+
+    void loadSavedProgress();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isStorageLoaded) return;
+
+    const persistProgress = async () => {
+      try {
+        const hasApplied = Object.values(appliedCards).some(Boolean);
+        const hasMuhasabah = Object.values(muhasabahStates).some(
+          (status) => status !== 'unanswered'
+        );
+
+        if (!hasApplied && !hasMuhasabah) {
+          await AsyncStorage.removeItem(TAZKIYAH_STORAGE_KEY);
+        } else {
+          const payload: StoredTazkiyahProgress = {
+            appliedCards,
+            muhasabahStates,
+          };
+          await AsyncStorage.setItem(
+            TAZKIYAH_STORAGE_KEY,
+            JSON.stringify(payload)
+          );
+        }
+      } catch {
+        // Ignore storage write errors safely
+      }
+    };
+
+    void persistProgress();
+  }, [appliedCards, muhasabahStates, isStorageLoaded]);
 
   const triggerSuccessHaptic = () => {
     if (Platform.OS !== 'web') {
@@ -572,6 +682,7 @@ export default function TazkiyahScreen() {
   };
 
   const handleToggleApplyCard = (cardId: string) => {
+    hasUserModifiedRef.current = true;
     const willBeApplied = !appliedCards[cardId];
     setAppliedCards((prev) => ({
       ...prev,
@@ -594,6 +705,7 @@ export default function TazkiyahScreen() {
     itemId: string,
     choice: 'good' | 'needs_fix'
   ) => {
+    hasUserModifiedRef.current = true;
     setMuhasabahStates((prev) => {
       const current = prev[itemId] ?? 'unanswered';
       if (choice === 'good') {
@@ -613,6 +725,7 @@ export default function TazkiyahScreen() {
   };
 
   const handleCompleteCorrectiveAction = (itemId: string) => {
+    hasUserModifiedRef.current = true;
     setMuhasabahStates((prev) => {
       const current = prev[itemId] ?? 'unanswered';
       const next: MuhasabahStatus =
@@ -626,6 +739,7 @@ export default function TazkiyahScreen() {
   };
 
   const handleResetMuhasabah = () => {
+    hasUserModifiedRef.current = true;
     setMuhasabahStates({});
   };
 
@@ -663,6 +777,56 @@ export default function TazkiyahScreen() {
       allDone: completedOrFixed === MUHASABAH_ITEMS.length,
     };
   }, [muhasabahStates]);
+
+  const hasAnyProgress = useMemo(
+    () => totalAppliedCount > 0 || muhasabahStats.reviewed > 0,
+    [totalAppliedCount, muhasabahStats.reviewed]
+  );
+
+  const performResetAllProgress = async () => {
+    hasUserModifiedRef.current = true;
+    hasUserResetAllRef.current = true;
+    setAppliedCards({});
+    setMuhasabahStates({});
+    try {
+      await AsyncStorage.removeItem(TAZKIYAH_STORAGE_KEY);
+    } catch {
+      // Ignore storage remove errors safely
+    }
+    triggerSuccessHaptic();
+  };
+
+  const handleResetAllProgress = () => {
+    if (!hasAnyProgress) return;
+
+    if (Platform.OS === 'web') {
+      const confirmed =
+        typeof window !== 'undefined' && typeof window.confirm === 'function'
+          ? window.confirm(
+              'هل تريد إعادة ضبط جميع إنجازات بطاقات التزكية وإجابات المحاسبة المسائية والبدء من جديد؟'
+            )
+          : true;
+      if (confirmed) {
+        void performResetAllProgress();
+      }
+      return;
+    }
+
+    Alert.alert(
+      'إعادة ضبط التقدم',
+      'هل تريد إعادة ضبط جميع إنجازات بطاقات التزكية وإجابات المحاسبة المسائية والبدء من جديد؟',
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'نعم، إعادة الضبط',
+          style: 'destructive',
+          onPress: () => {
+            void performResetAllProgress();
+          },
+        },
+      ]
+    );
+  };
 
   const renderTazkiyahCard = (
     item: TazkiyahCardItem,
@@ -972,6 +1136,56 @@ export default function TazkiyahScreen() {
         })}
       </ScrollView>
 
+      <View
+        style={{
+          backgroundColor: theme.surface,
+          borderBottomColor: theme.border,
+        }}
+        className="flex-row items-center justify-between gap-2 px-4 py-2 border-b"
+      >
+        <View className="flex-row items-center gap-1.5 flex-1">
+          <CheckCircle2
+            size={13}
+            color={hasAnyProgress ? theme.sage : theme.textMuted}
+          />
+          <Text
+            style={{ color: theme.textSecondary }}
+            className="text-[11px] font-bold text-right"
+            numberOfLines={1}
+          >
+            المحفوظ: {totalAppliedCount}/{TOTAL_CARDS_COUNT} بطاقة •{' '}
+            {muhasabahStats.completedOrFixed}/{MUHASABAH_ITEMS.length} محاسبة
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={handleResetAllProgress}
+          disabled={!hasAnyProgress}
+          style={{
+            backgroundColor: hasAnyProgress
+              ? theme.goldSoftBg
+              : theme.surfaceElevated,
+            borderColor: hasAnyProgress ? theme.gold : theme.border,
+            opacity: hasAnyProgress ? 1 : 0.55,
+          }}
+          className="flex-row items-center gap-1 rounded-full border px-2.5 py-1 active:opacity-80"
+        >
+          <RotateCcw
+            size={12}
+            color={hasAnyProgress ? theme.gold : theme.textMuted}
+          />
+          <Text
+            style={{
+              color: hasAnyProgress ? theme.gold : theme.textMuted,
+              lineHeight: 16,
+            }}
+            className="text-[11px] font-bold"
+          >
+            إعادة ضبط التقدم
+          </Text>
+        </Pressable>
+      </View>
+
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
@@ -1015,7 +1229,8 @@ export default function TazkiyahScreen() {
                   className="text-xs font-bold text-center"
                 >
                   المطبّق في هذا المسار: {khushuAppliedCount} /{' '}
-                  {KHUSHU_STEPS.length} • الإجمالي اليوم: {totalAppliedCount} / 21
+                  {KHUSHU_STEPS.length} • الإجمالي اليوم: {totalAppliedCount} /{' '}
+                  {TOTAL_CARDS_COUNT}
                 </Text>
               </View>
             </View>
@@ -1062,7 +1277,7 @@ export default function TazkiyahScreen() {
                 >
                   المطبّق في هذا المسار: {heartsAppliedCount} /{' '}
                   {HEART_ACTIONS_CARDS.length} • الإجمالي اليوم:{' '}
-                  {totalAppliedCount} / 21
+                  {totalAppliedCount} / {TOTAL_CARDS_COUNT}
                 </Text>
               </View>
             </View>
@@ -1109,7 +1324,7 @@ export default function TazkiyahScreen() {
                 >
                   المعالَج اليوم: {diseasesAppliedCount} /{' '}
                   {HEART_DISEASES_CARDS.length} • الإجمالي اليوم:{' '}
-                  {totalAppliedCount} / 21
+                  {totalAppliedCount} / {TOTAL_CARDS_COUNT}
                 </Text>
               </View>
             </View>
