@@ -19,7 +19,6 @@ interface ReadinessSnapshot {
   exactAlarmGranted: boolean;
   batteryOptimizationIgnored: boolean;
   fullScreenIntentGranted: boolean;
-  overlayGranted: boolean;
   alarmVolume: number;
   alarmMaxVolume: number;
   dndFilter: number;
@@ -90,7 +89,6 @@ async function fetchSharedReadinessSnapshot(forceFresh = false): Promise<Readine
       exactAlarmGranted: exactOk || (Platform.OS === 'android' && diag.available && diag.exactAlarmGranted),
       batteryOptimizationIgnored: diag.available ? diag.batteryOptimizationIgnored : Platform.OS !== 'android',
       fullScreenIntentGranted: diag.available ? diag.fullScreenIntentGranted : true,
-      overlayGranted: true,
       alarmVolume: diag.alarmVolume,
       alarmMaxVolume: Math.max(1, diag.alarmMaxVolume),
       dndFilter: diag.dndFilter,
@@ -112,7 +110,6 @@ export function useAndroidAlarmReadiness() {
   const [exactAlarmGranted, setExactAlarmGranted] = useState(Platform.OS !== 'android');
   const [batteryOptimizationIgnored, setBatteryOptimizationIgnored] = useState(Platform.OS !== 'android');
   const [fullScreenIntentGranted, setFullScreenIntentGranted] = useState(true);
-  const [overlayGranted, setOverlayGranted] = useState(true);
   const [alarmVolume, setAlarmVolume] = useState(1);
   const [alarmMaxVolume, setAlarmMaxVolume] = useState(1);
   const [dndFilter, setDndFilter] = useState(1);
@@ -140,7 +137,6 @@ export function useAndroidAlarmReadiness() {
       setExactAlarmGranted(snap.exactAlarmGranted);
       setBatteryOptimizationIgnored(snap.batteryOptimizationIgnored);
       setFullScreenIntentGranted(snap.fullScreenIntentGranted);
-      setOverlayGranted(true);
       setAlarmVolume(snap.alarmVolume);
       setAlarmMaxVolume(snap.alarmMaxVolume);
       setDndFilter(snap.dndFilter);
@@ -238,17 +234,28 @@ export function useAndroidAlarmReadiness() {
     }
   }, []);
 
-  const openOverlaySettings = useCallback(async () => {}, []);
-
   const openFullScreenIntentSettings = useCallback(async () => {
     if (Platform.OS !== 'android') return;
     if (!(await openNativeFullScreenSettingsAsync())) await Linking.openSettings();
   }, []);
 
   return {
-    nativeAvailable, notificationsGranted, exactAlarmGranted, batteryOptimizationIgnored, fullScreenIntentGranted, overlayGranted,
-    alarmVolume, alarmMaxVolume, dndFilter, alarmKitSupported, alarmKitAuthorized,
-    isChecking, refreshReadiness, requestAllReadiness, requestNotificationsOnly, requestExactAlarmOnly,
-    openBatteryOptimizationSettings, openOverlaySettings, openFullScreenIntentSettings,
+    nativeAvailable,
+    notificationsGranted,
+    exactAlarmGranted,
+    batteryOptimizationIgnored,
+    fullScreenIntentGranted,
+    alarmVolume,
+    alarmMaxVolume,
+    dndFilter,
+    alarmKitSupported,
+    alarmKitAuthorized,
+    isChecking,
+    refreshReadiness,
+    requestAllReadiness,
+    requestNotificationsOnly,
+    requestExactAlarmOnly,
+    openBatteryOptimizationSettings,
+    openFullScreenIntentSettings,
   };
 }

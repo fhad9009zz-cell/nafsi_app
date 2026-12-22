@@ -1,7 +1,7 @@
 import { Linking, Platform, Share } from 'react-native';
 import { useNafsiStore } from '@/store/useNafsiStore';
 
-const OFFICIAL_APP_PAGE_URL = 'https://suhbat-alquran.github.io/support.html';
+const OFFICIAL_APP_PAGE_URL = 'https://fhad9009zz-cell.github.io/nafsi_app/';
 // يُضاف معرّف App Store الرقمي عند نشر التطبيق وتفعيله على App Store Connect
 const IOS_APP_STORE_URL = '';
 
@@ -25,7 +25,8 @@ async function runNativeShareAsync(titleAr: string, messageAr: string): Promise<
 
 export async function shareAppReferralAsync(customIntroAr?: string): Promise<ExternalShareResult> {
   const url = getStoreShareUrl();
-  const intro = customIntroAr?.trim() ||
+  const intro =
+    customIntroAr?.trim() ||
     'أنصحك بتطبيق «صحبة القرآن» للقرآن الكريم والأذان والأذكار الموثقة والتزكية اليومية، خالٍ من الإعلانات:';
   const message = `${intro}\n${url}`;
 
@@ -57,7 +58,7 @@ export async function shareWirdOrStreakAsync(summaryAr: string): Promise<Externa
 export async function shareMajlisInviteAsync(
   roomCode: string,
   modeLabelAr: string,
-  preferWhatsApp = false
+  preferWhatsApp = false,
 ): Promise<ExternalShareResult> {
   const cleanCode = roomCode.trim();
   const url = getStoreShareUrl();

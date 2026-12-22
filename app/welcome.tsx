@@ -1,11 +1,30 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft, BellRing, BookOpen, CheckCircle2, Clock,
-  HelpCircle, MapPin, ShieldCheck, Sparkles, Volume2,
+  ArrowLeft,
+  BellRing,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  HelpCircle,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  Volume2,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  I18nManager,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -68,6 +87,8 @@ export default function WelcomeScreen() {
   const { width: winW, height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ from?: string; review?: string }>();
+  const rowDirection = I18nManager.isRTL ? 'row' : 'row-reverse';
 
   const reduceMotion = useAppPrefsStore((s) => s.reduceMotion);
   const customCityLabel = useAppPrefsStore((s) => s.customCoords?.labelAr ?? '');
@@ -83,7 +104,7 @@ export default function WelcomeScreen() {
 
   const livePhase = useMemo(
     () => computePropheticDaySnapshot(selectedCityId, new Date()).atmospherePhase,
-    [selectedCityId]
+    [selectedCityId],
   );
 
   const r = useAndroidAlarmReadiness();
@@ -94,6 +115,14 @@ export default function WelcomeScreen() {
   const [notifNotice, setNotifNotice] = useState<string | null>(null);
   const [notifGrantedLive, setNotifGrantedLive] = useState<boolean>(r.notificationsGranted);
   const wasGrantedRef = useRef<boolean>(r.notificationsGranted);
+  const openedForReviewRef = useRef<boolean>(
+    Boolean(
+      params?.from === 'profile' ||
+        params?.review === '1' ||
+        useAppPrefsStore.getState().startupPermissionsDone ||
+        router.canGoBack(),
+    ),
+  );
 
   const activeCity = getCityPresetById(selectedCityId);
   const cityLabel =
@@ -139,6 +168,14 @@ export default function WelcomeScreen() {
   const finishToHome = () => {
     lockInstallTimestamp();
     useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true });
+    if (openedForReviewRef.current && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
     router.replace('/(tabs)');
   };
 
@@ -159,7 +196,7 @@ export default function WelcomeScreen() {
         Platform.OS === 'web'
           ? false
           : await ensureAdhanPermissionsAndChannel(currentMuezzin, false).catch(
-              () => r.notificationsGranted
+              () => r.notificationsGranted,
             );
       if (!mounted) return;
       setNotifGrantedLive(granted);
@@ -226,7 +263,7 @@ export default function WelcomeScreen() {
       setNotifNotice(
         nextEnabled
           ? 'تم تفعيل تنبيهات الأذان بصوت المؤذن المختار ✓'
-          : 'تم إيقاف تنبيهات الأذان مؤقتاً (يمكنك تفعيله متى شئت).'
+          : 'تم إيقاف تنبيهات الأذان مؤقتاً (يمكنك تفعيله متى شئت).',
       );
       return;
     }
@@ -251,7 +288,7 @@ export default function WelcomeScreen() {
       setNotifNotice(
         granted
           ? 'تم منح إذن التنبيهات وتفعيل الأذان بنجاح ✓'
-          : 'لم يُمنح إذن التنبيهات؛ سيبقى الأذان متوقفاً حتى تفعيله من إعدادات الجهاز.'
+          : 'لم يُمنح إذن التنبيهات؛ سيبقى الأذان متوقفاً حتى تفعيله من إعدادات الجهاز.',
       );
     } finally {
       setBusy(false);
@@ -268,7 +305,7 @@ export default function WelcomeScreen() {
         Platform.OS === 'web'
           ? false
           : await ensureAdhanPermissionsAndChannel(prefs.muezzin, false).catch(
-              () => r.notificationsGranted
+              () => r.notificationsGranted,
             );
       const effectiveAdhan = granted && prefs.adhanEnabled;
       prefs.updatePrefs({
@@ -337,18 +374,13 @@ export default function WelcomeScreen() {
             paddingTop: 14,
             paddingBottom: Math.max(24, insets.bottom + 12),
             justifyContent: 'space-between',
+            width: '100%',
+            maxWidth: 680,
+            alignSelf: 'center',
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View className="flex-row items-center justify-between">
-            <Pressable
-              onPress={() => { void handleSkipToHome(); }}
-              disabled={busy}
-              className="px-3.5 py-1.5 rounded-full active:opacity-80"
-              style={{ backgroundColor: theme.surfaceElevated }}
-            >
-              <Text style={{ color: theme.textMuted }} className="text-xs font-bold">تخطي</Text>
-            </Pressable>
+          <View style={{ flexDirection: rowDirection }} className="items-center justify-between">
             <View className="flex-row gap-1.5">
               {[0, 1, 2].map((i) => (
                 <View
@@ -358,6 +390,16 @@ export default function WelcomeScreen() {
                 />
               ))}
             </View>
+            <Pressable
+              onPress={() => { void handleSkipToHome(); }}
+              disabled={busy}
+              className="px-3.5 py-1.5 rounded-full active:opacity-80"
+              style={{ backgroundColor: theme.surfaceElevated }}
+            >
+              <Text style={{ color: theme.textMuted }} className="text-xs font-bold">
+                {openedForReviewRef.current ? 'إغلاق' : 'تخطي'}
+              </Text>
+            </Pressable>
           </View>
 
           {step === 0 ? (
@@ -373,8 +415,8 @@ export default function WelcomeScreen() {
                 </Text>
               </View>
               <View
-                style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
-                className="w-full rounded-3xl border p-3.5 flex-row-reverse justify-between gap-2"
+                style={{ backgroundColor: theme.surface, borderColor: theme.gold, flexDirection: rowDirection }}
+                className="w-full rounded-3xl border p-3.5 justify-between gap-2"
               >
                 {PILLAR_TILES.map((p) => {
                   const Icon = p.icon;
@@ -383,8 +425,8 @@ export default function WelcomeScreen() {
                       <View style={{ backgroundColor: theme.sageSoftBg }} className="w-10 h-10 rounded-2xl items-center justify-center">
                         <Icon size={17} color={theme.sage} />
                       </View>
-                      <Text style={{ color: theme.textPrimary }} className="text-[11px] font-black text-center">{p.t}</Text>
-                      <Text style={{ color: theme.textMuted }} className="text-[9px] text-center leading-4">{p.d}</Text>
+                      <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-center">{p.t}</Text>
+                      <Text style={{ color: theme.textMuted }} className="text-[11px] text-center leading-4">{p.d}</Text>
                     </View>
                   );
                 })}
@@ -400,7 +442,7 @@ export default function WelcomeScreen() {
                   تجربة هادئة صُممت لتعينك على الورد والذكر والصلاة:
                 </Text>
               </View>
-              <View className="flex-row-reverse flex-wrap justify-between gap-y-2.5">
+              <View style={{ flexDirection: rowDirection }} className="flex-wrap justify-between gap-y-2.5">
                 {FEATURE_GRID.map((f, idx) => {
                   const Icon = f.icon;
                   const col = idx % 2 === 0 ? theme.sage : theme.gold;
@@ -414,14 +456,14 @@ export default function WelcomeScreen() {
                       <View style={{ backgroundColor: bg }} className="w-10 h-10 rounded-2xl items-center justify-center">
                         <Icon size={18} color={col} />
                       </View>
-                      <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">{f.t}</Text>
-                      <Text style={{ color: theme.textSecondary }} className="text-[10px] text-right leading-4">{f.d}</Text>
+                      <Text style={{ color: theme.textPrimary }} className="text-[13px] font-black text-right">{f.t}</Text>
+                      <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-4">{f.d}</Text>
                     </View>
                   );
                 })}
               </View>
               <View style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }} className="rounded-2xl border p-3 items-center">
-                <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-center">
+                <Text style={{ color: theme.sage }} className="text-xs font-bold text-center">
                   يعمل محلياً في جهازك — بلا إعلانات وبلا تسجيل دخول
                 </Text>
               </View>
@@ -432,50 +474,50 @@ export default function WelcomeScreen() {
                 <Text style={{ color: theme.textPrimary }} className="text-xl font-black text-right">
                   تهيئة البداية السريعة
                 </Text>
-                <Text style={{ color: theme.textMuted }} className="text-[11px] text-right">
+                <Text style={{ color: theme.textMuted }} className="text-xs text-right">
                   اختر مدينتك وصوت المؤذن وهدف وردك اليومي — ويمكن تعديلها لاحقاً من الإعدادات
                 </Text>
               </View>
 
               <View style={{ backgroundColor: theme.surface, borderColor: theme.gold }} className="rounded-3xl border p-3.5 gap-2">
-                <View className="flex-row-reverse items-center gap-2">
+                <View style={{ flexDirection: rowDirection }} className="items-center gap-2">
                   <MapPin size={16} color={theme.sage} />
                   <Text style={{ color: theme.textPrimary }} className="text-xs font-black flex-1 text-right">
                     مدينة المواقيت: {cityLabel}
                   </Text>
                 </View>
-                <View className="flex-row-reverse gap-2">
+                <View style={{ flexDirection: rowDirection }} className="gap-2">
                   <Pressable
                     onPress={() => { void handleRequestCityAuto(); }}
                     disabled={busy}
                     style={{ backgroundColor: theme.sageSoftBg, borderColor: theme.sage }}
-                    className="flex-1 rounded-xl border py-2 items-center active:opacity-85"
+                    className="flex-1 rounded-xl border py-2.5 items-center active:opacity-85"
                   >
-                    <Text style={{ color: theme.sage }} className="text-[11px] font-bold">تحديد مدينتي تلقائياً</Text>
+                    <Text style={{ color: theme.sage }} className="text-xs font-bold">تحديد مدينتي تلقائياً</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => setCityModalOpen(true)}
                     disabled={busy}
                     style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-                    className="flex-1 rounded-xl border py-2 items-center active:opacity-85"
+                    className="flex-1 rounded-xl border py-2.5 items-center active:opacity-85"
                   >
-                    <Text style={{ color: theme.gold }} className="text-[11px] font-bold">اختيار مدينة يدوياً</Text>
+                    <Text style={{ color: theme.gold }} className="text-xs font-bold">اختيار مدينة يدوياً</Text>
                   </Pressable>
                 </View>
-                {locNotice ? <Text style={{ color: theme.sage }} className="text-[11px] font-bold text-right">{locNotice}</Text> : null}
+                {locNotice ? <Text style={{ color: theme.sage }} className="text-xs font-bold text-right">{locNotice}</Text> : null}
               </View>
 
               <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-3.5 gap-2.5">
-                <View className="flex-row-reverse items-center justify-between gap-2">
-                  <View className="flex-row-reverse items-center gap-2">
+                <View style={{ flexDirection: rowDirection }} className="items-center justify-between gap-2">
+                  <View style={{ flexDirection: rowDirection }} className="items-center gap-2">
                     <Volume2 size={16} color={theme.gold} />
                     <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">صوت المؤذن</Text>
                   </View>
-                  <Text style={{ color: theme.gold }} className="text-[10px] font-bold text-left" numberOfLines={1}>
+                  <Text style={{ color: theme.gold }} className="text-[11px] font-bold text-left" numberOfLines={1}>
                     {activeMuezzinLabel}
                   </Text>
                 </View>
-                <View className="flex-row-reverse flex-wrap gap-1.5">
+                <View style={{ flexDirection: rowDirection }} className="flex-wrap gap-1.5">
                   {muezzinList.map((choice) => {
                     const active = muezzin === choice;
                     const label = MUEZZIN_CHANNEL_MAP[choice]?.labelAr ?? choice;
@@ -494,7 +536,7 @@ export default function WelcomeScreen() {
                       >
                         <Text
                           style={{ color: active ? '#FFFFFF' : theme.textPrimary }}
-                          className="text-[11px] font-bold"
+                          className="text-xs font-bold"
                         >
                           {label}
                         </Text>
@@ -505,18 +547,18 @@ export default function WelcomeScreen() {
               </View>
 
               <View style={{ backgroundColor: theme.surface, borderColor: theme.border }} className="rounded-3xl border p-3.5 gap-2.5">
-                <View className="flex-row-reverse items-center justify-between gap-2">
-                  <View className="flex-row-reverse items-center gap-2">
+                <View style={{ flexDirection: rowDirection }} className="items-center justify-between gap-2">
+                  <View style={{ flexDirection: rowDirection }} className="items-center gap-2">
                     <BookOpen size={16} color={theme.sage} />
                     <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">هدف الورد اليومي</Text>
                   </View>
                   <View style={{ backgroundColor: theme.sageSoftBg }} className="rounded-full px-2.5 py-0.5">
-                    <Text style={{ color: theme.sage }} className="text-[10px] font-black">
+                    <Text style={{ color: theme.sage }} className="text-[11px] font-black">
                       {formatPagesLabel(dailyWirdTargetPages)}
                     </Text>
                   </View>
                 </View>
-                <View className="flex-row-reverse flex-wrap justify-between gap-y-2">
+                <View style={{ flexDirection: rowDirection }} className="flex-wrap justify-between gap-y-2">
                   {DAILY_WIRD_PRESETS.map((preset) => {
                     const active = dailyWirdTargetPages === preset.pages;
                     return (
@@ -536,7 +578,7 @@ export default function WelcomeScreen() {
                         <Text style={{ color: active ? theme.gold : theme.textPrimary }} className="text-xs font-black text-right">
                           {preset.label}
                         </Text>
-                        <Text style={{ color: theme.textMuted }} className="text-[10px] text-right">
+                        <Text style={{ color: theme.textMuted }} className="text-[11px] text-right">
                           {preset.hint}
                         </Text>
                       </Pressable>
@@ -550,6 +592,7 @@ export default function WelcomeScreen() {
                   onPress={() => { void handleNotificationCardPress(); }}
                   disabled={busy}
                   style={{
+                    flexDirection: rowDirection,
                     backgroundColor: adhanActive
                       ? theme.sageSoftBg
                       : notifGrantedLive
@@ -561,7 +604,7 @@ export default function WelcomeScreen() {
                         ? theme.border
                         : theme.gold,
                   }}
-                  className="rounded-2xl border p-3.5 flex-row-reverse items-center gap-2.5 active:opacity-85"
+                  className="rounded-2xl border p-3.5 items-center gap-2.5 active:opacity-85"
                 >
                   <View
                     style={{ backgroundColor: adhanActive ? theme.surface : theme.surfaceElevated }}
@@ -573,7 +616,7 @@ export default function WelcomeScreen() {
                     <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right">
                       إذن التنبيهات وتفعيل الأذان
                     </Text>
-                    <Text style={{ color: theme.textMuted }} className="text-[10px] text-right leading-4">
+                    <Text style={{ color: theme.textMuted }} className="text-[11px] text-right leading-4">
                       {adhanActive
                         ? 'تم منح الإذن والأذان مفعّل في أوقاته ✓'
                         : notifGrantedLive
@@ -589,13 +632,13 @@ export default function WelcomeScreen() {
                     className="rounded-xl border px-2.5 py-1.5 flex-row items-center gap-1"
                   >
                     {adhanActive ? <CheckCircle2 size={12} color="#FFF" /> : null}
-                    <Text style={{ color: adhanActive ? '#FFF' : theme.onGold }} className="text-[10px] font-black">
+                    <Text style={{ color: adhanActive ? '#FFF' : theme.onGold }} className="text-[11px] font-black">
                       {adhanActive ? 'مفعّل' : notifGrantedLive ? 'متوقف' : 'تفعيل الأذان'}
                     </Text>
                   </View>
                 </Pressable>
                 {notifNotice ? (
-                  <Text style={{ color: adhanActive ? theme.sage : theme.textMuted }} className="text-[11px] font-bold text-right px-1">
+                  <Text style={{ color: adhanActive ? theme.sage : theme.textMuted }} className="text-xs font-bold text-right px-1">
                     {notifNotice}
                   </Text>
                 ) : null}
@@ -626,7 +669,9 @@ export default function WelcomeScreen() {
                 className="rounded-2xl py-4 flex-row items-center justify-center gap-2 active:opacity-90"
               >
                 {busy ? <ActivityIndicator size="small" color="#FFF" /> : null}
-                <Text className="text-white text-sm font-black">ابدأ رحلتك مع صحبة القرآن</Text>
+                <Text className="text-white text-sm font-black">
+                  {openedForReviewRef.current ? 'حفظ والعودة للإعدادات' : 'ابدأ رحلتك مع صحبة القرآن'}
+                </Text>
               </Pressable>
             )}
           </Animated.View>
