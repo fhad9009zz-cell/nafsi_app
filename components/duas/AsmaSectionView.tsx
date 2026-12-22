@@ -18,6 +18,13 @@ interface AsmaSectionViewProps {
   onOpenEvidence: (payload: EvidencePayload) => void;
 }
 
+type AsmaEntryWithOptionalNeed = AsmaAllahEntry & {
+  need?: AsmaLifeNeedKey;
+  primaryNeed?: AsmaLifeNeedKey;
+  needs?: readonly AsmaLifeNeedKey[];
+  lifeNeeds?: readonly AsmaLifeNeedKey[];
+};
+
 const NEED_FILTERS: readonly AsmaLifeNeedKey[] = [
   'distress',
   'provision',
@@ -33,6 +40,55 @@ const NEED_FILTERS: readonly AsmaLifeNeedKey[] = [
   'gratitude',
 ];
 
+function resolveDuaForItem(
+  item: AsmaAllahEntry,
+  activeFilter: AsmaLifeNeedKey | 'all',
+  repeatedDistressTexts: ReadonlySet<string>
+): { duaText: string; needKey: AsmaLifeNeedKey } {
+  const duas = item.lifeApplicationDuas;
+
+  if (activeFilter !== 'all') {
+    const filteredDua = duas?.[activeFilter]?.trim();
+    if (filteredDua) {
+      return { duaText: filteredDua, needKey: activeFilter };
+    }
+  }
+
+  const ext = item as AsmaEntryWithOptionalNeed;
+  const declaredNeed =
+    ext.need ?? ext.primaryNeed ?? ext.needs?.[0] ?? ext.lifeNeeds?.[0];
+  if (declaredNeed) {
+    const declaredDua = duas?.[declaredNeed]?.trim();
+    if (declaredDua) {
+      return { duaText: declaredDua, needKey: declaredNeed };
+    }
+  }
+
+  const availableEntries = Object.entries(duas ?? {}).filter(
+    (entry): entry is [AsmaLifeNeedKey, string] =>
+      typeof entry[1] === 'string' && entry[1].trim().length > 0
+  );
+
+  const uniqueEntry = availableEntries.find(
+    ([key, text]) => !(key === 'distress' && repeatedDistressTexts.has(text.trim()))
+  );
+  if (uniqueEntry) {
+    return { duaText: uniqueEntry[1].trim(), needKey: uniqueEntry[0] };
+  }
+
+  if (availableEntries.length > 0) {
+    return {
+      duaText: availableEntries[0][1].trim(),
+      needKey: availableEntries[0][0],
+    };
+  }
+
+  return {
+    duaText: duas?.distress?.trim() ?? '',
+    needKey: 'distress',
+  };
+}
+
 export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
   const theme = useNafsiTheme();
   const [selectedNeed, setSelectedNeed] = useState<AsmaLifeNeedKey | 'all'>('all');
@@ -41,30 +97,42 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
   const favoriteAsmaIds = useEncyclopediaStore((s) => s.favoriteAsmaIds);
   const toggleFavoriteAsma = useEncyclopediaStore((s) => s.toggleFavoriteAsma);
 
+  const repeatedDistressTexts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of ASMA_ALLAH_99) {
+      const text = entry.lifeApplicationDuas?.distress?.trim();
+      if (text) {
+        counts.set(text, (counts.get(text) ?? 0) + 1);
+      }
+    }
+    const repeated = new Set<string>();
+    for (const [text, count] of counts.entries()) {
+      if (count > 1) repeated.add(text);
+    }
+    return repeated;
+  }, []);
+
   const listData = useMemo<readonly AsmaAllahEntry[]>(() => {
     if (selectedNeed === 'all') return ASMA_ALLAH_99;
     return getRecommendedAsmaForNeed(selectedNeed);
   }, [selectedNeed]);
-
-  const activeDuaKey: AsmaLifeNeedKey =
-    selectedNeed === 'all' ? 'distress' : selectedNeed;
 
   const headerElement = (
     <View className="gap-3 mb-3">
       <Pressable
         onPress={() => setRulesExpanded((v) => !v)}
         style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-        className="rounded-3xl border p-3.5"
+        className="rounded-3xl border p-3.5 active:opacity-85"
       >
-        <View className="flex-row items-center justify-between">
+        <View className="flex-row items-center justify-between gap-2">
           {rulesExpanded ? (
             <ChevronUp size={16} color={theme.gold} />
           ) : (
             <ChevronDown size={16} color={theme.gold} />
           )}
-          <View className="flex-row-reverse items-center gap-2">
+          <View className="flex-1 flex-row-reverse items-center gap-2">
             <ShieldCheck size={16} color={theme.gold} />
-            <Text style={{ color: theme.gold }} className="text-xs font-bold">
+            <Text style={{ color: theme.gold }} className="flex-1 text-xs font-bold text-right">
               الأسماء الـ 99 التوقيفية (السِّتِّير، المُعطي، النَّصير، الشَّافي)
             </Text>
           </View>
@@ -88,20 +156,20 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
             ))}
           </View>
         ) : (
-          <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-1">
+          <Text style={{ color: theme.textMuted }} className="text-[11px] text-right mt-1.5">
             بمرجعية السعدي وابن باز وابن عثيمين وعبد الرزاق البدر — اضغط لعرض ضوابط التوقيف
           </Text>
         )}
       </Pressable>
 
-      <View className="flex-row-reverse flex-wrap gap-1.5">
+      <View className="flex-row-reverse flex-wrap gap-2">
         <Pressable
           onPress={() => setSelectedNeed('all')}
           style={{
             backgroundColor: selectedNeed === 'all' ? theme.sage : theme.surface,
             borderColor: selectedNeed === 'all' ? theme.sage : theme.border,
           }}
-          className="rounded-2xl border px-2.5 py-1"
+          className="rounded-2xl border px-3 py-1.5 active:opacity-85"
         >
           <Text
             style={{ color: selectedNeed === 'all' ? '#FFFFFF' : theme.textPrimary }}
@@ -120,10 +188,10 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
                 backgroundColor: active ? theme.gold : theme.surface,
                 borderColor: active ? theme.gold : theme.border,
               }}
-              className="rounded-2xl border px-3 py-1.5"
+              className="rounded-2xl border px-3 py-1.5 active:opacity-85"
             >
               <Text
-                style={{ color: active ? '#101413' : theme.textPrimary }}
+                style={{ color: active ? theme.onGold : theme.textPrimary }}
                 className="text-xs font-bold"
               >
                 {ASMA_LIFE_NEED_LABELS[need].labelAr}
@@ -137,7 +205,12 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
 
   const renderItem = ({ item }: { item: AsmaAllahEntry }) => {
     const grade = item.disputeNote ? 'HASAN_OR_DISPUTED' : 'SAHIH_THABIT';
-    const duaForCard = item.lifeApplicationDuas[activeDuaKey] || item.lifeApplicationDuas.distress;
+    const { duaText: duaForCard, needKey } = resolveDuaForItem(
+      item,
+      selectedNeed,
+      repeatedDistressTexts
+    );
+    const needLabel = ASMA_LIFE_NEED_LABELS[needKey]?.labelAr;
     const isFav = favoriteAsmaIds.includes(item.id);
 
     return (
@@ -145,8 +218,8 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
         style={{ backgroundColor: theme.surface, borderColor: theme.border }}
         className="rounded-3xl border p-4 mb-3"
       >
-        <View className="flex-row items-center justify-between mb-2">
-          <View className="flex-row items-center gap-1.5">
+        <View className="flex-row items-center justify-between gap-2 mb-2.5">
+          <View className="flex-row flex-wrap items-center gap-1.5 shrink">
             <View style={{ backgroundColor: theme.surfaceElevated }} className="rounded-xl px-2 py-0.5">
               <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold">
                 #{item.orderIndex}
@@ -165,7 +238,7 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
             ) : null}
           </View>
 
-          <View className="flex-row-reverse items-center gap-1.5">
+          <View className="flex-row-reverse items-center gap-1.5 shrink-0">
             <Sparkles size={15} color={theme.gold} />
             <Text style={{ color: theme.gold }} className="text-lg font-bold">
               {item.nameDiacritized}
@@ -173,17 +246,29 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
           </View>
         </View>
 
-        <Text style={{ color: theme.textMuted }} className="text-xs leading-5 text-right mb-2">
+        <Text style={{ color: theme.textMuted }} className="text-xs leading-5 text-right mb-2.5">
           {item.simpleMeaning}
         </Text>
 
         <View
           style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
-          className="rounded-2xl border p-3 mb-2"
+          className="rounded-2xl border p-3 mb-2.5"
         >
-          <Text style={{ color: theme.sage }} className="text-[10px] font-bold text-right mb-1">
-            كيف تدعو الله وتناديه به:
-          </Text>
+          <View className="flex-row-reverse items-center justify-between gap-2 mb-1">
+            <Text style={{ color: theme.sage }} className="text-[10px] font-bold text-right">
+              كيف تدعو الله وتناديه به:
+            </Text>
+            {selectedNeed === 'all' && needLabel ? (
+              <View
+                style={{ backgroundColor: theme.sageSoftBg }}
+                className="rounded-lg px-2 py-0.5"
+              >
+                <Text style={{ color: theme.sage }} className="text-[10px] font-bold">
+                  {needLabel}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={{ color: theme.textPrimary }} className="text-xs leading-6 text-right font-semibold">
             «{duaForCard}»
           </Text>
@@ -221,6 +306,7 @@ export function AsmaSectionView({ onOpenEvidence }: AsmaSectionViewProps) {
   return (
     <FlatList
       data={listData}
+      extraData={{ selectedNeed, favoriteAsmaIds }}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={headerElement}
       renderItem={renderItem}
