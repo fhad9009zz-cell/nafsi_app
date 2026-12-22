@@ -10,7 +10,6 @@ import {
   MapPin,
   Navigation,
   RefreshCw,
-  ShieldAlert,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -105,7 +104,8 @@ export default function QiblaScreen() {
   const [headingAccuracy, setHeadingAccuracy] = useState<number | null>(null);
   const [isTrueNorth, setIsTrueNorth] = useState(false);
   const [isMagneticFallback, setIsMagneticFallback] = useState(false);
-  const [permissionStatus, setPermissionStatus] = useState<'checking' | 'granted' | 'denied'>('checking');
+  const [permissionStatus, setPermissionStatus] = useState<'checking' | 'granted' | 'denied' | 'undetermined'>('checking');
+  const [canAskPermissionAgain, setCanAskPermissionAgain] = useState(true);
   const [permissionRevision, setPermissionRevision] = useState(0);
   const [sensorError, setSensorError] = useState<string | null>(null);
   const [refreshingLocation, setRefreshingLocation] = useState(false);
@@ -147,7 +147,7 @@ export default function QiblaScreen() {
 
   const distanceKm = useMemo(
     () => calculateDistanceKm(activeLat, activeLon, KAABA_LAT, KAABA_LON),
-    [activeLat, activeLon]
+    [activeLat, activeLon],
   );
 
   const signedDiff = useMemo(() => {
@@ -163,7 +163,7 @@ export default function QiblaScreen() {
         inputRange: [-360000, 360000],
         outputRange: ['-360000deg', '360000deg'],
       }),
-    [dialAnim]
+    [dialAnim],
   );
 
   const tickMarks = useMemo(() => {
@@ -181,16 +181,17 @@ export default function QiblaScreen() {
   }, []);
 
   const cardinalPoints = useMemo(
-    () => [
-      { label: 'ش', deg: 0, isNorth: true },
-      { label: 'ق', deg: 90, isNorth: false },
-      { label: 'ج', deg: 180, isNorth: false },
-      { label: 'غ', deg: 270, isNorth: false },
-    ].map((item) => ({
-      ...item,
-      ...getPointOnCircle(95, item.deg),
-    })),
-    []
+    () =>
+      [
+        { label: 'ش', deg: 0, isNorth: true },
+        { label: 'ق', deg: 90, isNorth: false },
+        { label: 'ج', deg: 180, isNorth: false },
+        { label: 'غ', deg: 270, isNorth: false },
+      ].map((item) => ({
+        ...item,
+        ...getPointOnCircle(95, item.deg),
+      })),
+    [],
   );
 
   useEffect(() => {
@@ -217,50 +218,55 @@ export default function QiblaScreen() {
     const startHeadingWatcher = async () => {
       try {
         setSensorError(null);
-        const existingPerm = await Location.getForegroundPermissionsAsync();
-        let status = existingPerm.status;
 
-        if (status !== 'granted') {
-          const requested = await Location.requestForegroundPermissionsAsync();
-          status = requested.status;
+        // Silent check only — never prompt GPS permission automatically on screen open (App Store 5.1.1)
+        let currentStatus: 'granted' | 'denied' | 'undetermined' = 'undetermined';
+        try {
+          const existingPerm = await Location.getForegroundPermissionsAsync();
+          if (existingPerm.status === 'granted') currentStatus = 'granted';
+          else if (existingPerm.status === 'denied') currentStatus = 'denied';
+          else currentStatus = 'undetermined';
+          if (active) {
+            setCanAskPermissionAgain(existingPerm.canAskAgain !== false);
+          }
+        } catch {
+          currentStatus = 'undetermined';
         }
 
         if (!active) return;
+        setPermissionStatus(currentStatus);
 
-        if (status !== 'granted') {
-          setPermissionStatus('denied');
-          return;
-        }
+        if (currentStatus === 'granted') {
+          const currentPrefs = useAppPrefsStore.getState();
+          const hasValidSavedCoords = Boolean(
+            currentPrefs.customCoords &&
+              typeof currentPrefs.customCoords.latitude === 'number' &&
+              typeof currentPrefs.customCoords.longitude === 'number' &&
+              Number.isFinite(currentPrefs.customCoords.latitude) &&
+              Number.isFinite(currentPrefs.customCoords.longitude),
+          );
 
-        setPermissionStatus('granted');
-
-        const currentPrefs = useAppPrefsStore.getState();
-        const hasValidSavedCoords = Boolean(
-          currentPrefs.customCoords &&
-            typeof currentPrefs.customCoords.latitude === 'number' &&
-            typeof currentPrefs.customCoords.longitude === 'number' &&
-            Number.isFinite(currentPrefs.customCoords.latitude) &&
-            Number.isFinite(currentPrefs.customCoords.longitude)
-        );
-
-        if (currentPrefs.locationMode === 'auto_once' && !hasValidSavedCoords) {
-          try {
-            const lastKnown = await Location.getLastKnownPositionAsync();
-            if (active && lastKnown?.coords) {
-              updatePrefs({
-                locationMode: 'auto_once',
-                customCoords: {
-                  latitude: lastKnown.coords.latitude,
-                  longitude: lastKnown.coords.longitude,
-                  labelAr: 'موقع الجهاز المحفوظ',
-                },
-              });
+          if (currentPrefs.locationMode === 'auto_once' && !hasValidSavedCoords) {
+            try {
+              const lastKnown = await Location.getLastKnownPositionAsync();
+              if (active && lastKnown?.coords) {
+                updatePrefs({
+                  locationMode: 'auto_once',
+                  customCoords: {
+                    latitude: lastKnown.coords.latitude,
+                    longitude: lastKnown.coords.longitude,
+                    labelAr: 'موقع الجهاز المحفوظ',
+                  },
+                });
+              }
+            } catch {
+              // Silently keep selected city coords when offline/unavailable
             }
-          } catch {
-            // Silently keep selected city coords when offline/unavailable
           }
         }
 
+        // Always start live compass heading watcher even without GPS permission,
+        // using the manually selected city or saved coordinates for Qibla bearing.
         const sub = await Location.watchHeadingAsync((headingObj) => {
           if (!active) return;
 
@@ -320,7 +326,7 @@ export default function QiblaScreen() {
         subscription = sub;
       } catch {
         if (active) {
-          setSensorError('تعذّر تشغيل مستشعر البوصلة على هذا الجهاز. يمكنك الاعتماد على زاوية القبلة المحسوبة أدناه.');
+          setSensorError('تعذّر تشغيل مستشعر البوصلة على هذا الجهاز. يمكنك الاعتماد على زاوية القبلة المحسوبة لمدينتك أدناه.');
         }
       }
     };
@@ -335,15 +341,6 @@ export default function QiblaScreen() {
     };
   }, [dialAnim, permissionRevision, reduceMotion, updatePrefs]);
 
-  const handleRequestPermission = useCallback(async () => {
-    const res = await Location.requestForegroundPermissionsAsync();
-    if (res.status === 'granted') {
-      setPermissionRevision((v) => v + 1);
-    } else if (!res.canAskAgain) {
-      void Linking.openSettings();
-    }
-  }, []);
-
   const handleRefreshLocation = useCallback(async () => {
     if (refreshingLocation) return;
     setRefreshingLocation(true);
@@ -352,20 +349,34 @@ export default function QiblaScreen() {
     try {
       const existing = await Location.getForegroundPermissionsAsync();
       let status = existing.status;
+      let canAsk = existing.canAskAgain !== false;
+
       if (status !== 'granted') {
+        if (!canAsk) {
+          setPermissionStatus('denied');
+          setCanAskPermissionAgain(false);
+          setLocationFeedback(
+            `إذن الموقع غير مفعّل في إعدادات النظام؛ تواصل البوصلة العمل اعتماداً على مدينتك المختارة (${selectedCity.nameAr}). يمكنك تفعيله من الإعدادات إذا رغبت.`,
+          );
+          return;
+        }
         const req = await Location.requestForegroundPermissionsAsync();
         status = req.status;
+        canAsk = req.canAskAgain !== false;
       }
+
+      setCanAskPermissionAgain(canAsk);
 
       if (status !== 'granted') {
         setPermissionStatus('denied');
-        setLocationFeedback('يلزم منح إذن الموقع لتحديد إحداثياتك الحالية.');
+        setLocationFeedback(
+          `لم يُمنح إذن الموقع — تواصل البوصلة العمل بدقة اعتماداً على مدينتك المختارة (${selectedCity.nameAr}).`,
+        );
         return;
       }
 
-      if (permissionStatus !== 'granted') {
-        setPermissionRevision((v) => v + 1);
-      }
+      setPermissionStatus('granted');
+      setPermissionRevision((v) => v + 1);
 
       const position = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
@@ -378,7 +389,7 @@ export default function QiblaScreen() {
         const geocoded = await Promise.race([
           Location.reverseGeocodeAsync({ latitude, longitude }),
           new Promise<Location.LocationGeocodedAddress[]>((_, reject) =>
-            setTimeout(() => reject(new Error('geocode-timeout')), 2200)
+            setTimeout(() => reject(new Error('geocode-timeout')), 2200),
           ),
         ]);
         const first = geocoded?.[0];
@@ -403,14 +414,14 @@ export default function QiblaScreen() {
       setLocationFeedback(
         scheduledCount > 0
           ? `تم تحديث الموقع وحفظه وتحديث جدولة الأذان (${scheduledCount} تنبيه): ${resolvedCity}`
-          : `تم تحديث الموقع وحفظه للعمل دون إنترنت: ${resolvedCity}`
+          : `تم تحديث الموقع وحفظه للعمل دون إنترنت: ${resolvedCity}`,
       );
     } catch {
-      setLocationFeedback('تعذّر التقاط إشارة GPS حالياً. تأكد من تفعيل الموقع أو حاول في مكان مكشوف.');
+      setLocationFeedback('تعذّر التقاط إشارة GPS حالياً. تأكد من تفعيل الموقع أو استمر بالمدينة المختارة يدوياً.');
     } finally {
       setRefreshingLocation(false);
     }
-  }, [permissionStatus, refreshingLocation, updatePrefs]);
+  }, [refreshingLocation, selectedCity.nameAr, updatePrefs]);
 
   const handleGoBack = useCallback(() => {
     if (router.canGoBack()) {
@@ -434,11 +445,8 @@ export default function QiblaScreen() {
   }, [headingAccuracy, theme.gold, theme.sage, theme.textMuted]);
 
   const guidanceText = useMemo(() => {
-    if (permissionStatus === 'denied') {
-      return 'امنح إذن الموقع لتفعيل إبرة البوصلة الحية';
-    }
     if (sensorError) {
-      return 'المستشعر غير متاح — استخدم زاوية القبلة الموضحة';
+      return 'المستشعر غير متاح — استخدم زاوية القبلة الموضحة لمدينتك';
     }
     if (signedDiff === null) {
       return 'ضع الهاتف أفقياً بشكل مسطح لقراءة الاتجاه...';
@@ -450,14 +458,23 @@ export default function QiblaScreen() {
     return signedDiff > 0
       ? `أدِر الهاتف لليمين بمقدار ${degRounded}°`
       : `أدِر الهاتف لليسار بمقدار ${degRounded}°`;
-  }, [isAligned, permissionStatus, sensorError, signedDiff]);
+  }, [isAligned, sensorError, signedDiff]);
 
   const headerRowDirection = I18nManager.isRTL ? 'row' : 'row-reverse';
   const needleAccentColor = isAligned ? ALIGNED_GREEN : theme.gold;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 36 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{
+          padding: 18,
+          paddingBottom: 36,
+          width: '100%',
+          maxWidth: 680,
+          alignSelf: 'center',
+        }}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header with back button strictly on the right */}
         <View
           style={{ flexDirection: headerRowDirection }}
@@ -466,6 +483,7 @@ export default function QiblaScreen() {
           <View style={{ flexDirection: headerRowDirection }} className="items-center gap-2.5 flex-1">
             <Pressable
               onPress={handleGoBack}
+              accessibilityRole="button"
               accessibilityLabel="رجوع"
               style={{ backgroundColor: theme.surface, borderColor: theme.border }}
               className="w-10 h-10 rounded-2xl border items-center justify-center active:opacity-80"
@@ -476,18 +494,18 @@ export default function QiblaScreen() {
               <Text style={{ color: theme.textPrimary }} className="text-xl font-black text-right">
                 بوصلة القبلة الدقيقة
               </Text>
-              <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold text-right">
+              <Text style={{ color: theme.textMuted }} className="text-xs font-bold text-right">
                 توجيه حي نحو الكعبة المشرفة
               </Text>
             </View>
           </View>
 
           <View
-            style={{ backgroundColor: theme.sageSoftBg }}
-            className="flex-row items-center gap-1 rounded-full px-3 py-1.5"
+            style={{ backgroundColor: theme.sageSoftBg, flexDirection: headerRowDirection }}
+            className="items-center gap-1 rounded-full px-3 py-1.5"
           >
             <Compass size={13} color={theme.sage} />
-            <Text style={{ color: theme.sage }} className="text-[11px] font-bold">
+            <Text style={{ color: theme.sage }} className="text-xs font-bold">
               أوفلاين
             </Text>
           </View>
@@ -544,39 +562,13 @@ export default function QiblaScreen() {
               <Info size={14} color={isAligned ? ALIGNED_GREEN : theme.textMuted} />
               <Text
                 style={{ color: isAligned ? ALIGNED_GREEN : theme.textSecondary }}
-                className="text-[11px] font-bold text-right flex-1 leading-4"
+                className="text-xs font-bold text-right flex-1 leading-5"
               >
-                ملاحظة: تعتمد البوصلة حالياً على الشمال المغناطيسي لعدم توفر قراءة الشمال الحقيقي من المستشعر؛ ولأدق توجيه أبعِد الهاتف عن المعادن.
+                ملاحظة: تعتمد البوصلة حالياً على الشمال المغناطيسي (تعمل دون الحاجة لإذن الموقع)؛ ولأدق توجيه أبعِد الهاتف عن المعادن.
               </Text>
             </View>
           ) : null}
         </View>
-
-        {/* Permission or sensor warning if needed */}
-        {permissionStatus === 'denied' ? (
-          <View
-            style={{ backgroundColor: theme.goldSoftBg, borderColor: theme.gold }}
-            className="rounded-3xl border p-4 mb-4 gap-2.5"
-          >
-            <View style={{ flexDirection: headerRowDirection }} className="items-center gap-2">
-              <ShieldAlert size={18} color={theme.gold} />
-              <Text style={{ color: theme.textPrimary }} className="text-xs font-black text-right flex-1">
-                يلزم إذن الموقع لتشغيل مستشعر البوصلة ومعرفة الشمال الحقيقي
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                void handleRequestPermission();
-              }}
-              style={{ backgroundColor: theme.gold }}
-              className="rounded-2xl py-2.5 items-center active:opacity-85"
-            >
-              <Text style={{ color: theme.onGold }} className="text-xs font-black">
-                تفعيل إذن الموقع للبوصلة
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
 
         {/* Compass Dial Centerpiece */}
         <View
@@ -597,7 +589,7 @@ export default function QiblaScreen() {
             >
               <Text
                 style={{ color: isAligned ? '#FFFFFF' : theme.textSecondary }}
-                className="text-[10px] font-black"
+                className="text-[11px] font-black"
               >
                 اتجاه الهاتف
               </Text>
@@ -762,13 +754,17 @@ export default function QiblaScreen() {
           </View>
 
           {/* Compact sensor accuracy pill under dial */}
-          <View className="flex-row items-center justify-center gap-2 mt-3.5">
+          <View className="items-center justify-center gap-2 mt-3.5">
             <View
-              style={{ backgroundColor: theme.surfaceElevated, borderColor: theme.border }}
-              className="rounded-full border px-3 py-1 flex-row items-center gap-1.5"
+              style={{
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.border,
+                flexDirection: headerRowDirection,
+              }}
+              className="rounded-full border px-3 py-1 items-center gap-1.5"
             >
               <View style={{ backgroundColor: accuracyStatus.color }} className="w-2 h-2 rounded-full" />
-              <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold">
+              <Text style={{ color: theme.textSecondary }} className="text-xs font-bold">
                 حالة المستشعر: {accuracyStatus.label}
               </Text>
             </View>
@@ -776,18 +772,18 @@ export default function QiblaScreen() {
         </View>
 
         {/* Three live metrics cards */}
-        <View className="flex-row justify-between gap-2 mb-4">
+        <View style={{ flexDirection: headerRowDirection }} className="justify-between gap-2 mb-4">
           <View
             style={{ backgroundColor: theme.surface, borderColor: theme.gold }}
             className="flex-1 rounded-2xl border p-3 items-center"
           >
-            <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold mb-1">
+            <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold mb-1">
               زاوية القبلة
             </Text>
             <Text style={{ color: theme.gold }} className="text-base font-black">
               {qiblaBearing.toFixed(1)}°
             </Text>
-            <Text style={{ color: theme.textSecondary }} className="text-[10px] font-bold mt-0.5">
+            <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold mt-0.5">
               {getArabicCardinal(qiblaBearing)}
             </Text>
           </View>
@@ -799,7 +795,7 @@ export default function QiblaScreen() {
             }}
             className="flex-1 rounded-2xl border p-3 items-center"
           >
-            <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold mb-1">
+            <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold mb-1">
               اتجاهك الحالي
             </Text>
             <Text
@@ -808,7 +804,7 @@ export default function QiblaScreen() {
             >
               {headingDeg !== null ? `${Math.round(headingDeg)}°` : '--°'}
             </Text>
-            <Text style={{ color: theme.textSecondary }} className="text-[10px] font-bold mt-0.5">
+            <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold mt-0.5">
               {headingDeg !== null ? getArabicCardinal(headingDeg) : 'بانتظار المستشعر'}
             </Text>
           </View>
@@ -817,13 +813,13 @@ export default function QiblaScreen() {
             style={{ backgroundColor: theme.surface, borderColor: theme.sage }}
             className="flex-1 rounded-2xl border p-3 items-center"
           >
-            <Text style={{ color: theme.textMuted }} className="text-[10px] font-bold mb-1">
+            <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold mb-1">
               المسافة للكعبة
             </Text>
             <Text style={{ color: theme.sage }} className="text-sm font-black text-center">
               {formatDistanceLabel(distanceKm)}
             </Text>
-            <Text style={{ color: theme.textSecondary }} className="text-[10px] font-bold mt-0.5">
+            <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold mt-0.5">
               مسافة مباشرة
             </Text>
           </View>
@@ -846,17 +842,17 @@ export default function QiblaScreen() {
                 <Text style={{ color: theme.textPrimary }} className="text-sm font-black text-right">
                   {activeCity}
                 </Text>
-                <Text style={{ color: theme.textMuted }} className="text-[11px] font-bold text-right">
+                <Text style={{ color: theme.textMuted }} className="text-xs font-bold text-right">
                   الإحداثيات: {activeLat.toFixed(4)}° ، {activeLon.toFixed(4)}°
                 </Text>
               </View>
             </View>
           </View>
 
-          <Text style={{ color: theme.textSecondary }} className="text-[11px] text-right leading-5">
+          <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
             {usingCustomCoords
               ? 'تُحسب زاوية القبلة والمسافة إلى الكعبة المشرفة (21.4225°, 39.8262°) محلياً دون اتصال بالإنترنت اعتماداً على إحداثيات موقعك المحفوظ.'
-              : `تُحسب زاوية القبلة والمسافة إلى الكعبة المشرفة (21.4225°, 39.8262°) محلياً دون اتصال بالإنترنت اعتماداً على مدينتك المختارة (${selectedCity.nameAr}).`}
+              : `تُحسب زاوية القبلة والمسافة إلى الكعبة المشرفة (21.4225°, 39.8262°) محلياً دون اتصال بالإنترنت اعتماداً على مدينتك المختارة (${selectedCity.nameAr})، دون الحاجة لإذن GPS.`}
           </Text>
 
           <Pressable
@@ -869,22 +865,37 @@ export default function QiblaScreen() {
               borderColor: theme.sage,
               flexDirection: headerRowDirection,
             }}
-            className="rounded-2xl border py-2.5 px-4 items-center justify-center gap-2 active:opacity-80"
+            className="rounded-2xl border py-3 px-4 items-center justify-center gap-2 active:opacity-80"
           >
             {refreshingLocation ? (
               <ActivityIndicator size="small" color={theme.sage} />
             ) : (
               <RefreshCw size={15} color={theme.sage} />
             )}
-            <Text style={{ color: theme.sage }} className="text-xs font-black">
+            <Text style={{ color: theme.sage }} className="text-[13px] font-black">
               {refreshingLocation ? 'جارٍ تحديد موقعك...' : 'تحديث موقعي الحالي'}
             </Text>
           </Pressable>
 
           {locationFeedback ? (
-            <Text style={{ color: theme.textSecondary }} className="text-[11px] font-bold text-right leading-5">
-              {locationFeedback}
-            </Text>
+            <View className="gap-2">
+              <Text style={{ color: theme.textSecondary }} className="text-xs font-bold text-right leading-5">
+                {locationFeedback}
+              </Text>
+              {permissionStatus === 'denied' && !canAskPermissionAgain ? (
+                <Pressable
+                  onPress={() => {
+                    void Linking.openSettings().catch(() => {});
+                  }}
+                  style={{ borderColor: theme.border, backgroundColor: theme.surfaceElevated }}
+                  className="rounded-xl border py-2 px-3 items-center active:opacity-80"
+                >
+                  <Text style={{ color: theme.textPrimary }} className="text-xs font-bold">
+                    فتح إعدادات النظام لإذن الموقع (اختياري)
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
 
@@ -907,10 +918,10 @@ export default function QiblaScreen() {
               إرشاد معايرة البوصلة لدقة أعلى
             </Text>
           </View>
-          <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
+          <Text style={{ color: theme.textSecondary }} className="text-[13px] text-right leading-5">
             • حرّك الهاتف في الهواء على شكل رقم (∞) أو ثمانية بالإنكليزية في ثلاثة اتجاهات لبضع ثوانٍ لمعايرة المستشعر المغناطيسي.
           </Text>
-          <Text style={{ color: theme.textSecondary }} className="text-xs text-right leading-5">
+          <Text style={{ color: theme.textSecondary }} className="text-[13px] text-right leading-5">
             • أبعِد الهاتف عن المغناطيس، والأغطية المعدنية، والسماعات، والأجهزة الكهربائية القريبة، وضَعه أفقياً بشكل مستوٍ.
           </Text>
         </View>

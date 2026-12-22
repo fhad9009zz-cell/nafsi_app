@@ -2,7 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
+import * as Notifications from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
 import * as Sharing from 'expo-sharing';
+import * as SQLite from 'expo-sqlite';
+import { NativeModules } from 'react-native';
+import * as adhanNotifications from '@/lib/adhanNotifications';
 import type { NafsiBackupPayload as BaseNafsiBackupPayload } from '@/lib/localBackupTypes';
 import { resetPrayerPromptDbSync, savePrayerLogSync } from '@/lib/prayerPromptDb';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
@@ -23,10 +28,17 @@ import type { AppPrefsState } from '@/types/settings';
 export const PROGRESS_STORAGE_KEYS = [
   '@nafsi_progress_salah_guide_v1',
   '@nafsi_progress_new_muslim_v1',
-  '@nafsi_progress_tazkiyah_v1', '@nafsi_progress_birr_v1',
+  '@nafsi_progress_tazkiyah_v1',
+  '@nafsi_progress_birr_v1',
 ] as const;
 
 export type ProgressStorageKey = (typeof PROGRESS_STORAGE_KEYS)[number];
+
+const SECURE_STORE_KEYS = [
+  'nafsi_secure_device_id_v1',
+  'nafsi_support_device_secret_v1',
+  'nafsi_owner_support_key_v1',
+] as const;
 
 export interface MajalisStatsBackupSlice {
   totalRounds: number;
@@ -148,6 +160,82 @@ async function deriveBackupKey(passphrase: string, salt: Uint8Array): Promise<Cr
     state = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, state));
   }
   return Crypto.AESEncryptionKey.import(state);
+}
+
+async function clearDorarCacheAsync(): Promise<void> {
+  let db: SQLite.SQLiteDatabase | null = null;
+  try {
+    db = await SQLite.openDatabaseAsync('nafsi_verify_v1.db');
+    const row = await db.getFirstAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'dorar_cache';",
+    );
+    if (row?.name === 'dorar_cache') {
+      await db.execAsync('DELETE FROM dorar_cache;');
+    }
+  } catch {
+    // Database or dorar_cache table may not exist yet
+  } finally {
+    if (db) {
+      await db.closeAsync().catch(() => {});
+    }
+  }
+}
+
+async function clearSecureStoreKeysAsync(): Promise<void> {
+  if (typeof SecureStore?.deleteItemAsync !== 'function') return;
+  await Promise.allSettled(
+    SECURE_STORE_KEYS.map((key) => SecureStore.deleteItemAsync(key)),
+  );
+}
+
+async function cancelAllAlarmsAndNotificationsAsync(): Promise<void> {
+  const tasks: Promise<unknown>[] = [];
+
+  if (typeof Notifications?.cancelAllScheduledNotificationsAsync === 'function') {
+    tasks.push(Notifications.cancelAllScheduledNotificationsAsync());
+  }
+  if (typeof Notifications?.dismissAllNotificationsAsync === 'function') {
+    tasks.push(Notifications.dismissAllNotificationsAsync());
+  }
+
+  const adhanMod = adhanNotifications as Record<string, unknown>;
+  const cancelAdhanFn =
+    typeof adhanMod.cancelAllNativeAdhanAlarmsAsync === 'function'
+      ? (adhanMod.cancelAllNativeAdhanAlarmsAsync as () => Promise<unknown>)
+      : typeof adhanMod.cancelAllAdhanNotificationsAsync === 'function'
+        ? (adhanMod.cancelAllAdhanNotificationsAsync as () => Promise<unknown>)
+        : typeof adhanMod.cancelAllScheduledAdhanAsync === 'function'
+          ? (adhanMod.cancelAllScheduledAdhanAsync as () => Promise<unknown>)
+          : null;
+
+  if (cancelAdhanFn) {
+    tasks.push(Promise.resolve(cancelAdhanFn()));
+  }
+
+  const expoModules = (
+    globalThis as { expo?: { modules?: Record<string, Record<string, unknown>> } }
+  ).expo?.modules;
+
+  const nativeCandidates: (Record<string, unknown> | undefined)[] = [
+    NativeModules?.NafsiAdhanAlarmModule as Record<string, unknown> | undefined,
+    NativeModules?.NafsiAdhanAlarm as Record<string, unknown> | undefined,
+    expoModules?.NafsiAdhanAlarmModule,
+    expoModules?.NafsiAdhanAlarm,
+  ];
+
+  for (const candidate of nativeCandidates) {
+    if (!candidate) continue;
+    const cancelNativeFn =
+      candidate.cancelAllAlarmsAsync ??
+      candidate.cancelAllAlarms ??
+      candidate.cancelAllNativeAdhanAlarmsAsync ??
+      candidate.cancelAll;
+    if (typeof cancelNativeFn === 'function') {
+      tasks.push(Promise.resolve((cancelNativeFn as () => unknown)()));
+    }
+  }
+
+  await Promise.allSettled(tasks);
 }
 
 export async function exportEncryptedBackupAsync(passphrase: string): Promise<boolean> {
@@ -286,6 +374,8 @@ export async function resetAllLocalUserDataAsync(): Promise<void> {
     clearOfflineAudioCacheAsync(),
     clearExtraTafsirCacheAsync(),
     resetWirdPlannerToFreshAsync(),
+    clearDorarCacheAsync(),
+    clearSecureStoreKeysAsync(),
   ]);
 
   const existingKeys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
@@ -295,7 +385,7 @@ export async function resetAllLocalUserDataAsync(): Promise<void> {
       'nafsi_answered_prompts_v1',
       'nafsi-salafi-tafsir-v1',
       ...PROGRESS_STORAGE_KEYS,
-    ])
+    ]),
   );
   if (keysToRemove.length > 0) {
     await AsyncStorage.multiRemove(keysToRemove).catch(() => {});
@@ -303,15 +393,79 @@ export async function resetAllLocalUserDataAsync(): Promise<void> {
   await AsyncStorage.clear().catch(() => {});
 
   usePrayerStreakStore.getState().resetAllStreakState();
-  useNafsiStore.setState({ selectedCityId: 'riyadh', characterGender: 'male', completedWindowsByDate: {}, completedSunanByDate: {}, shareGoodCount: 0, muhasabahCount: 0, customGlbUrl: '', lastActivityFeedback: null, lastActiveDateKey: today });
-  useDhikrStore.setState({ totalTasbeehCount: 0, afterPrayerRotationIndex: 0, leftForAllahCount: 0, lastLeftForAllahDate: null, completedPresetIdsToday: [], lastCompletedDateKey: today });
-  useFastingStore.setState({ qadaOwedCount: 0, qadaCompletedCount: 0, fastedDates: {}, excuseModeActive: false, excuseStartDateKey: null, excuseLoggedDates: {} });
-  useQuranStore.setState({ lastPage: 1, lastSurah: 1, lastAyah: 1, bookmarks: [], ayahBookmarks: [] });
-  useMajalisStatsStore.setState({ totalRounds: 0, totalQuestions: 0, totalCorrect: 0, bestStreak: 0, seenIds: [], categoryStats: {}, unlockedBadges: [], todayDateKey: today, todayQuestionsCount: 0, todayBestPct: 0 });
-  useEncyclopediaStore.setState({ favoriteAsmaIds: [], favoriteDuaIds: [], favoriteHadithIds: [], dailyDhikrCounts: {}, dailyDhikrDateKey: today });
+  useNafsiStore.setState({
+    selectedCityId: 'riyadh',
+    characterGender: 'male',
+    completedWindowsByDate: {},
+    completedSunanByDate: {},
+    shareGoodCount: 0,
+    muhasabahCount: 0,
+    customGlbUrl: '',
+    lastActivityFeedback: null,
+    lastActiveDateKey: today,
+  });
+  useDhikrStore.setState({
+    totalTasbeehCount: 0,
+    afterPrayerRotationIndex: 0,
+    leftForAllahCount: 0,
+    lastLeftForAllahDate: null,
+    completedPresetIdsToday: [],
+    lastCompletedDateKey: today,
+  });
+  useFastingStore.setState({
+    qadaOwedCount: 0,
+    qadaCompletedCount: 0,
+    fastedDates: {},
+    excuseModeActive: false,
+    excuseStartDateKey: null,
+    excuseLoggedDates: {},
+  });
+
+  // Reset all Quran reading & display preferences (fontSize, mushafTheme, tajweedEnabled, reciterId, hidePlayerBar, etc.)
+  const quranStoreApi = useQuranStore as unknown as {
+    getInitialState?: () => ReturnType<typeof useQuranStore.getState>;
+    persist?: { clearStorage?: () => Promise<void> | void };
+  };
+  if (typeof quranStoreApi.getInitialState === 'function') {
+    useQuranStore.setState(quranStoreApi.getInitialState(), true);
+  } else {
+    useQuranStore.setState({
+      lastPage: 1,
+      lastSurah: 1,
+      lastAyah: 1,
+      bookmarks: [],
+      ayahBookmarks: [],
+    });
+  }
+  if (typeof quranStoreApi.persist?.clearStorage === 'function') {
+    await Promise.resolve(quranStoreApi.persist.clearStorage()).catch(() => {});
+  }
+
+  useMajalisStatsStore.setState({
+    totalRounds: 0,
+    totalQuestions: 0,
+    totalCorrect: 0,
+    bestStreak: 0,
+    seenIds: [],
+    categoryStats: {},
+    unlockedBadges: [],
+    todayDateKey: today,
+    todayQuestionsCount: 0,
+    todayBestPct: 0,
+  });
+  useEncyclopediaStore.setState({
+    favoriteAsmaIds: [],
+    favoriteDuaIds: [],
+    favoriteHadithIds: [],
+    dailyDhikrCounts: {},
+    dailyDhikrDateKey: today,
+  });
   useTravelStore.setState({ homeCoords: null, lastDistanceKm: 0, stayIntent: 'unknown' });
   useAppPrefsStore.getState().resetPrefsToDefaults();
   useAppPrefsStore.getState().updatePrefs({ startupPermissionsDone: true });
+
+  // Cancel all scheduled/displayed notifications and native adhan alarms after resetting prefs
+  await cancelAllAlarmsAndNotificationsAsync();
 }
 
 export const wipeAllUserData = resetAllLocalUserDataAsync;
