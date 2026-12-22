@@ -23,7 +23,7 @@ import type { AppPrefsState } from '@/types/settings';
 export const PROGRESS_STORAGE_KEYS = [
   '@nafsi_progress_salah_guide_v1',
   '@nafsi_progress_new_muslim_v1',
-  '@nafsi_progress_tazkiyah_v1',
+  '@nafsi_progress_tazkiyah_v1', '@nafsi_progress_birr_v1',
 ] as const;
 
 export type ProgressStorageKey = (typeof PROGRESS_STORAGE_KEYS)[number];

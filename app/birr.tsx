@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -9,15 +10,24 @@ import {
   Heart,
   HeartHandshake,
   Info,
+  RotateCcw,
   Sparkles,
   Users,
 } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SectionLinksStrip } from '@/components/SectionLinksStrip';
+import { NafsiConfirmModal } from '@/components/ui/NafsiConfirmModal';
 import { useNafsiTheme } from '@/constants/theme';
 import { formatGregorianDateKey } from '@/lib/propheticTimeEngine';
+
+const BIRR_PROGRESS_STORAGE_KEY = '@nafsi_progress_birr_v1';
+
+interface StoredBirrProgress {
+  completedIds: Record<number, boolean>;
+  updatedAt?: string;
+}
 
 type BirrTabId = 'living' | 'afterDeath' | 'silah';
 
@@ -705,7 +715,11 @@ export default function BirrAndSilahScreen() {
     16: true,
   });
   const [completedIds, setCompletedIds] = useState<Record<number, boolean>>({});
+  const [isProgressLoaded, setIsProgressLoaded] = useState(false);
+  const [resetModalVisible, setResetModalVisible] = useState(false);
   const [lastRecordedId, setLastRecordedId] = useState<number | null>(null);
+  const hasUserMutatedRef = useRef(false);
+  const hasResetBeforeLoadRef = useRef(false);
 
   useEffect(() => {
     const t = params.tab;
@@ -713,6 +727,82 @@ export default function BirrAndSilahScreen() {
       setActiveTab(t);
     }
   }, [params.tab]);
+
+  useEffect(() => {
+    let active = true;
+    const loadProgress = async () => {
+      try {
+        const raw = await AsyncStorage.getItem(BIRR_PROGRESS_STORAGE_KEY);
+        if (!active || !raw) return;
+        const parsed: unknown = JSON.parse(raw);
+        const restored: Record<number, boolean> = {};
+        const source =
+          parsed &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          'completedIds' in parsed &&
+          parsed.completedIds &&
+          typeof parsed.completedIds === 'object'
+            ? (parsed.completedIds as Record<string, unknown>)
+            : parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+              ? (parsed as Record<string, unknown>)
+              : null;
+
+        if (source) {
+          for (const [key, value] of Object.entries(source)) {
+            const id = Number(key);
+            if (Number.isInteger(id) && value === true) {
+              restored[id] = true;
+            }
+          }
+        } else if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            const id = Number(item);
+            if (Number.isInteger(id)) {
+              restored[id] = true;
+            }
+          }
+        }
+
+        if (!hasResetBeforeLoadRef.current && Object.keys(restored).length > 0) {
+          setCompletedIds((prev) =>
+            hasUserMutatedRef.current ? { ...restored, ...prev } : restored
+          );
+        }
+      } catch (err) {
+        console.warn('Failed to load birr progress:', err);
+      } finally {
+        if (active) setIsProgressLoaded(true);
+      }
+    };
+
+    void loadProgress();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isProgressLoaded) return;
+    const hasAnyCompleted = Object.values(completedIds).some(Boolean);
+    if (!hasAnyCompleted) {
+      void AsyncStorage.removeItem(BIRR_PROGRESS_STORAGE_KEY).catch((err) => {
+        console.warn('Failed to clear birr progress:', err);
+      });
+      return;
+    }
+
+    const payload: StoredBirrProgress = {
+      completedIds,
+      updatedAt: new Date().toISOString(),
+    };
+    void AsyncStorage.setItem(
+      BIRR_PROGRESS_STORAGE_KEY,
+      JSON.stringify(payload)
+    ).catch((err) => {
+      console.warn('Failed to save birr progress:', err);
+    });
+  }, [completedIds, isProgressLoaded]);
 
   const activeTabMeta = useMemo(
     () => BIRR_TABS.find((t) => t.id === activeTab) ?? BIRR_TABS[0],
@@ -763,14 +853,33 @@ export default function BirrAndSilahScreen() {
   };
 
   const handleToggleComplete = (id: number) => {
+    hasUserMutatedRef.current = true;
     const willComplete = !completedIds[id];
     if (willComplete && Platform.OS !== 'web') {
       void Haptics.notificationAsync(
         Haptics.NotificationFeedbackType.Success
       ).catch(() => {});
     }
-    setCompletedIds((prev) => ({ ...prev, [id]: willComplete }));
+    setCompletedIds((prev) => {
+      if (willComplete) {
+        return { ...prev, [id]: true };
+      }
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     setLastRecordedId(willComplete ? id : null);
+  };
+
+  const handleConfirmResetProgress = () => {
+    hasUserMutatedRef.current = true;
+    hasResetBeforeLoadRef.current = true;
+    setCompletedIds({});
+    setLastRecordedId(null);
+    setResetModalVisible(false);
+    void AsyncStorage.removeItem(BIRR_PROGRESS_STORAGE_KEY).catch((err) => {
+      console.warn('Failed to reset birr progress:', err);
+    });
   };
 
   const renderTabHeroIcon = () => {
@@ -904,9 +1013,37 @@ export default function BirrAndSilahScreen() {
             style={{ color: theme.textMuted }}
             className="text-xs font-bold text-center"
           >
-            تطبيق المسار: {tabCompletedCount} من {tabCards.length} • الإجمالي اليوم:{' '}
+            تطبيق المسار: {tabCompletedCount} من {tabCards.length} • الإجمالي:{' '}
             {totalCompletedCount} / {BIRR_CARDS.length} • {todayKey}
           </Text>
+
+          <Pressable
+            onPress={() => setResetModalVisible(true)}
+            disabled={totalCompletedCount === 0}
+            style={{
+              backgroundColor:
+                totalCompletedCount > 0
+                  ? theme.coralSoftBg
+                  : theme.surfaceElevated,
+              borderColor:
+                totalCompletedCount > 0 ? theme.coral : theme.border,
+              opacity: totalCompletedCount > 0 ? 1 : 0.55,
+            }}
+            className="mt-3 flex-row items-center justify-center gap-1.5 rounded-full border px-3.5 py-1.5 active:opacity-80"
+          >
+            <RotateCcw
+              size={13}
+              color={totalCompletedCount > 0 ? theme.coral : theme.textMuted}
+            />
+            <Text
+              style={{
+                color: totalCompletedCount > 0 ? theme.coral : theme.textMuted,
+              }}
+              className="text-[11px] font-bold"
+            >
+              إعادة ضبط التقدم
+            </Text>
+          </Pressable>
         </View>
 
         <View className="flex-row items-center justify-between mb-3 px-1">
@@ -1257,6 +1394,18 @@ export default function BirrAndSilahScreen() {
           ]}
         />
       </ScrollView>
+
+      <NafsiConfirmModal
+        visible={resetModalVisible}
+        title="إعادة ضبط التقدم"
+        message="هل تريد مسح جميع المراحل والعبادات المنجزة في بر الوالدين وصلة الرحم والبدء من جديد؟"
+        confirmLabel="إعادة الضبط"
+        cancelLabel="إلغاء"
+        tone="coral"
+        iconKind="trash"
+        onConfirm={handleConfirmResetProgress}
+        onCancel={() => setResetModalVisible(false)}
+      />
     </SafeAreaView>
   );
 }
