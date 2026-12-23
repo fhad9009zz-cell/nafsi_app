@@ -104,7 +104,7 @@ export interface DhikrEntry {
   sourceRef: string;
   quranRef?: QuranVerseRef;
   visualSceneId: string;
-  useFingerCounting: true;
+  useFingerCounting: boolean;
   virtueNote?: string;
   proofTextAr?: string;
 }

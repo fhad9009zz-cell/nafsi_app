@@ -19,7 +19,7 @@ export const GHARIB_QURAN_BANK: readonly GharibWordEntry[] = [
   { word: 'وأكدى', rootHint: 'كدى', meaningAr: 'قطع عطيته وأمسك عن البذل (من كدية البئر الصخرية).', sourceAr: 'تفسير غريب القرآن' },
   { word: 'ضريع', rootHint: 'ضرع', meaningAr: 'شجر ذو شوك مرّ منتن في النار.', sourceAr: 'الإتقان وغريب القرآن' },
   { word: 'نمارق', rootHint: 'نمرق', meaningAr: 'المرافق والوسائد المصفوفة.', sourceAr: 'الإتقان وغريب القرآن' },
-  { word: 'بمسيطر', rootHint: 'سيطر', meaningAr: 'بجبّار مسلّط عليهم تُكرههم على الإيمان.', sourceAr: 'الإتقان وغريب القرآن' },
+  { word: 'بمصيطر', rootHint: 'سيطر', meaningAr: 'بجبّار مسلّط عليهم تُكرههم على الإيمان (بالصاد الخالصة في مصحف المدينة برواية حفص).', sourceAr: 'الإتقان وغريب القرآن ومصحف المدينة' },
   { word: 'لبالمرصاد', rootHint: 'رصد', meaningAr: 'يسمع ويرى ويراقب أعمال العباد ولا يفوته شيء.', sourceAr: 'تفسير غريب القرآن' },
   { word: 'جما', rootHint: 'جمم', meaningAr: 'كثيراً شديداً لا يشبع.', sourceAr: 'غريب القرآن' },
   { word: 'النجدين', rootHint: 'نجد', meaningAr: 'طريقا الخير والشر (الهدى والضلالة).', sourceAr: 'غريب القرآن' },
@@ -68,11 +68,48 @@ export const MUTASHABIHAT_BANK: readonly MutashabihEntry[] = [
   },
 ];
 
+function normalizeGharibText(raw: string): string {
+  return raw
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه');
+}
+
+const GHARIB_EXACT_TOKEN_MAP: Record<string, readonly string[]> = {
+  صيب: ['صيب', 'كصيب'],
+  غلف: ['غلف'],
+  يكلؤكم: ['يكلؤكم', 'يكلوكم', 'يكلكم'],
+  وأكدى: ['واكدي', 'اكدي'],
+  ضريع: ['ضريع'],
+  نمارق: ['نمارق'],
+  بمصيطر: ['بمصيطر', 'مصيطر'],
+  لبالمرصاد: ['لبالمرصاد', 'بالمرصاد'],
+  جما: ['جما'],
+  النجدين: ['النجدين'],
+  القارعة: ['القارعه'],
+  مسد: ['مسد'],
+  الصمد: ['الصمد'],
+  كفواً: ['كفوا'],
+  الفلق: ['الفلق'],
+  غاسق: ['غاسق'],
+  وقب: ['وقب'],
+  النفاثات: ['النفاثات', 'النفثت'],
+};
+
 export function extractGharibForAyah(cleanText: string): GharibWordEntry[] {
-  const norm = cleanText.replace(/[ً-ٰٟٱ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
-  return GHARIB_QURAN_BANK.filter((entry) =>
-    norm.includes(entry.word.replace(/[ً-ٰٟٱ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه'))
+  const normalizedAyah = normalizeGharibText(cleanText);
+  const tokens = new Set(
+    normalizedAyah.split(/[^\u0621-\u064A]+/).filter(Boolean)
   );
+  if (tokens.size === 0) return [];
+
+  return GHARIB_QURAN_BANK.filter((entry) => {
+    const candidates = GHARIB_EXACT_TOKEN_MAP[entry.word] ?? [
+      normalizeGharibText(entry.word),
+    ];
+    return candidates.some((tok) => tokens.has(tok));
+  });
 }
 
 export function findMutashabihForAyah(surah: number, ayah: number): MutashabihEntry[] {

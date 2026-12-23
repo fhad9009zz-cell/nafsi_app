@@ -20,6 +20,7 @@ interface RawDhikrSpec {
   q?: QuranVerseRef;
   scene: string;
   virtue?: string;
+  finger?: boolean;
 }
 
 function makeDhikr(x: RawDhikrSpec): DhikrEntry {
@@ -37,7 +38,7 @@ function makeDhikr(x: RawDhikrSpec): DhikrEntry {
     sourceRef: x.src,
     quranRef: x.q,
     visualSceneId: x.scene,
-    useFingerCounting: true,
+    useFingerCounting: x.finger ?? true,
     virtueNote: x.virtue ?? ev?.virtue,
     proofTextAr: ev?.proof,
   };
@@ -732,6 +733,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     q: { surah: 67, ayah: 1, ayahEnd: 30 },
     scene: 'vs_still_lake',
     virtue: 'تفتح مباشرة في المصحف لتلاوة السورة كاملة.',
+    finger: false,
   }),
   makeDhikr({
     id: 's_surah_sajdah',
@@ -745,6 +747,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     q: { surah: 32, ayah: 1, ayahEnd: 30 },
     scene: 'vs_still_lake',
     virtue: 'تفتح مباشرة في المصحف لتلاوة السورة كاملة.',
+    finger: false,
   }),
   makeDhikr({
     id: 's_nafth',
@@ -805,6 +808,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'الترمذي / الإسراء والزمر',
     q: { surah: 17, ayah: 1 },
     scene: 'vs_still_lake',
+    finger: false,
   }),
   makeDhikr({
     id: 's_bismika',
@@ -962,6 +966,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'البخاري ومسلم / حصن المسلم',
     scene: 'vs_dawn_horizon',
     virtue: 'الرؤيا الصالحة بشرى من الله وجزء من ستة وأربعين جزءاً من النبوة.',
+    finger: false,
   }),
   makeDhikr({
     id: 's_ruya_bad',
@@ -974,6 +979,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'صحيح مسلم / حصن المسلم',
     scene: 'vs_broken_chain',
     virtue: 'لا يضرّه الحلم المكروه بإذن الله إذا التزم هذه الآداب النبوية.',
+    finger: false,
   }),
   makeDhikr({
     id: 'w_ahyaana',
@@ -1020,6 +1026,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'آل عمران: 190–200 / البخاري ومسلم',
     q: { surah: 3, ayah: 190, ayahEnd: 200 },
     scene: 'vs_still_lake',
+    finger: false,
   }),
   makeDhikr({
     id: 'w_night_istighfar',
@@ -1042,6 +1049,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     gNote: 'متفق عليه: صحيح البخاري (611، 613) وصحيح مسلم (383، 385).',
     src: 'متفق عليه / حصن المسلم',
     scene: 'vs_heaven_treasure',
+    finger: false,
   }),
   makeDhikr({
     id: 'am_adhan_shahada',
@@ -1076,6 +1084,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'فتاوى ابن باز واللجنة الدائمة',
     scene: 'vs_heaven_treasure',
     virtue: 'إجابة النداء والالتزام بالسنة الصحيحة دون زيادات ضعيفة.',
+    finger: false,
   }),
   makeDhikr({
     id: 'am_between_iqamah',
@@ -1087,6 +1096,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     gNote: 'أبو داود (521، 525) والترمذي (3594) وأحمد (12200) وصححه الألباني: فادعوا الله بخيري الدنيا والآخرة.',
     src: 'أبو داود والترمذي',
     scene: 'vs_rain_bloom',
+    finger: false,
   }),
   makeDhikr({
     id: 'am_masjid_walk',
@@ -1131,16 +1141,17 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     gNote: 'اتفق الشيخ محمد بن إبراهيم وابن عثيمين وابن حجر أن لفظ «صدقت وبررت» لا أصل له.',
     src: 'البخاري (611) وفتاوى العلماء',
     scene: 'vs_dawn_horizon',
+    finger: false,
   }),
   makeDhikr({
     id: 'wfd_hassanta_khalaqi',
     period: 'WUDU_FOOD_DRESS',
     title: 'سؤال حسن الخُلُق مطلقاً',
-    text: 'اللَّهُمَّ كَمَا حَسَّنْتَ خَلْقِي فَحَسِّنْ خُلُقِي',
+    text: 'اللَّهُمَّ أَحْسَنْتَ خَلْقِي فَأَحْسِنْ خُلُقِي',
     repeat: 1,
     grade: 'SAHIH_THABIT',
-    gNote: 'مسند أحمد (24392) وصححه الألباني مطلقاً دون تقييد بالمرآة فقط (وقوله عند النظر في المرآة داخل في العموم لا التخصيص).',
-    src: 'أحمد / صحيح الجامع',
+    gNote: 'رواه أحمد (24392 عن عائشة، و3823 عن ابن مسعود) وصححه الألباني في إرواء الغليل (1/113 رقم 74)؛ وتُروى أيضاً بلفظ «اللَّهُمَّ كَمَا حَسَّنْتَ خَلْقِي فَحَسِّنْ خُلُقِي» عن ابن مسعود في شعب الإيمان للبيهقي (8183) والزهد لهناد بن السري (1273) وبلوغ المرام وصحيح الجامع — وهو دعاء مطلق دون تقييد بالمرآة فقط (وقوله عند النظر في المرآة داخل في العموم لا التخصيص).',
+    src: 'مسند أحمد (24392، 3823) / إرواء الغليل',
     scene: 'vs_rain_bloom',
   }),
   makeDhikr({
@@ -1489,6 +1500,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'البخاري ومسلم / حصن المسلم',
     scene: 'vs_rain_bloom',
     virtue: 'إحياء سنة التراحم والدعاء بالهداية وصلاح البال.',
+    finger: false,
   }),
   makeDhikr({
     id: 'tm_afflicted',
@@ -1558,6 +1570,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     src: 'الكهف: 1–110 / الصحيحان وفتاوى العلماء',
     q: { surah: 18, ayah: 1, ayahEnd: 110 },
     scene: 'vs_salawat_lanterns',
+    finger: false,
   }),
   makeDhikr({
     id: 'sd_iftar',
@@ -1913,7 +1926,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     text: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ يَا اللَّهُ بِأَنَّكَ الْوَاحِدُ الْأَحَدُ الصَّمَدُ الَّذِي لَمْ يَلِدْ وَلَمْ يُولَدْ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ أَنْ تَغْفِرَ لِي ذُنُوبِي، إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ — اللَّهُمَّ إِنِّي أَسْأَلُكَ بِأَنَّ لَكَ الْحَمْدَ لَا إِلَٰهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، الْمَنَّانُ، يَا بَدِيعَ السَّمَاوَاتِ وَالْأَرْضِ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ، يَا حَيُّ يَا قَيُّومُ إِنِّي أَسْأَلُكَ الْجَنَّةَ وَأَعُوذُ بِكَ مِنَ النَّارِ',
     repeat: 1,
     grade: 'SAHIH_THABIT',
-    gNote: 'الأول من حديث محجن بن الأدرع (النسائي 1301 وأحمد 18974)، والثاني من حديث أنس (النسائي 1300 وأبو داود 1495 والترمذي 3544 وابن ماجه 3858)، وصححهما الألباني / حصن المسلم.',
+    gNote: 'الأول من حديث محجن بن الأدرع (النسائي 1301 في ط الرسالة و1300 في صحيح سنن النسائي وحصن المسلم، وأحمد 18974)، والثاني من حديث أنس (النسائي 1300 في ط الرسالة و1299 في صحيح سنن النسائي وحصن المسلم، وأبو داود 1495 والترمذي 3544 وابن ماجه 3858)، وصححهما الألباني / حصن المسلم.',
     src: 'السنن / حصن المسلم',
     scene: 'vs_heaven_treasure',
     virtue: 'توسل بأعظم أسماء الله الحسنى لإجابة الدعاء ومغفرة الذنوب.',
@@ -2090,10 +2103,11 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
     q: { surah: 1, ayah: 1, ayahEnd: 7 },
     scene: 'vs_broken_chain',
     virtue: 'قوام الرقية الشرعية بالقرآن مع اليقين أن الشفاء من الله وحده.',
+    finger: false,
   }),
 ];
 
-export const ENCYCLOPEDIA_SEED_VERSION = 'nafsi_enc_2026_12_v10';
+export const ENCYCLOPEDIA_SEED_VERSION = 'nafsi_enc_2026_12_v11';
 
 export function buildEncyclopediaSeedBundle(): EncyclopediaSeedBundle {
   return {

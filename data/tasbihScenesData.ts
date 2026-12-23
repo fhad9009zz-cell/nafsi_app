@@ -208,7 +208,7 @@ export const TASBIH_VISUAL_SCENES: readonly TasbihScenePreset[] = [
 export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   {
     id: 'vs_sea_foam',
-    dhikrId: 'dhikr_subhanallah_100',
+    dhikrId: 'm_subhanallah_100',
     titleAr: 'تلاشي زبد البحر (سبحان الله وبحمده)',
     hadithBasis: 'متفق عليه (البخاري 6405 ومسلم 2692): «حُطّت خطاياه وإن كانت مثل زبد البحر».',
     localAssetPath: 'assets/images/scenes/sea_foam.png',
@@ -219,7 +219,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_paradise_plants',
-    dhikrId: 'dhikr_baqiyat_ghiras',
+    dhikrId: 'abs_baqiyat',
     titleAr: 'غراس الجنة في القيعان (الباقيات الصالحات)',
     hadithBasis: 'الترمذي وحسنه الألباني: «إن الجنة طيبة التربة عذبة الماء وأنها قيعان وغراسها سبحان الله...».',
     localAssetPath: 'assets/images/scenes/paradise_plants.png',
@@ -230,7 +230,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_autumn_tree',
-    dhikrId: 'dhikr_baqiyat_leaves',
+    dhikrId: 'pp_tasbih_25x4',
     titleAr: 'نفض الخطايا كأوراق الشجر',
     hadithBasis: 'أحمد (12534) والألباني (الصحيحة 3168): «تنفض الخطايا كما تنفض الشجرة ورقها».',
     localAssetPath: 'assets/images/scenes/autumn_tree.png',
@@ -241,7 +241,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_heavy_scale',
-    dhikrId: 'dhikr_kalimatan',
+    dhikrId: 'abs_kalimatan',
     titleAr: 'الميزان الذهبي (سبحان الله وبحمده، سبحان الله العظيم)',
     hadithBasis: 'متفق عليه: «كلمتان خفيفتان على اللسان ثقيلتان في الميزان حبيبتان إلى الرحمن».',
     localAssetPath: 'assets/images/scenes/heavy_scale.png',
@@ -252,7 +252,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_heaven_treasure',
-    dhikrId: 'dhikr_hawqalah',
+    dhikrId: 'abs_hawqalah',
     titleAr: 'كنز من كنوز الجنة (لا حول ولا قوة إلا بالله)',
     hadithBasis: 'متفق عليه: «ألا أدلك على كنز من كنوز الجنة؟ لا حول ولا قوة إلا بالله».',
     localAssetPath: 'assets/images/scenes/heaven_treasure.png',
@@ -263,7 +263,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_broken_chain',
-    dhikrId: 'dhikr_tahlil_100',
+    dhikrId: 'm_tahlil_100',
     titleAr: 'عتق الرقاب والحرز والحصن',
     hadithBasis:
       'متفق عليه (البخاري 3293 و6403 ومسلم 2691): «كانت له عدل عشر رقاب... وكانت له حرزاً من الشيطان» (عند قولها مائة مرة في اليوم).',
@@ -275,7 +275,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_rain_bloom',
-    dhikrId: 'dhikr_sayyid_istighfar',
+    dhikrId: 'm_sayyid',
     titleAr: 'الغيث والأرض الجدباء (سيد الاستغفار)',
     hadithBasis: 'قوله تعالى ﴿فَقُلْتُ اسْتَغْفِرُوا رَبَّكُمْ... يُرْسِلِ السَّمَاءَ عَلَيْكُم مِّدْرَارًا﴾ [نوح: 10–11].',
     localAssetPath: 'assets/images/scenes/rain_bloom.png',
@@ -286,7 +286,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_salawat_lanterns',
-    dhikrId: 'dhikr_salawat',
+    dhikrId: 'm_salawat_general',
     titleAr: 'تضاعف النور (الصلاة على النبي ﷺ)',
     hadithBasis: 'صحيح مسلم: «من صلى عليّ صلاةً صلى الله عليه بها عشراً».',
     localAssetPath: 'assets/images/scenes/salawat_lanterns.png',
@@ -297,7 +297,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_dawn_horizon',
-    dhikrId: 'dhikr_morning_asbahna',
+    dhikrId: 'm_asbahna',
     titleAr: 'انبلاج الفجر (أذكار الصباح)',
     hadithBasis: 'أذكار الاستفتاح والانطلاق في نور الطاعة صباحاً.',
     localAssetPath: 'assets/images/scenes/dawn_horizon.png',
@@ -308,7 +308,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_dusk_sanctuary',
-    dhikrId: 'dhikr_evening_amsayna',
+    dhikrId: 'e_amsayna',
     titleAr: 'حصن السكينة (أذكار المساء)',
     hadithBasis: 'الحصن والوقاية الليلية ﴿وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ﴾ [الفلق: 3].',
     localAssetPath: 'assets/images/scenes/dusk_sanctuary.png',
@@ -319,7 +319,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_still_lake',
-    dhikrId: 'dhikr_sleep_bismika',
+    dhikrId: 's_bismika',
     titleAr: 'سكون البحيرة (أذكار النوم)',
     hadithBasis: 'النوم والسكون ﴿وَجَعَلْنَا نَوْمَكُمْ سُبَاتًا﴾ [النبأ: 9].',
     localAssetPath: 'assets/images/scenes/still_lake.png',
@@ -330,7 +330,7 @@ export const ENCYCLOPEDIA_VISUAL_SCENES_12: readonly VisualSceneAsset[] = [
   },
   {
     id: 'vs_card_scale',
-    dhikrId: 'dhikr_bitaqah',
+    dhikrId: 'wfd_wudu_after',
     titleAr: 'ميزان البطاقة والتوحيد (حديث البطاقة)',
     hadithBasis: 'الترمذي وابن ماجه (صححه الألباني): رجحان بطاقة لا إله إلا الله على تسعة وتسعين سجلاً.',
     localAssetPath: 'assets/images/scenes/card_scale.png',
