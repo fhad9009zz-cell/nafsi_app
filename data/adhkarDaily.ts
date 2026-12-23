@@ -2093,7 +2093,7 @@ export const ADHKAR_DAILY_ENTRIES: readonly DhikrEntry[] = [
   }),
 ];
 
-export const ENCYCLOPEDIA_SEED_VERSION = 'nafsi_enc_2026_12_v9';
+export const ENCYCLOPEDIA_SEED_VERSION = 'nafsi_enc_2026_12_v10';
 
 export function buildEncyclopediaSeedBundle(): EncyclopediaSeedBundle {
   return {
